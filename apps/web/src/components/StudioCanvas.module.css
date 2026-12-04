@@ -1,0 +1,8 @@
+.canvas {
+  position: relative;
+  min-height: calc(100vh - 4.5rem);
+  padding: 1.5rem clamp(1.25rem, 4vw, 2.5rem) 2rem;
+  background-color: var(--bg);
+  background-image: radial-gradient(rgb(18 17 16 / 7%) 1px, transparent 1px);
+  background-size: 24px 24px;
+}

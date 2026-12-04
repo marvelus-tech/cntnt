@@ -1,0 +1,30 @@
+import { Link } from "react-router-dom";
+import { ContentFan } from "../components/ContentFan";
+import styles from "./HomePage.module.css";
+
+export function HomePage() {
+  return (
+    <div className={styles.split}>
+      <section className={styles.copy} aria-labelledby="home-headline">
+        <p className={styles.eyebrow}>Repeatable voice. Less rewrite.</p>
+        <h1 id="home-headline" className={styles.title}>
+          Consistent Instagram copy from the sources you already have.
+        </h1>
+        <p className={styles.lead}>
+          Drop in notes, briefs, or docs. Set the angle once. Copy the caption.
+        </p>
+        <div className={styles.actions}>
+          <Link className={styles.primary} to="/generate">
+            Open workspace
+          </Link>
+          <a className={styles.secondary} href="/api/auth/magic-link">
+            Sign in
+          </a>
+        </div>
+      </section>
+      <aside className={styles.visual}>
+        <ContentFan />
+      </aside>
+    </div>
+  );
+}
