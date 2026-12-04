@@ -12,7 +12,10 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@cntnt/edit-recipe": "*",
     "@cntnt/pipeline": "*",
+    "@cntnt/remotion-templates": "*",
+    "@remotion/player": "^4.0.240",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-router-dom": "^7.1.1"

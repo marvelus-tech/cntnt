@@ -7,3 +7,8 @@ export {
   generateInstagramCaption,
   enforceInstagramLimit,
 } from "./generate.js";
+export {
+  recipeFromSources,
+  type RecipeGenerateOptions,
+  type RecipeGenerateResult,
+} from "./recipe.js";

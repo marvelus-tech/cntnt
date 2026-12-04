@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "fixture-typewriter",
+  "title": "Warm typewriter hook",
+  "exportPreset": "instagram_reel_1080x1920",
+  "fps": 30,
+  "durationSec": 12,
+  "width": 1080,
+  "height": 1920,
+  "textLayers": [
+    {
+      "id": "tw-1",
+      "composition": "TypewriterLine",
+      "zIndex": 10,
+      "startSec": 0.5,
+      "endSec": 6,
+      "props": {
+        "text": "your hook lands in the first second",
+        "color": "#FFE566",
+        "charsPerSec": 16,
+        "showCursor": true
+      }
+    }
+  ],
+  "audio": {
+    "preset": "reel_hook_v1"
+  }
+}

@@ -23,6 +23,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Golden EditRecipe fixtures
+        run: npm run test -w @cntnt/edit-recipe
+
       - name: Test
         run: npm test
 

@@ -1,5 +1,19 @@
 # cntnt
 
+Harness + SPA for on-brand Instagram captions and short-form **EditRecipe** video (Remotion preview, Modal MP4 render).
+
+## Quick start
+
+```bash
+npm ci
+npm run dev
+npm test
+```
+
+Video preview: `npm run preview:recipe -- packages/edit-recipe/fixtures/karen-style.json` then open `/studio/video`.
+
+Docs: `docs/media-toolchain.md`, `docs/edit-recipe-spec.md`, `DEPLOY.md`.
+
 Turn source files and a short brief into **on-brand Instagram captions**. MVP is copy/export only (no auto-posting).
 
 ## Stack

@@ -6,6 +6,7 @@ import type {
   StylePack,
 } from "./types.js";
 import { retrieveTopK } from "./retrieve.js";
+import { recipeFromSources } from "./recipe.js";
 
 /**
  * Stub generator — no LLM call yet.
@@ -27,12 +28,20 @@ export async function generateInstagramCaption(
     charCount: caption.length + (hashtagsBlock ? hashtagsBlock.length + 2 : 0),
   };
 
+  const recipeResult = await recipeFromSources(
+    ctx.chunks,
+    ctx.stylePack,
+    ctx.brief,
+    { durationSec: ctx.stylePack.video?.maxDurationSec ?? 12 },
+  );
+
   return {
     runId: `run_${crypto.randomUUID().slice(0, 8)}`,
-    model: "stub/no-llm",
+    model: recipeResult.model,
     outputs: [output],
     retrievalIds: retrieved.map((c) => c.id),
-    stub: true,
+    stub: recipeResult.stub,
+    recipe: recipeResult.recipe,
   };
 }
 

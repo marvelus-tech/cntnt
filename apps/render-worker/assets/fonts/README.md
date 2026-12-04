@@ -1,0 +1,1 @@
+Place OFL Inter `.woff2` files here for Remotion `loadFont` parity between browser preview and Modal render.

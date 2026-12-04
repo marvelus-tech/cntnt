@@ -70,9 +70,20 @@ In **development**, `POST /api/auth/magic-link` returns `previewLink` in JSON wh
 2. Store `DROPBOX_APP_KEY`, `DROPBOX_APP_SECRET`, `TOKEN_ENCRYPTION_KEY`.
 3. Enable the UI chooser on `/generate` once OAuth is live.
 
+## Media pipeline (Modal + Blob)
+
+1. Deploy worker: `cd apps/render-worker && modal deploy modal_app.py`
+2. Set `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET`, and `MODAL_RENDER_WEB_URL` (from Modal dashboard).
+3. Set `BLOB_READ_WRITE_TOKEN` for recipe/MP4 persistence.
+4. API routes: `POST /api/media/jobs`, `GET /api/media/jobs/:id`, `POST /api/media/jobs/:id/render`.
+5. Without Modal/Blob secrets, render route returns **501 local-mock** with a placeholder MP4 URL.
+
+Preview locally: `npm run preview:recipe -- packages/edit-recipe/fixtures/karen-style.json` then open `/studio/video`.
+
 ## Smoke test after deploy
 
 1. Open `/` and `/generate` — static assets load.
-2. `GET /api/auth/magic-link` — JSON stub `ok: true`.
-3. Upload a `.txt` file on `/generate` — stub Instagram card appears.
-4. `npm test` and `npm run build` pass in CI.
+2. Open `/studio/video` — Remotion player loads a golden fixture.
+3. `GET /api/auth/magic-link` — JSON stub `ok: true`.
+4. Upload a `.txt` file on `/generate` — stub Instagram card and recipe JSON on Video tab.
+5. `npm test` and `npm run build` pass in CI.

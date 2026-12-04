@@ -1,0 +1,63 @@
+# Media toolchain
+
+Short-form vertical video for cntnt: structured **EditRecipe** JSON, in-browser Remotion preview on Vercel, final MP4 on **Modal** with FFmpeg mux.
+
+## Division of labour
+
+| Layer | Runs on | Responsibility |
+| --- | --- | --- |
+| `apps/web` | Vercel (static + SPA) | Uploads, recipe preview (`@remotion/player`), job UI |
+| `api/media/*` | Vercel Functions | Job CRUD, Blob URLs, trigger Modal |
+| `apps/render-worker` | Modal | FFmpeg, Remotion headless render, optional rembg masks |
+| `packages/edit-recipe` | Shared | Zod schema, validation, golden fixtures |
+| `packages/remotion-templates` | Browser + Modal | React compositions (hook, typewriter, caption) |
+| `packages/render-core` | Modal (Node) | Recipe → render props, audio filter graphs, mask pipeline |
+| `packages/pipeline` | Vercel + client | Grok script → validated EditRecipe |
+
+Vercel **cannot** run FFmpeg or long Remotion renders (timeout, no native FFmpeg). All MP4 export goes through Modal.
+
+## Pinned toolchain (Modal image)
+
+Target versions documented for reproducibility. Run `ffmpeg -version` on the worker after deploy.
+
+| Tool | Target |
+| --- | --- |
+| FFmpeg | 6.x (`libx264`, `aac`, `loudnorm`) |
+| ffprobe | Bundled with FFmpeg |
+| Node | 22.x (matches repo `engines`) |
+| Chromium | Headless shell for Remotion |
+| Python | 3.11+ when `rembg` mask tier is enabled |
+
+Fonts: OFL sans under `apps/render-worker/assets/fonts/` (Inter or similar), registered via Remotion `loadFont`.
+
+## Person mask (text behind subject)
+
+| Tier | Implementation | Package |
+| --- | --- | --- |
+| v1 | rembg (U2Net) on keyframes + mask interpolation | `packages/render-core/mask` |
+| v1.5+ | SAM2 / hosted segment API | Optional env adapters |
+
+Output: alpha matte sequence or video URL referenced on `EditRecipe.maskTrack`.
+
+## Audio
+
+FFmpeg filter presets in `packages/render-core/filters/`:
+
+- `reel_hook_v1`: highpass + light EQ + `loudnorm=I=-14:TP=-1:LRA=11`
+- `podcast_v1`: wider speech EQ profile
+
+Recipe field: `audio.preset`.
+
+## Secrets
+
+See root `.env.example`: `XAI_API_KEY`, `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET`, `BLOB_READ_WRITE_TOKEN`, optional `REPLICATE_API_TOKEN`.
+
+Without Modal/Blob secrets, job APIs return structured stubs (`501` / `local-mock`) so CI and local dev stay green.
+
+## Local commands
+
+```bash
+npm run preview:recipe -- packages/edit-recipe/fixtures/karen-style.json
+npm run test -w @cntnt/edit-recipe
+cd apps/render-worker && modal deploy modal_app.py
+```

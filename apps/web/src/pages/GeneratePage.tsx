@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { Link } from "react-router-dom";
 import type { GenerateResult, StylePack } from "@cntnt/pipeline";
 import { CaptionStack } from "../components/CaptionStack";
 import { DropboxPlaceholder } from "../components/DropboxPlaceholder";
@@ -9,12 +10,13 @@ import { UploadZone } from "../components/UploadZone";
 import { runClientPipeline } from "../lib/runPipeline";
 import styles from "./GeneratePage.module.css";
 
-type StudioPanel = "sources" | "brief" | "output";
+type StudioPanel = "sources" | "brief" | "output" | "video";
 
 const PANELS: { id: StudioPanel; label: string }[] = [
   { id: "sources", label: "Sources" },
   { id: "brief", label: "Brief" },
   { id: "output", label: "Output" },
+  { id: "video", label: "Video" },
 ];
 
 export function GeneratePage() {
@@ -63,6 +65,8 @@ export function GeneratePage() {
             <h1 className={styles.title}>Studio</h1>
             <p className={styles.sub}>
               Add sources, set your angle, and copy an on-brand Instagram caption.
+              {" "}
+              <Link to="/studio/video">Open video recipe preview</Link>.
             </p>
           </div>
           <StepStrip activeStep={activeStep} />
@@ -120,6 +124,31 @@ export function GeneratePage() {
             aria-labelledby="tab-output"
           >
             <CaptionStack busy={busy} result={result} />
+          </section>
+
+          <section
+            className={`${styles.column} ${panel !== "video" ? styles.columnHiddenMobile : ""}`}
+            role="tabpanel"
+            id="panel-video"
+            aria-labelledby="tab-video"
+          >
+            <div className={styles.floatCard}>
+              <h2 className={styles.cardTitle}>Video recipe</h2>
+              <p className={styles.briefHint}>
+                Generate a caption to build a matching EditRecipe stub, or open the
+                full preview player.
+              </p>
+              {result?.recipe ? (
+                <pre className={styles.recipeJson}>
+                  {JSON.stringify(result.recipe, null, 2)}
+                </pre>
+              ) : (
+                <p className={styles.briefHint}>Run generate to see recipe JSON.</p>
+              )}
+              <Link className={styles.videoLink} to="/studio/video">
+                Open Remotion preview
+              </Link>
+            </div>
           </section>
         </div>
 
