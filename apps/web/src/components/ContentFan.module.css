@@ -1,0 +1,107 @@
+.fanWrap {
+  position: relative;
+  width: 100%;
+  min-height: 28rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fanMask {
+  position: relative;
+  width: min(22rem, 100%);
+  height: 26rem;
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    black 12%,
+    black 88%,
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    black 12%,
+    black 88%,
+    transparent 100%
+  );
+}
+
+.card {
+  position: absolute;
+  left: 50%;
+  width: min(18rem, 92%);
+  padding: 1.1rem 1.15rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-float);
+  transform: translateX(-50%) rotate(var(--rotate, 0deg));
+  animation: fanIn 0.55s ease backwards;
+  animation-delay: var(--delay, 0ms);
+}
+
+.card:nth-child(1) {
+  top: 0%;
+  z-index: 1;
+}
+
+.card:nth-child(2) {
+  top: 12%;
+  z-index: 2;
+}
+
+.card:nth-child(3) {
+  top: 28%;
+  z-index: 3;
+}
+
+.card:nth-child(4) {
+  top: 44%;
+  z-index: 4;
+}
+
+.card:nth-child(5) {
+  top: 58%;
+  z-index: 5;
+}
+
+.card:nth-child(6) {
+  top: 72%;
+  z-index: 6;
+}
+
+.caption {
+  margin: 0 0 0.75rem;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.chip {
+  display: inline-block;
+  padding: 0.2rem 0.45rem;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  letter-spacing: 0.02em;
+  color: var(--ink-muted);
+  background: var(--accent-soft);
+  border-radius: var(--radius-sm);
+}
+
+@keyframes fanIn {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(12px) rotate(var(--rotate, 0deg));
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) rotate(var(--rotate, 0deg));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    animation: none;
+  }
+}

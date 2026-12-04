@@ -50,7 +50,7 @@ export function UploadZone({ files, onFilesChange }: UploadZoneProps) {
         aria-label="Upload text sources"
       >
         <p className={styles.prompt}>Drop .txt or .md files here</p>
-        <p className={styles.hint}>PDF and DOCX parsing lands in the pipeline PR.</p>
+        <p className={styles.hint}>Plain text and Markdown for now.</p>
       </div>
       <input
         ref={inputRef}

@@ -8,8 +8,8 @@
   width: 100%;
   padding: 0.65rem 1rem;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: rgb(28 25 23 / 3%);
+  border-radius: var(--radius-md);
+  background: var(--bg);
   color: var(--ink-muted);
   font-weight: 500;
   cursor: not-allowed;

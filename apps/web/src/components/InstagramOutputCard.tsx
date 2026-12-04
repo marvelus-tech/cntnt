@@ -35,8 +35,8 @@ export function InstagramOutputCard({ output, stub }: InstagramOutputCardProps) 
         </button>
       </header>
       {stub && (
-        <p className={styles.badge} role="status">
-          Stub output (Grok not wired)
+        <p className={styles.badge} role="status" title="Sample output until live model is connected">
+          Preview mode
         </p>
       )}
       <p className={styles.caption}>{output.caption}</p>

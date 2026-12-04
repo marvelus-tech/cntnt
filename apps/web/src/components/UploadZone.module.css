@@ -1,7 +1,7 @@
 .zone {
   padding: 1.5rem 1rem;
-  border: 2px dashed var(--border);
-  border-radius: var(--radius);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
   text-align: center;
   cursor: pointer;
   background: var(--bg);
@@ -10,18 +10,19 @@
 
 .zone:hover,
 .zone:focus-visible {
-  border-color: var(--accent);
-  outline: none;
+  border-color: rgb(18 17 16 / 22%);
+  background: var(--accent-soft);
 }
 
 .zoneActive {
-  border-color: var(--accent);
+  border-color: rgb(18 17 16 / 28%);
   background: var(--accent-soft);
 }
 
 .prompt {
   margin: 0;
   font-weight: 600;
+  font-size: 0.9375rem;
 }
 
 .hint {
@@ -46,8 +47,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  padding: 0.35rem 0;
+  padding: 0.5rem 0;
   border-bottom: 1px solid var(--border);
+}
+
+.list li span {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
 }
 
 .remove {

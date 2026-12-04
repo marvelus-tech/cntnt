@@ -1,10 +1,21 @@
 import { useCallback, useState } from "react";
 import type { GenerateResult, StylePack } from "@cntnt/pipeline";
+import { CaptionStack } from "../components/CaptionStack";
 import { DropboxPlaceholder } from "../components/DropboxPlaceholder";
-import { InstagramOutputCard } from "../components/InstagramOutputCard";
+import { PromptBar } from "../components/PromptBar";
+import { StepStrip } from "../components/StepStrip";
+import { StudioCanvas } from "../components/StudioCanvas";
 import { UploadZone } from "../components/UploadZone";
 import { runClientPipeline } from "../lib/runPipeline";
 import styles from "./GeneratePage.module.css";
+
+type StudioPanel = "sources" | "brief" | "output";
+
+const PANELS: { id: StudioPanel; label: string }[] = [
+  { id: "sources", label: "Sources" },
+  { id: "brief", label: "Brief" },
+  { id: "output", label: "Output" },
+];
 
 export function GeneratePage() {
   const [files, setFiles] = useState<File[]>([]);
@@ -13,6 +24,7 @@ export function GeneratePage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [stylePack, setStylePack] = useState<StylePack | null>(null);
+  const [panel, setPanel] = useState<StudioPanel>("sources");
 
   const loadStylePack = useCallback(async () => {
     if (stylePack) return stylePack;
@@ -22,10 +34,13 @@ export function GeneratePage() {
     return pack;
   }, [stylePack]);
 
+  const activeStep: 1 | 2 | 3 = busy || result ? 3 : brief.trim() ? 2 : 1;
+
   async function onGenerate() {
     setError(null);
     setBusy(true);
     setResult(null);
+    setPanel("output");
     try {
       const pack = await loadStylePack();
       if (files.length === 0) {
@@ -41,65 +56,89 @@ export function GeneratePage() {
   }
 
   return (
-    <div className={styles.layout}>
-      <header className={styles.header}>
-        <h1 className={styles.title}>Generate Instagram caption</h1>
-        <p className={styles.sub}>
-          MVP runs the pipeline stub in your browser. Production will call Vercel API +
-          Grok.
-        </p>
-      </header>
-
-      <div className={styles.grid}>
-        <section className={styles.panel} aria-labelledby="sources-heading">
-          <h2 id="sources-heading" className={styles.panelTitle}>
-            Sources
-          </h2>
-          <UploadZone files={files} onFilesChange={setFiles} />
-          <DropboxPlaceholder />
-        </section>
-
-        <section className={styles.panel} aria-labelledby="brief-heading">
-          <h2 id="brief-heading" className={styles.panelTitle}>
-            Brief
-          </h2>
-          <label className={styles.label} htmlFor="brief">
-            Angle, audience, or CTA (optional)
-          </label>
-          <textarea
-            id="brief"
-            className={styles.textarea}
-            rows={5}
-            value={brief}
-            onChange={(e) => setBrief(e.target.value)}
-            placeholder="e.g. Teaser for Thursday launch. Speak to solo founders. CTA: link in bio."
-          />
-          <button
-            type="button"
-            className={styles.generate}
-            onClick={onGenerate}
-            disabled={busy}
-          >
-            {busy ? "Generating…" : "Generate Instagram caption"}
-          </button>
-          {error && (
-            <p className={styles.error} role="alert">
-              {error}
+    <StudioCanvas>
+      <div className={styles.studio}>
+        <header className={styles.top}>
+          <div>
+            <h1 className={styles.title}>Studio</h1>
+            <p className={styles.sub}>
+              Add sources, set your angle, and copy an on-brand Instagram caption.
             </p>
-          )}
-        </section>
-      </div>
+          </div>
+          <StepStrip activeStep={activeStep} />
+        </header>
 
-      {result && (
-        <section className={styles.output} aria-labelledby="output-heading">
-          <h2 id="output-heading" className={styles.panelTitle}>
-            Output
-          </h2>
-          {result.outputs.map((out) => (
-            <InstagramOutputCard key={out.platform} output={out} stub={result.stub} />
+        <div className={styles.segments} role="tablist" aria-label="Workspace panels">
+          {PANELS.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={`tab-${id}`}
+              aria-selected={panel === id}
+              aria-controls={`panel-${id}`}
+              className={panel === id ? `${styles.tab} ${styles.tabActive}` : styles.tab}
+              onClick={() => setPanel(id)}
+            >
+              {label}
+            </button>
           ))}
-        </section>
-      )}
-    </div>
+        </div>
+
+        <div className={styles.workspace}>
+          <section
+            className={`${styles.column} ${panel !== "sources" ? styles.columnHiddenMobile : ""}`}
+            role="tabpanel"
+            id="panel-sources"
+            aria-labelledby="tab-sources"
+          >
+            <div className={styles.floatCard}>
+              <h2 className={styles.cardTitle}>Sources</h2>
+              <UploadZone files={files} onFilesChange={setFiles} />
+              <DropboxPlaceholder />
+            </div>
+          </section>
+
+          <section
+            className={`${styles.column} ${styles.columnBrief} ${panel !== "brief" ? styles.columnHiddenMobile : ""}`}
+            role="tabpanel"
+            id="panel-brief"
+            aria-labelledby="tab-brief"
+          >
+            <div className={styles.floatCard}>
+              <h2 className={styles.cardTitle}>Brief</h2>
+              <p className={styles.briefHint}>
+                Use the prompt bar below to set your angle. Enter generates; Shift+Enter adds a line.
+              </p>
+            </div>
+          </section>
+
+          <section
+            className={`${styles.column} ${panel !== "output" ? styles.columnHiddenMobile : ""}`}
+            role="tabpanel"
+            id="panel-output"
+            aria-labelledby="tab-output"
+          >
+            <CaptionStack busy={busy} result={result} />
+          </section>
+        </div>
+
+        {error && (
+          <p className={styles.error} role="alert">
+            {error}
+          </p>
+        )}
+
+        <footer className={styles.footer}>
+          <PromptBar
+            id="studio-brief-footer"
+            brief={brief}
+            onBriefChange={setBrief}
+            onSubmit={onGenerate}
+            busy={busy}
+          />
+        </footer>
+      </div>
+    </StudioCanvas>
   );
 }
