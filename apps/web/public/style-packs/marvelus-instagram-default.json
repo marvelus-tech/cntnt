@@ -1,0 +1,29 @@
+{
+  "id": "marvelus-instagram-default",
+  "name": "Marvelus default (Instagram)",
+  "locale": "en-AU",
+  "voice": {
+    "tone": ["direct", "warm", "credible"],
+    "pov": "we",
+    "sentenceLength": "mixed"
+  },
+  "platformRules": {
+    "instagram": {
+      "maxCaptionChars": 2200,
+      "hashtagPolicy": "minimal",
+      "emojiOk": true
+    }
+  },
+  "banned": [
+    "game-changer",
+    "unlock your potential",
+    "dive deep",
+    "in today's fast-paced world"
+  ],
+  "examples": [
+    {
+      "platform": "instagram",
+      "caption": "We shipped the bit that actually saves you time: upload a doc, get a caption that sounds like you wrote it after reading the doc. No fluff."
+    }
+  ]
+}

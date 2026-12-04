@@ -1,0 +1,8 @@
+import { describe, expect, it } from "vitest";
+import { ROUTE_PATHS } from "./routePaths";
+
+describe("routes", () => {
+  it("documents home, generate, and auth callback paths", () => {
+    expect(ROUTE_PATHS).toEqual(["/", "/generate", "/auth/callback"]);
+  });
+});

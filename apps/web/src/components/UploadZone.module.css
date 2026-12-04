@@ -1,0 +1,64 @@
+.zone {
+  padding: 1.5rem 1rem;
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  text-align: center;
+  cursor: pointer;
+  background: var(--bg);
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.zone:hover,
+.zone:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.zoneActive {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.prompt {
+  margin: 0;
+  font-weight: 600;
+}
+
+.hint {
+  margin: 0.35rem 0 0;
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+}
+
+.hidden {
+  display: none;
+}
+
+.list {
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+
+.list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.remove {
+  border: none;
+  background: none;
+  color: var(--ink-muted);
+  font-size: 0.75rem;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.remove:hover {
+  color: var(--danger);
+}

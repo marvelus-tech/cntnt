@@ -1,0 +1,23 @@
+{
+  "name": "cntnt",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w @cntnt/pipeline && npm run build -w @cntnt/web",
+    "dev": "npm run dev -w @cntnt/web",
+    "lint": "npm run lint -w @cntnt/pipeline && npm run lint -w @cntnt/web",
+    "test": "npm run test -w @cntnt/pipeline && npm run test -w @cntnt/web",
+    "typecheck": "npm run typecheck -w @cntnt/pipeline && npm run typecheck -w @cntnt/web"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "devDependencies": {
+    "@vercel/node": "^5.0.0",
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2"
+  }
+}
