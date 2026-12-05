@@ -1,23 +1,36 @@
-import { useCallback, useState } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { GenerateResult, StylePack } from "@cntnt/pipeline";
 import { CaptionStack } from "../components/CaptionStack";
-import { DropboxPlaceholder } from "../components/DropboxPlaceholder";
 import { PromptBar } from "../components/PromptBar";
-import { StepStrip } from "../components/StepStrip";
+import { ReelExportCard } from "../components/ReelExportCard";
+import {
+  StudioProgress,
+  type ReelStepState,
+  type StudioStep,
+} from "../components/StudioProgress";
 import { StudioCanvas } from "../components/StudioCanvas";
+import { StudioCoachMark } from "../components/StudioCoachMark";
 import { UploadZone } from "../components/UploadZone";
-import { runClientPipeline } from "../lib/runPipeline";
+import { generateViaApi } from "../lib/api/generateClient";
 import styles from "./GeneratePage.module.css";
 
-type StudioPanel = "sources" | "brief" | "output" | "video";
-
-const PANELS: { id: StudioPanel; label: string }[] = [
-  { id: "sources", label: "Sources" },
-  { id: "brief", label: "Brief" },
-  { id: "output", label: "Output" },
-  { id: "video", label: "Video" },
+const BRIEF_EXAMPLES = [
+  "Teaser for Thursday launch. Solo founders. CTA: link in bio.",
+  "Behind-the-scenes of how we ship. Warm, direct tone.",
+  "Carousel hook: three mistakes we stopped making.",
 ];
+
+function computeActiveStep(
+  files: File[],
+  brief: string,
+  busy: boolean,
+  result: GenerateResult | null,
+): StudioStep {
+  if (result?.recipe) return 4;
+  if (busy || result) return 3;
+  if (brief.trim() || files.length > 0) return 2;
+  return 1;
+}
 
 export function GeneratePage() {
   const [files, setFiles] = useState<File[]>([]);
@@ -26,7 +39,9 @@ export function GeneratePage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [stylePack, setStylePack] = useState<StylePack | null>(null);
-  const [panel, setPanel] = useState<StudioPanel>("sources");
+  const [mobileStep, setMobileStep] = useState<StudioStep>(1);
+  const [exampleIdx, setExampleIdx] = useState(0);
+  const copyFocusRef = useRef<(() => void) | null>(null);
 
   const loadStylePack = useCallback(async () => {
     if (stylePack) return stylePack;
@@ -36,26 +51,43 @@ export function GeneratePage() {
     return pack;
   }, [stylePack]);
 
-  const activeStep: 1 | 2 | 3 = busy || result ? 3 : brief.trim() ? 2 : 1;
+  const activeStep = computeActiveStep(files, brief, busy, result);
+  const reelState: ReelStepState = result?.recipe ? "available" : "locked";
+
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      setExampleIdx((i) => (i + 1) % BRIEF_EXAMPLES.length);
+    }, 8000);
+    return () => window.clearInterval(t);
+  }, []);
 
   async function onGenerate() {
     setError(null);
     setBusy(true);
     setResult(null);
-    setPanel("output");
+    setMobileStep(3);
     try {
       const pack = await loadStylePack();
       if (files.length === 0) {
-        throw new Error("Add at least one .txt or .md source file.");
+        throw new Error("Add at least one text file");
       }
-      const out = await runClientPipeline(files, brief, pack);
+      const out = await generateViaApi(files, brief, pack);
       setResult(out);
+      window.setTimeout(() => copyFocusRef.current?.(), 100);
+      if (out.recipe) {
+        document.getElementById("reel")?.scrollIntoView({ behavior: "smooth" });
+      }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Generation failed");
+      setError(
+        e instanceof Error ? e.message : "Generation failed. Check connection.",
+      );
     } finally {
       setBusy(false);
     }
   }
+
+  const reelMobileClass =
+    mobileStep === 4 ? styles.reelShowMobile : styles.reelHideMobile;
 
   return (
     <StudioCanvas>
@@ -64,91 +96,75 @@ export function GeneratePage() {
           <div>
             <h1 className={styles.title}>Studio</h1>
             <p className={styles.sub}>
-              Add sources, set your angle, and copy an on-brand Instagram caption.
-              {" "}
-              <Link to="/studio/video">Open video recipe preview</Link>.
+              Add sources, set your angle, copy your caption. Export a Reel when
+              it&apos;s ready.
             </p>
           </div>
-          <StepStrip activeStep={activeStep} />
+          <StudioProgress
+            activeStep={activeStep}
+            reelState={reelState}
+            mobileStep={mobileStep}
+            onMobileStepChange={setMobileStep}
+            canAdvanceFromStep1={files.length > 0}
+            hasResult={Boolean(result)}
+          />
         </header>
 
-        <div className={styles.segments} role="tablist" aria-label="Workspace panels">
-          {PANELS.map(({ id, label }) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              id={`tab-${id}`}
-              aria-selected={panel === id}
-              aria-controls={`panel-${id}`}
-              className={panel === id ? `${styles.tab} ${styles.tabActive}` : styles.tab}
-              onClick={() => setPanel(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <StudioCoachMark />
 
         <div className={styles.workspace}>
           <section
-            className={`${styles.column} ${panel !== "sources" ? styles.columnHiddenMobile : ""}`}
-            role="tabpanel"
-            id="panel-sources"
-            aria-labelledby="tab-sources"
+            className={`${styles.columnSources} ${mobileStep !== 1 ? styles.hideMobile : ""}`}
+            aria-labelledby="sources-heading"
           >
             <div className={styles.floatCard}>
-              <h2 className={styles.cardTitle}>Sources</h2>
+              <h2 id="sources-heading" className={styles.cardTitle}>
+                Sources
+              </h2>
               <UploadZone files={files} onFilesChange={setFiles} />
-              <DropboxPlaceholder />
-            </div>
-          </section>
-
-          <section
-            className={`${styles.column} ${styles.columnBrief} ${panel !== "brief" ? styles.columnHiddenMobile : ""}`}
-            role="tabpanel"
-            id="panel-brief"
-            aria-labelledby="tab-brief"
-          >
-            <div className={styles.floatCard}>
-              <h2 className={styles.cardTitle}>Brief</h2>
-              <p className={styles.briefHint}>
-                Use the prompt bar below to set your angle. Enter generates; Shift+Enter adds a line.
+              {files.length === 0 ? (
+                <p className={styles.fileMin}>1 file minimum</p>
+              ) : null}
+              <p className={styles.cloudSoon}>
+                <span>Connect cloud (soon)</span>
               </p>
             </div>
           </section>
 
           <section
-            className={`${styles.column} ${panel !== "output" ? styles.columnHiddenMobile : ""}`}
-            role="tabpanel"
-            id="panel-output"
-            aria-labelledby="tab-output"
+            className={`${styles.columnOutput} ${mobileStep === 1 ? styles.hideMobile : ""}`}
           >
-            <CaptionStack busy={busy} result={result} />
-          </section>
-
-          <section
-            className={`${styles.column} ${panel !== "video" ? styles.columnHiddenMobile : ""}`}
-            role="tabpanel"
-            id="panel-video"
-            aria-labelledby="tab-video"
-          >
-            <div className={styles.floatCard}>
-              <h2 className={styles.cardTitle}>Video recipe</h2>
-              <p className={styles.briefHint}>
-                Generate a caption to build a matching EditRecipe stub, or open the
-                full preview player.
+            <div
+              className={`${styles.floatCard} ${styles.angleCard} ${mobileStep === 2 ? styles.angleShowMobile : styles.angleHideMobile}`}
+            >
+              <h2 className={styles.cardTitle}>Angle</h2>
+              <p className={styles.angleHint}>
+                Use the prompt bar at the bottom. Enter generates; Shift+Enter
+                adds a line.
               </p>
-              {result?.recipe ? (
-                <pre className={styles.recipeJson}>
-                  {JSON.stringify(result.recipe, null, 2)}
-                </pre>
-              ) : (
-                <p className={styles.briefHint}>Run generate to see recipe JSON.</p>
-              )}
-              <Link className={styles.videoLink} to="/studio/video">
-                Open Remotion preview
-              </Link>
+              <p className={styles.exampleChip} aria-live="polite">
+                Example: {BRIEF_EXAMPLES[exampleIdx]}
+              </p>
             </div>
+
+            <CaptionStack
+              busy={busy}
+              result={result}
+              onCopyReady={(focusCopy) => {
+                copyFocusRef.current = focusCopy;
+              }}
+              className={
+                mobileStep === 2 || mobileStep === 4
+                  ? styles.captionHideMobile
+                  : undefined
+              }
+            />
+
+            <ReelExportCard
+              locked={!result?.recipe}
+              recipe={result?.recipe}
+              className={reelMobileClass}
+            />
           </section>
         </div>
 
@@ -165,6 +181,7 @@ export function GeneratePage() {
             onBriefChange={setBrief}
             onSubmit={onGenerate}
             busy={busy}
+            placeholder={BRIEF_EXAMPLES[exampleIdx]}
           />
         </footer>
       </div>

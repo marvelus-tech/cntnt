@@ -6,6 +6,7 @@ interface PromptBarProps {
   onSubmit: () => void;
   busy: boolean;
   id?: string;
+  placeholder?: string;
 }
 
 export function PromptBar({
@@ -14,6 +15,7 @@ export function PromptBar({
   onSubmit,
   busy,
   id = "studio-brief",
+  placeholder = "Angle, audience, or CTA (optional)",
 }: PromptBarProps) {
   function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -34,7 +36,7 @@ export function PromptBar({
         value={brief}
         onChange={(e) => onBriefChange(e.target.value)}
         onKeyDown={onKeyDown}
-        placeholder="Angle, audience, or CTA (optional)"
+        placeholder={placeholder}
         disabled={busy}
         aria-busy={busy}
       />

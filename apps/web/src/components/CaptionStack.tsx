@@ -5,12 +5,21 @@ import styles from "./CaptionStack.module.css";
 interface CaptionStackProps {
   busy: boolean;
   result: GenerateResult | null;
+  onCopyReady?: (focusCopy: () => void) => void;
+  className?: string;
 }
 
-export function CaptionStack({ busy, result }: CaptionStackProps) {
+export function CaptionStack({
+  busy,
+  result,
+  onCopyReady,
+  className,
+}: CaptionStackProps) {
+  const rootClass = [styles.stack, className].filter(Boolean).join(" ");
+
   if (busy) {
     return (
-      <section className={styles.stack} aria-live="polite" aria-busy="true">
+      <section className={rootClass} aria-live="polite" aria-busy="true">
         <div className={styles.generating}>
           <span className={styles.sparkle} aria-hidden>
             ✦
@@ -23,7 +32,7 @@ export function CaptionStack({ busy, result }: CaptionStackProps) {
 
   if (!result) {
     return (
-      <section className={styles.stack} aria-labelledby="output-placeholder">
+      <section className={rootClass} aria-labelledby="output-placeholder">
         <p id="output-placeholder" className={styles.empty}>
           Your Instagram caption will appear here after you generate.
         </p>
@@ -32,13 +41,18 @@ export function CaptionStack({ busy, result }: CaptionStackProps) {
   }
 
   return (
-    <section className={styles.stack} aria-labelledby="output-heading">
+    <section className={rootClass} aria-labelledby="output-heading">
       <h2 id="output-heading" className="sr-only">
         Output
       </h2>
       <div className={styles.cards}>
         {result.outputs.map((out) => (
-          <InstagramOutputCard key={out.platform} output={out} stub={result.stub} />
+          <InstagramOutputCard
+            key={out.platform}
+            output={out}
+            stub={result.stub}
+            onCopyReady={onCopyReady}
+          />
         ))}
       </div>
     </section>

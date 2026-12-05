@@ -49,10 +49,9 @@
   background: var(--accent-soft);
 }
 
-.badge {
+.offlineNote {
   margin: 0 0 0.75rem;
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   color: var(--ink-muted);
 }
 
