@@ -19,7 +19,7 @@ app = modal.App("cntnt-render")
 image = (
     modal.Image.debian_slim(python_version="3.11")
     .apt_install("ffmpeg")
-    .pip_install("rembg", "pillow", "numpy")
+    .pip_install("rembg", "pillow", "numpy", "fastapi")
     .run_commands(
         "curl -fsSL https://deb.nodesource.com/setup_22.x | bash -",
         "apt-get install -y nodejs",
@@ -111,7 +111,7 @@ def _stub_mux(recipe: dict, out_mp4: Path) -> None:
 
 
 @app.function(image=image)
-@modal.web_endpoint(method="POST")
+@modal.fastapi_endpoint(method="POST")
 def render_web(payload: dict) -> dict:
     job_id = payload.get("jobId", "job_unknown")
     recipe = payload.get("recipe") or {}
