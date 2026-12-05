@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "fixture-bottom-caption",
+  "title": "Bottom caption with highlight",
+  "exportPreset": "instagram_reel_1080x1920",
+  "fps": 30,
+  "durationSec": 15,
+  "width": 1080,
+  "height": 1920,
+  "textLayers": [
+    {
+      "id": "cap-1",
+      "composition": "BottomCaption",
+      "zIndex": 10,
+      "startSec": 2,
+      "endSec": 15,
+      "props": {
+        "text": "Ship the reel edit without guessing timing",
+        "highlightWord": "reel",
+        "highlightColor": "#FFE566",
+        "color": "#FFFFFF"
+      }
+    }
+  ],
+  "audio": {
+    "preset": "podcast_v1"
+  }
+}

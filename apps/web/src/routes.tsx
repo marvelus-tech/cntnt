@@ -3,6 +3,7 @@ import { AppShell } from "./components/AppShell";
 import { AuthCallbackPage } from "./pages/AuthCallbackPage";
 import { GeneratePage } from "./pages/GeneratePage";
 import { HomePage } from "./pages/HomePage";
+import { VideoStudioPage } from "./pages/VideoStudioPage";
 
 /** Every route must be registered here (no file-based magic). Paths: routePaths.ts */
 export const router = createBrowserRouter([
@@ -12,6 +13,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <HomePage /> },
       { path: "generate", element: <GeneratePage /> },
+      { path: "studio/video", element: <VideoStudioPage /> },
       { path: "auth/callback", element: <AuthCallbackPage /> },
       { path: "*", element: <Navigate to="/" replace /> },
     ],

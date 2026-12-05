@@ -44,6 +44,22 @@ export interface StylePack {
       emojiOk: boolean;
     };
   };
+  /** Short-form video constraints for EditRecipe generation */
+  video?: {
+    hookTypography?: {
+      font?: string;
+      fontSize?: number;
+      color?: string;
+      tiltDeg?: number;
+      safeMargin?: number;
+    };
+    caption?: {
+      position?: "bottom" | "center";
+      highlightColor?: string;
+    };
+    audioPreset?: "reel_hook_v1" | "podcast_v1";
+    maxDurationSec?: number;
+  };
   banned: string[];
   examples?: Array<{
     platform: MvpPlatform;
@@ -80,5 +96,6 @@ export interface GenerateResult {
   outputs: PlatformOutput[];
   /** TODO: surface retrieved chunk ids for provenance UI */
   retrievalIds: string[];
-  stub: true;
+  stub: boolean;
+  recipe?: import("@cntnt/edit-recipe").EditRecipe;
 }

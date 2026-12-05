@@ -14,6 +14,14 @@ export default defineConfig({
         __dirname,
         "../../packages/pipeline/src/index.ts",
       ),
+      "@cntnt/edit-recipe": path.resolve(
+        __dirname,
+        "../../packages/edit-recipe/src/index.ts",
+      ),
+      "@cntnt/remotion-templates": path.resolve(
+        __dirname,
+        "../../packages/remotion-templates/src/index.ts",
+      ),
     },
   },
   server: {

@@ -1,0 +1,118 @@
+"""
+cntnt Modal render worker (Phase B).
+Deploy: cd apps/render-worker && modal deploy modal_app.py
+
+Image pins FFmpeg + Node 22 for Remotion headless render.
+Set RENDER_REMBG=1 to enable rembg keyframe masks (Python).
+"""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+from pathlib import Path
+
+import modal
+
+app = modal.App("cntnt-render")
+
+image = (
+    modal.Image.debian_slim(python_version="3.11")
+    .apt_install("ffmpeg")
+    .pip_install("rembg", "pillow", "numpy", "fastapi")
+    .run_commands(
+        "curl -fsSL https://deb.nodesource.com/setup_22.x | bash -",
+        "apt-get install -y nodejs",
+    )
+)
+
+
+@app.function(image=image, timeout=60 * 30, cpu=4, memory=8192)
+def render_recipe(job_id: str, recipe: dict) -> dict:
+    work = Path("/tmp") / job_id
+    work.mkdir(parents=True, exist_ok=True)
+    recipe_path = work / "recipe.json"
+    recipe_path.write_text(json.dumps(recipe), encoding="utf-8")
+
+    plan = {
+        "jobId": job_id,
+        "durationSec": recipe.get("durationSec", 12),
+        "fps": recipe.get("fps", 30),
+        "maskKeyframes": (
+            recipe.get("maskTrack", {}) or {}
+        ).get("keyframes", []),
+    }
+
+    if os.environ.get("RENDER_REMBG") in ("1", "true"):
+        _run_rembg_keyframes(plan, work)
+    else:
+        (work / "masks").mkdir(exist_ok=True)
+        (work / "masks" / "README.txt").write_text(
+            "rembg skipped; set RENDER_REMBG=1", encoding="utf-8"
+        )
+
+    out_mp4 = work / "output.mp4"
+    _stub_mux(recipe, out_mp4)
+
+    return {
+        "jobId": job_id,
+        "outputPath": str(out_mp4),
+        "status": "succeeded",
+        "plan": plan,
+    }
+
+
+def _run_rembg_keyframes(plan: dict, work: Path) -> None:
+    """Extract placeholder keyframe mask files (integrate ffmpeg frame extract in production)."""
+    from rembg import remove
+    from PIL import Image
+    import io
+
+    masks = work / "masks"
+    masks.mkdir(exist_ok=True)
+    # 1x1 transparent PNG as stand-in when source frame not mounted in stub deploy
+    placeholder = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
+    buf = io.BytesIO()
+    placeholder.save(buf, format="PNG")
+    raw = buf.getvalue()
+    for i, _kf in enumerate(plan.get("maskKeyframes", []) or [{"timeSec": 0}]):
+        cut = remove(raw)
+        (masks / f"mask_{i}.png").write_bytes(cut)
+
+
+def _stub_mux(recipe: dict, out_mp4: Path) -> None:
+    """Minimal H.264 slate until render-core Remotion bundle is wired in CI."""
+    duration = recipe.get("durationSec", 12)
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            f"color=c=black:s=1080x1920:d={duration}",
+            "-f",
+            "lavfi",
+            "-i",
+            f"anullsrc=r=44100:cl=stereo:d={duration}",
+            "-shortest",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "medium",
+            "-crf",
+            "18",
+            "-c:a",
+            "aac",
+            str(out_mp4),
+        ],
+        check=True,
+    )
+
+
+@app.function(image=image)
+@modal.fastapi_endpoint(method="POST")
+def render_web(payload: dict) -> dict:
+    job_id = payload.get("jobId", "job_unknown")
+    recipe = payload.get("recipe") or {}
+    return render_recipe.remote(job_id, recipe)

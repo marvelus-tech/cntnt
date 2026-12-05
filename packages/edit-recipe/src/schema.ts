@@ -1,0 +1,130 @@
+import { z } from "zod";
+
+export const EXPORT_PRESETS = ["instagram_reel_1080x1920"] as const;
+export const COMPOSITION_IDS = [
+  "HookTypography",
+  "TypewriterLine",
+  "BottomCaption",
+] as const;
+export const AUDIO_PRESETS = ["reel_hook_v1", "podcast_v1"] as const;
+export const MASK_MODES = ["rembg_keyframes", "none"] as const;
+
+const hookProps = z.object({
+  text: z.string().min(1).max(120),
+  tiltDeg: z.number().min(-30).max(30).default(0),
+  color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default("#F5F0E6"),
+  fontSize: z.number().min(24).max(200).default(88),
+});
+
+const typewriterProps = z.object({
+  text: z.string().min(1).max(200),
+  color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default("#FFE566"),
+  charsPerSec: z.number().min(4).max(40).default(14),
+  showCursor: z.boolean().default(true),
+});
+
+const bottomCaptionProps = z.object({
+  text: z.string().min(1).max(300),
+  highlightWord: z.string().max(40).optional(),
+  highlightColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default("#FFE566"),
+  color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default("#FFFFFF"),
+});
+
+const textLayerBase = z.object({
+  id: z.string().min(1),
+  zIndex: z.number().int(),
+  startSec: z.number().min(0),
+  endSec: z.number().positive(),
+  behindSubject: z.boolean().default(false),
+});
+
+export const textLayerSchema = z.discriminatedUnion("composition", [
+  textLayerBase.extend({
+    composition: z.literal("HookTypography"),
+    props: hookProps,
+  }),
+  textLayerBase.extend({
+    composition: z.literal("TypewriterLine"),
+    props: typewriterProps,
+  }),
+  textLayerBase.extend({
+    composition: z.literal("BottomCaption"),
+    props: bottomCaptionProps,
+  }),
+]);
+
+export const maskKeyframeSchema = z.object({
+  timeSec: z.number().min(0),
+  assetUrl: z.string().url().optional(),
+  /** Inline stub for tests */
+  placeholder: z.boolean().optional(),
+});
+
+export const maskTrackSchema = z.object({
+  mode: z.enum(MASK_MODES).default("rembg_keyframes"),
+  keyframes: z.array(maskKeyframeSchema).min(1),
+  interpolate: z.boolean().default(true),
+});
+
+export const editRecipeSchema = z
+  .object({
+    schemaVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
+    id: z.string().optional(),
+    title: z.string().max(120).optional(),
+    exportPreset: z.enum(EXPORT_PRESETS),
+    fps: z.number().int().min(24).max(60).default(30),
+    durationSec: z.number().positive().max(90),
+    width: z.literal(1080),
+    height: z.literal(1920),
+    stylePackId: z.string().optional(),
+    videoSource: z
+      .object({
+        url: z.string().url(),
+        inPointSec: z.number().min(0).default(0),
+      })
+      .optional(),
+    textLayers: z.array(textLayerSchema).min(1),
+    maskTrack: maskTrackSchema.optional(),
+    audio: z.object({
+      preset: z.enum(AUDIO_PRESETS),
+      sourceUrl: z.string().url().optional(),
+      duckMusicDb: z.number().min(0).max(24).optional(),
+    }),
+  })
+  .superRefine((recipe, ctx) => {
+    for (const layer of recipe.textLayers) {
+      if (layer.endSec > recipe.durationSec) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Layer ${layer.id} endSec exceeds durationSec`,
+          path: ["textLayers"],
+        });
+      }
+      if (layer.startSec >= layer.endSec) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Layer ${layer.id} has invalid time range`,
+          path: ["textLayers"],
+        });
+      }
+    }
+    const behind = recipe.textLayers.filter((l) => l.behindSubject);
+    if (behind.length > 0 && !recipe.maskTrack) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "maskTrack required when text layers use behindSubject",
+        path: ["maskTrack"],
+      });
+    }
+  });
+
+export type EditRecipe = z.infer<typeof editRecipeSchema>;
+export type TextLayer = z.infer<typeof textLayerSchema>;
+
+export function parseEditRecipe(input: unknown): EditRecipe {
+  return editRecipeSchema.parse(input);
+}
+
+export function safeParseEditRecipe(input: unknown) {
+  return editRecipeSchema.safeParse(input);
+}

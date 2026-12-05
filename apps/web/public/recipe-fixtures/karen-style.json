@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "fixture-karen-style",
+  "title": "Rooftop hook behind subject",
+  "exportPreset": "instagram_reel_1080x1920",
+  "fps": 30,
+  "durationSec": 8,
+  "width": 1080,
+  "height": 1920,
+  "stylePackId": "marvelus-instagram-default",
+  "videoSource": {
+    "url": "https://example.com/clip.mp4",
+    "inPointSec": 0
+  },
+  "maskTrack": {
+    "mode": "rembg_keyframes",
+    "keyframes": [
+      { "timeSec": 0, "placeholder": true },
+      { "timeSec": 4, "placeholder": true },
+      { "timeSec": 8, "placeholder": true }
+    ],
+    "interpolate": true
+  },
+  "textLayers": [
+    {
+      "id": "hook-back",
+      "composition": "HookTypography",
+      "zIndex": 5,
+      "startSec": 0,
+      "endSec": 4,
+      "behindSubject": true,
+      "props": {
+        "text": "CREATE",
+        "tiltDeg": -6,
+        "color": "#F5F0E6",
+        "fontSize": 120
+      }
+    },
+    {
+      "id": "hook-front",
+      "composition": "HookTypography",
+      "zIndex": 20,
+      "startSec": 0,
+      "endSec": 4,
+      "behindSubject": false,
+      "props": {
+        "text": "CONTENT",
+        "tiltDeg": 4,
+        "color": "#1A1A1A",
+        "fontSize": 88
+      }
+    }
+  ],
+  "audio": {
+    "preset": "reel_hook_v1"
+  }
+}

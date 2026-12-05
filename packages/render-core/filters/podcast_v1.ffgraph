@@ -1,0 +1,1 @@
+highpass=f=90,equalizer=f=3500:width_type=h:width=1500:g=2,loudnorm=I=-16:TP=-1:LRA=11
