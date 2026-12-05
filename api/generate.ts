@@ -3,14 +3,16 @@ import { parseEditRecipe } from "@cntnt/edit-recipe";
 import {
   chunkDocument,
   embedChunks,
+  generateInstagramCaption,
   ingest,
-  recipeFromSources,
   type GenerationBrief,
+  type InstagramOutput,
   type StylePack,
 } from "@cntnt/pipeline";
 
 interface GenerateBody {
   mode?: "caption" | "recipe";
+  modes?: Array<"caption" | "recipe">;
   documents?: Array<{ name: string; text: string; mime?: string }>;
   stylePack: StylePack;
   brief?: GenerationBrief;
@@ -49,7 +51,7 @@ export default async function handler(
   const docs = body.documents ?? [];
   if (docs.length === 0) {
     res.status(400).json({
-      error: "documents required for generation",
+      error: "Add at least one text file",
       stub: true,
     });
     return;
@@ -66,20 +68,31 @@ export default async function handler(
   );
   const chunks = ingested.flatMap((doc) => chunkDocument(doc));
   const embedded = await embedChunks(chunks);
-  const recipeResult = await recipeFromSources(
-    embedded,
-    body.stylePack,
-    body.brief ?? {},
+
+  const result = await generateInstagramCaption(
+    {
+      projectId: `api_${Date.now()}`,
+      stylePack: body.stylePack,
+      brief: body.brief ?? {},
+      chunks: embedded,
+    },
     {
       xaiApiKey: process.env.XAI_API_KEY,
       durationSec: body.stylePack.video?.maxDurationSec ?? 12,
     },
   );
 
+  const modes = body.modes ?? ["caption", "recipe"];
+  const caption = result.outputs[0] as InstagramOutput | undefined;
+
   res.status(200).json({
-    recipe: recipeResult.recipe,
-    model: recipeResult.model,
-    stub: recipeResult.stub,
-    retrievalIds: recipeResult.retrievalIds,
+    runId: result.runId,
+    ...(modes.includes("caption") && caption ? { caption } : {}),
+    ...(modes.includes("recipe") && result.recipe
+      ? { recipe: result.recipe }
+      : {}),
+    model: result.model,
+    stub: result.stub,
+    retrievalIds: result.retrievalIds,
   });
 }

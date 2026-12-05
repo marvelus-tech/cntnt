@@ -8,6 +8,7 @@ import { Player } from "@remotion/player";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { StudioCanvas } from "../components/StudioCanvas";
+import { useMediaJob } from "../hooks/useMediaJob";
 import styles from "./VideoStudioPage.module.css";
 
 const FIXTURES = [
@@ -16,19 +17,12 @@ const FIXTURES = [
   { id: "bottom-caption", label: "Bottom caption" },
 ] as const;
 
-type RenderJob = {
-  id: string;
-  status: string;
-  outputMp4Url?: string;
-};
-
 export function VideoStudioPage() {
   const [fixtureId, setFixtureId] =
     useState<(typeof FIXTURES)[number]["id"]>("karen-style");
   const [recipe, setRecipe] = useState<EditRecipe | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [job, setJob] = useState<RenderJob | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { job, error: jobError, exporting, startExport } = useMediaJob();
 
   const loadFixture = useCallback(async (id: string) => {
     setError(null);
@@ -51,58 +45,20 @@ export function VideoStudioPage() {
     [recipe],
   );
 
-  async function onCreateAndRender() {
-    if (!recipe) return;
-    setBusy(true);
-    setError(null);
-    setJob(null);
-    try {
-      const createRes = await fetch("/api/media/jobs", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ recipe }),
-      });
-      const created = (await createRes.json()) as {
-        job?: RenderJob;
-        error?: string;
-      };
-      if (!createRes.ok || !created.job) {
-        throw new Error(created.error ?? "Could not create job");
-      }
-      const renderRes = await fetch(
-        `/api/media/jobs/${created.job.id}/render`,
-        { method: "POST" },
-      );
-      const rendered = (await renderRes.json()) as {
-        job?: RenderJob;
-        error?: string;
-        hint?: string;
-      };
-      if (!rendered.job) {
-        throw new Error(rendered.error ?? "Render failed");
-      }
-      setJob(rendered.job);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Job failed");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <StudioCanvas>
       <div className={styles.wrap}>
         <header className={styles.header}>
           <div>
-            <p className={styles.eyebrow}>Video</p>
-            <h1 className={styles.title}>Recipe preview</h1>
+            <p className={styles.eyebrow}>Developer preview</p>
+            <h1 className={styles.title}>Fixture lab</h1>
             <p className={styles.sub}>
-              Scrub the composition in-browser, then queue an MP4 render on Modal
-              when credentials are set.
+              QA golden recipes and Modal render wiring. For day-to-day work,
+              export a Reel from Studio after you generate a caption.
             </p>
           </div>
           <Link className={styles.back} to="/generate">
-            Back to captions
+            Back to Studio
           </Link>
         </header>
 
@@ -127,16 +83,16 @@ export function VideoStudioPage() {
           <button
             type="button"
             className={styles.renderBtn}
-            disabled={!recipe || busy}
-            onClick={() => void onCreateAndRender()}
+            disabled={!recipe || exporting}
+            onClick={() => recipe && void startExport(recipe)}
           >
-            {busy ? "Rendering…" : "Create job + render"}
+            {exporting ? "Exporting…" : "Export MP4"}
           </button>
         </div>
 
-        {error && (
+        {(error || jobError) && (
           <p className={styles.error} role="alert">
-            {error}
+            {error ?? jobError}
           </p>
         )}
 
@@ -164,9 +120,11 @@ export function VideoStudioPage() {
             </p>
             {job.outputMp4Url ? (
               <a className={styles.download} href={job.outputMp4Url}>
-                Download MP4 (mock until Blob wired)
+                Download MP4
               </a>
-            ) : null}
+            ) : (
+              <p className={styles.sub}>Usually 1–3 min while rendering.</p>
+            )}
           </div>
         )}
       </div>

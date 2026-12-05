@@ -68,7 +68,8 @@ describe("generate (stub)", () => {
     });
     assert.equal(result.outputs[0]?.platform, "instagram");
     assert.equal(result.stub, true);
-    assert.ok(result.outputs[0]!.caption.includes("STUB"));
+    assert.ok(result.outputs[0]!.caption.includes("shaped this caption"));
+    assert.ok(!result.outputs[0]!.caption.includes("STUB"));
     assert.ok(result.recipe);
     assert.equal(result.recipe?.exportPreset, "instagram_reel_1080x1920");
   });

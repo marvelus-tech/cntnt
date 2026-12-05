@@ -6,46 +6,82 @@ import type {
   StylePack,
 } from "./types.js";
 import { retrieveTopK } from "./retrieve.js";
-import { recipeFromSources } from "./recipe.js";
+import { recipeFromSources, type RecipeGenerateOptions } from "./recipe.js";
+
+export type CaptionGenerateOptions = RecipeGenerateOptions;
 
 /**
- * Stub generator — no LLM call yet.
- * TODO: xAI Grok via server route; Zod-validated JSON; fallback model on 429.
+ * Generate Instagram caption + EditRecipe from embedded chunks.
+ * Calls Grok when xaiApiKey is set; otherwise returns a deterministic offline sample.
  */
 export async function generateInstagramCaption(
   ctx: PipelineContext,
+  options: CaptionGenerateOptions = {},
 ): Promise<GenerateResult> {
   const retrieved = await retrieveTopK(ctx.chunks, ctx.brief, 8);
   const snippet = retrieved[0]?.text.slice(0, 120) ?? "your source material";
 
-  const caption = buildStubCaption(ctx.stylePack, ctx.brief, snippet);
-  const hashtagsBlock = buildHashtags(ctx.stylePack);
+  let caption: string;
+  let hashtagsBlock: string;
+  let model: string;
+  let stub: boolean;
+
+  if (options.xaiApiKey) {
+    try {
+      const grok = await grokInstagramCaption(
+        options.xaiApiKey,
+        ctx.stylePack,
+        ctx.brief,
+        retrieved.map((c) => c.text).join("\n"),
+      );
+      caption = grok.caption;
+      hashtagsBlock = grok.hashtagsBlock;
+      model = "grok-3-latest";
+      stub = false;
+    } catch {
+      caption = buildOfflineCaption(ctx.stylePack, ctx.brief, snippet);
+      hashtagsBlock = buildHashtags(ctx.stylePack);
+      model = "stub/no-llm";
+      stub = true;
+    }
+  } else {
+    caption = buildOfflineCaption(ctx.stylePack, ctx.brief, snippet);
+    hashtagsBlock = buildHashtags(ctx.stylePack);
+    model = "stub/no-llm";
+    stub = true;
+  }
+
+  const limited = enforceInstagramLimit(
+    caption,
+    ctx.stylePack.platformRules.instagram.maxCaptionChars,
+  );
 
   const output: InstagramOutput = {
     platform: "instagram",
-    caption,
+    caption: limited.text,
     hashtagsBlock,
-    charCount: caption.length + (hashtagsBlock ? hashtagsBlock.length + 2 : 0),
+    charCount:
+      limited.text.length + (hashtagsBlock ? hashtagsBlock.length + 2 : 0),
   };
 
   const recipeResult = await recipeFromSources(
     ctx.chunks,
     ctx.stylePack,
     ctx.brief,
-    { durationSec: ctx.stylePack.video?.maxDurationSec ?? 12 },
+    options,
   );
 
   return {
     runId: `run_${crypto.randomUUID().slice(0, 8)}`,
-    model: recipeResult.model,
+    model: stub ? recipeResult.model : model,
     outputs: [output],
     retrievalIds: retrieved.map((c) => c.id),
-    stub: recipeResult.stub,
+    stub: stub || recipeResult.stub,
     recipe: recipeResult.recipe,
   };
 }
 
-function buildStubCaption(
+function buildOfflineCaption(
   pack: StylePack,
   brief: GenerationBrief,
   snippet: string,
@@ -53,9 +89,8 @@ function buildStubCaption(
   const tone = pack.voice.tone.join(", ");
   const angle = brief.angle ?? "a clear takeaway";
   return (
-    `[STUB — wire Grok in API] ` +
     `${pack.voice.pov === "we" ? "We" : "I"} shaped this caption in a ${tone} voice ` +
-    `about ${angle}. Grounded snippet: “${snippet}…”. ` +
+    `about ${angle}. Grounded in your sources: "${snippet}…". ` +
     `Edit before posting.`
   );
 }
@@ -65,6 +100,58 @@ function buildHashtags(pack: StylePack): string {
     return "#cntnt #instagram";
   }
   return "#cntnt #content #instagram";
+}
+
+async function grokInstagramCaption(
+  apiKey: string,
+  pack: StylePack,
+  brief: GenerationBrief,
+  context: string,
+): Promise<{ caption: string; hashtagsBlock: string }> {
+  const maxChars = pack.platformRules.instagram.maxCaptionChars;
+  const system = `You write Instagram captions as JSON only: { "caption": string, "hashtagsBlock": string }.
+Rules: max ${maxChars} chars for caption body; tone ${pack.voice.tone.join(", ")}; POV ${pack.voice.pov}; no banned words: ${pack.banned.join(", ")}.
+Hashtag policy: ${pack.platformRules.instagram.hashtagPolicy}. No markdown fences.`;
+  const user = JSON.stringify({
+    brief,
+    context: context.slice(0, 6000),
+    examples: pack.examples?.slice(0, 2),
+  });
+
+  const res = await fetch("https://api.x.ai/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model: "grok-3-latest",
+      temperature: 0.5,
+      messages: [
+        { role: "system", content: system },
+        { role: "user", content: user },
+      ],
+      response_format: { type: "json_object" },
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`xAI ${res.status}`);
+  }
+  const body = (await res.json()) as {
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+  const content = body.choices?.[0]?.message?.content;
+  if (!content) throw new Error("empty grok response");
+  const parsed = JSON.parse(content) as {
+    caption?: string;
+    hashtagsBlock?: string;
+  };
+  if (!parsed.caption?.trim()) throw new Error("missing caption");
+  return {
+    caption: parsed.caption.trim(),
+    hashtagsBlock: (parsed.hashtagsBlock ?? buildHashtags(pack)).trim(),
+  };
 }
 
 export function enforceInstagramLimit(

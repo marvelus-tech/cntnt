@@ -11,7 +11,8 @@ export function HomePage() {
           Consistent Instagram copy from the sources you already have.
         </h1>
         <p className={styles.lead}>
-          Drop in notes, briefs, or docs. Set the angle once. Copy the caption.
+          Drop in notes, briefs, or docs. Set the angle once. Copy the caption,
+          then export a Reel when you are ready.
         </p>
         <div className={styles.actions}>
           <Link className={styles.primary} to="/generate">
