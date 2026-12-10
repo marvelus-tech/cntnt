@@ -1,6 +1,8 @@
+import type { GenerateResult, PlatformOutput, StylePack } from "@cntnt/pipeline";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { GenerateResult, StylePack } from "@cntnt/pipeline";
+import { useSearchParams } from "react-router-dom";
 import { CaptionStack } from "../components/CaptionStack";
+import { DropboxConnect } from "../components/DropboxConnect";
 import { PromptBar } from "../components/PromptBar";
 import { ReelExportCard } from "../components/ReelExportCard";
 import {
@@ -12,6 +14,11 @@ import { StudioCanvas } from "../components/StudioCanvas";
 import { StudioCoachMark } from "../components/StudioCoachMark";
 import { UploadZone } from "../components/UploadZone";
 import { generateViaApi } from "../lib/api/generateClient";
+import {
+  clearStudioDraft,
+  loadStudioDraft,
+  saveStudioDraft,
+} from "../lib/studioDraft";
 import styles from "./GeneratePage.module.css";
 
 const BRIEF_EXAMPLES = [
@@ -19,6 +26,8 @@ const BRIEF_EXAMPLES = [
   "Behind-the-scenes of how we ship. Warm, direct tone.",
   "Carousel hook: three mistakes we stopped making.",
 ];
+
+const MAX_CAPTION_VARIANTS = 3;
 
 function computeActiveStep(
   files: File[],
@@ -33,15 +42,23 @@ function computeActiveStep(
 }
 
 export function GeneratePage() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [files, setFiles] = useState<File[]>([]);
   const [brief, setBrief] = useState("");
   const [result, setResult] = useState<GenerateResult | null>(null);
+  const [captionVariants, setCaptionVariants] = useState<PlatformOutput[]>([]);
+  const [variantIndex, setVariantIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [regenerating, setRegenerating] = useState(false);
   const [stylePack, setStylePack] = useState<StylePack | null>(null);
   const [mobileStep, setMobileStep] = useState<StudioStep>(1);
   const [exampleIdx, setExampleIdx] = useState(0);
+  const [draftBanner, setDraftBanner] = useState<{
+    savedAt: string;
+  } | null>(null);
   const copyFocusRef = useRef<(() => void) | null>(null);
+  const runLoadedRef = useRef(false);
 
   const loadStylePack = useCallback(async () => {
     if (stylePack) return stylePack;
@@ -61,37 +78,196 @@ export function GeneratePage() {
     return () => window.clearInterval(t);
   }, []);
 
-  async function onGenerate() {
-    setError(null);
-    setBusy(true);
-    setResult(null);
-    setMobileStep(3);
-    try {
-      const pack = await loadStylePack();
-      if (files.length === 0) {
-        throw new Error("Add at least one text file");
-      }
-      const out = await generateViaApi(files, brief, pack);
-      setResult(out);
-      window.setTimeout(() => copyFocusRef.current?.(), 100);
-      if (out.recipe) {
-        document.getElementById("reel")?.scrollIntoView({ behavior: "smooth" });
-      }
-    } catch (e) {
-      setError(
-        e instanceof Error ? e.message : "Generation failed. Check connection.",
-      );
-    } finally {
-      setBusy(false);
+  useEffect(() => {
+    const stepParam = searchParams.get("step");
+    if (stepParam === "4") {
+      setMobileStep(4);
     }
+    if (window.location.hash === "#reel") {
+      window.setTimeout(() => {
+        document.getElementById("reel")?.scrollIntoView({ behavior: "smooth" });
+      }, 200);
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
+    void (async () => {
+      const draft = await loadStudioDraft();
+      if (!draft) return;
+      if (result || files.length || brief.trim()) return;
+      setDraftBanner({ savedAt: draft.meta.savedAt });
+    })();
+  }, [brief, files.length, result]);
+
+  useEffect(() => {
+    const runId = searchParams.get("runId");
+    if (!runId || runLoadedRef.current) return;
+    runLoadedRef.current = true;
+    void (async () => {
+      try {
+        const res = await fetch(`/api/runs/${runId}`, { credentials: "include" });
+        const data = (await res.json()) as {
+          run?: {
+            caption?: PlatformOutput;
+            recipe?: GenerateResult["recipe"];
+            runId: string;
+            model: string;
+            stub?: boolean;
+          };
+        };
+        if (!res.ok || !data.run?.caption) return;
+        const restored: GenerateResult = {
+          runId: data.run.runId,
+          model: data.run.model,
+          outputs: [data.run.caption],
+          retrievalIds: [],
+          stub: data.run.stub ?? false,
+          recipe: data.run.recipe,
+        };
+        setResult(restored);
+        setCaptionVariants([data.run.caption]);
+        setVariantIndex(0);
+        setMobileStep(data.run.recipe ? 4 : 3);
+      } catch {
+        /* ignore */
+      }
+    })();
+  }, [searchParams]);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      void saveStudioDraft({ brief, files, stylePack, result });
+    }, 600);
+    return () => window.clearTimeout(t);
+  }, [brief, files, stylePack, result]);
+
+  const runGenerate = useCallback(
+    async (isRegenerate: boolean) => {
+      setError(null);
+      if (isRegenerate) {
+        setRegenerating(true);
+      } else {
+        setBusy(true);
+        setMobileStep(3);
+      }
+      try {
+        const pack = await loadStylePack();
+        if (files.length === 0) {
+          throw new Error("Add at least one text file");
+        }
+        const out = await generateViaApi(files, brief, pack);
+        setResult(out);
+        if (isRegenerate) {
+          setCaptionVariants((prev) => {
+            const next = [...prev, ...out.outputs].slice(-MAX_CAPTION_VARIANTS);
+            setVariantIndex(next.length - 1);
+            return next;
+          });
+        } else {
+          setCaptionVariants(out.outputs);
+          setVariantIndex(0);
+        }
+        window.setTimeout(() => copyFocusRef.current?.(), 100);
+        if (out.recipe) {
+          document.getElementById("reel")?.scrollIntoView({ behavior: "smooth" });
+        }
+      } catch (e) {
+        setError(
+          e instanceof Error ? e.message : "Generation failed. Check connection.",
+        );
+      } finally {
+        setBusy(false);
+        setRegenerating(false);
+      }
+    },
+    [brief, files, loadStylePack],
+  );
+
+  async function onGenerate() {
+    await runGenerate(false);
+  }
+
+  async function onRegenerate() {
+    await runGenerate(true);
+  }
+
+  function goToStep(step: StudioStep) {
+    setMobileStep(step);
+    const next = new URLSearchParams(searchParams);
+    if (step === 4) {
+      next.set("step", "4");
+    } else {
+      next.delete("step");
+    }
+    setSearchParams(next, { replace: true });
+    if (step === 4) {
+      window.location.hash = "reel";
+      document.getElementById("reel")?.scrollIntoView({ behavior: "smooth" });
+    }
+  }
+
+  async function resumeDraft() {
+    const draft = await loadStudioDraft();
+    if (!draft) return;
+    setBrief(draft.meta.brief);
+    if (draft.files.length) setFiles(draft.files);
+    if (draft.meta.result) {
+      setResult(draft.meta.result);
+      setCaptionVariants(draft.meta.result.outputs);
+    }
+    setDraftBanner(null);
+  }
+
+  function dismissDraft() {
+    clearStudioDraft();
+    setDraftBanner(null);
+  }
+
+  function mergeFiles(incoming: File[]) {
+    setFiles((prev) => {
+      const names = new Set(prev.map((f) => f.name));
+      const next = [...prev];
+      for (const f of incoming) {
+        if (!names.has(f.name)) next.push(f);
+      }
+      return next;
+    });
   }
 
   const reelMobileClass =
     mobileStep === 4 ? styles.reelShowMobile : styles.reelHideMobile;
 
+  const displayResult =
+    result && captionVariants.length
+      ? {
+          ...result,
+          outputs: [
+            captionVariants[variantIndex] ?? captionVariants[0]!,
+          ],
+        }
+      : result;
+
   return (
     <StudioCanvas>
       <div className={styles.studio}>
+        {draftBanner ? (
+          <div className={styles.draftBanner} role="status">
+            <span>
+              Resume draft from{" "}
+              {new Date(draftBanner.savedAt).toLocaleString("en-AU", {
+                dateStyle: "medium",
+                timeStyle: "short",
+              })}
+            </span>
+            <button type="button" className={styles.draftBtn} onClick={resumeDraft}>
+              Resume draft
+            </button>
+            <button type="button" className={styles.draftDismiss} onClick={dismissDraft}>
+              Dismiss
+            </button>
+          </div>
+        ) : null}
+
         <header className={styles.top}>
           <div>
             <h1 className={styles.title}>Studio</h1>
@@ -104,7 +280,8 @@ export function GeneratePage() {
             activeStep={activeStep}
             reelState={reelState}
             mobileStep={mobileStep}
-            onMobileStepChange={setMobileStep}
+            onMobileStepChange={goToStep}
+            onDesktopStepSelect={goToStep}
             canAdvanceFromStep1={files.length > 0}
             hasResult={Boolean(result)}
           />
@@ -125,9 +302,10 @@ export function GeneratePage() {
               {files.length === 0 ? (
                 <p className={styles.fileMin}>1 file minimum</p>
               ) : null}
-              <p className={styles.cloudSoon}>
-                <span>Connect cloud (soon)</span>
-              </p>
+              <DropboxConnect
+                onImport={mergeFiles}
+                disabled={busy || regenerating}
+              />
             </div>
           </section>
 
@@ -149,7 +327,14 @@ export function GeneratePage() {
 
             <CaptionStack
               busy={busy}
-              result={result}
+              regenerating={regenerating}
+              result={displayResult}
+              captionVariants={captionVariants}
+              activeVariantIndex={variantIndex}
+              onSelectVariant={setVariantIndex}
+              onRegenerate={
+                result && !busy ? () => void onRegenerate() : undefined
+              }
               onCopyReady={(focusCopy) => {
                 copyFocusRef.current = focusCopy;
               }}
@@ -162,7 +347,7 @@ export function GeneratePage() {
 
             <ReelExportCard
               locked={!result?.recipe}
-              recipe={result?.recipe}
+              recipe={displayResult?.recipe ?? result?.recipe}
               className={reelMobileClass}
             />
           </section>
@@ -180,7 +365,7 @@ export function GeneratePage() {
             brief={brief}
             onBriefChange={setBrief}
             onSubmit={onGenerate}
-            busy={busy}
+            busy={busy || regenerating}
             placeholder={BRIEF_EXAMPLES[exampleIdx]}
           />
         </footer>

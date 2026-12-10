@@ -1,0 +1,126 @@
+import { get, put } from "@vercel/blob";
+import type { EditRecipe } from "@cntnt/edit-recipe";
+import { hasBlobToken } from "./mediaJobs.js";
+import type { SessionPayload } from "./authSession.js";
+
+export interface RunRecord {
+  runId: string;
+  userId: string;
+  email: string;
+  createdAt: string;
+  briefPreview: string;
+  captionPreview: string;
+  recipe?: EditRecipe;
+  caption?: {
+    platform: "instagram";
+    caption: string;
+    hashtagsBlock: string;
+    charCount: number;
+  };
+  model?: string;
+  stub?: boolean;
+}
+
+const memoryRuns = new Map<string, RunRecord[]>();
+
+function indexPath(userId: string): string {
+  return `runs/${userId}/index.json`;
+}
+
+function runPath(userId: string, runId: string): string {
+  return `runs/${userId}/${runId}.json`;
+}
+
+async function readJson<T>(pathname: string): Promise<T | undefined> {
+  try {
+    const result = await get(pathname, { access: "private" });
+    if (!result?.stream) return undefined;
+    const text = await new Response(result.stream).text();
+    return JSON.parse(text) as T;
+  } catch {
+    return undefined;
+  }
+}
+
+async function writeJson(pathname: string, data: unknown, env: NodeJS.ProcessEnv) {
+  if (hasBlobToken(env)) {
+    await put(pathname, JSON.stringify(data), {
+      access: "private",
+      contentType: "application/json",
+      allowOverwrite: true,
+    });
+  }
+}
+
+export async function appendRun(
+  session: SessionPayload,
+  record: Omit<RunRecord, "userId" | "email">,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<RunRecord> {
+  const full: RunRecord = {
+    ...record,
+    userId: session.userId,
+    email: session.email,
+  };
+
+  if (hasBlobToken(env)) {
+    const index =
+      (await readJson<Array<{ runId: string; createdAt: string; briefPreview: string; captionPreview: string }>>(
+        indexPath(session.userId),
+      )) ?? [];
+    const nextIndex = [
+      {
+        runId: full.runId,
+        createdAt: full.createdAt,
+        briefPreview: full.briefPreview,
+        captionPreview: full.captionPreview,
+      },
+      ...index.filter((r) => r.runId !== full.runId),
+    ].slice(0, 40);
+    await writeJson(runPath(session.userId, full.runId), full, env);
+    await writeJson(indexPath(session.userId), nextIndex, env);
+    return full;
+  }
+
+  const list = memoryRuns.get(session.userId) ?? [];
+  memoryRuns.set(
+    session.userId,
+    [full, ...list.filter((r) => r.runId !== full.runId)].slice(0, 40),
+  );
+  return full;
+}
+
+export interface RunListItem {
+  runId: string;
+  createdAt: string;
+  briefPreview: string;
+  captionPreview: string;
+}
+
+export async function listRuns(
+  userId: string,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<RunListItem[]> {
+  if (hasBlobToken(env)) {
+    const index =
+      (await readJson<RunListItem[]>(indexPath(userId))) ?? [];
+    return index;
+  }
+  return (memoryRuns.get(userId) ?? []).map((r) => ({
+    runId: r.runId,
+    createdAt: r.createdAt,
+    briefPreview: r.briefPreview,
+    captionPreview: r.captionPreview,
+  }));
+}
+
+export async function getRun(
+  userId: string,
+  runId: string,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<RunRecord | undefined> {
+  if (hasBlobToken(env)) {
+    return readJson<RunRecord>(runPath(userId, runId));
+  }
+  return memoryRuns.get(userId)?.find((r) => r.runId === runId);
+}

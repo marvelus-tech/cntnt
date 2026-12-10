@@ -1,5 +1,9 @@
 export * from "./types.js";
-export { ingest, type IngestInput } from "./ingest.js";
+export {
+  ingest,
+  MAX_INGEST_BYTES,
+  type IngestInput,
+} from "./ingest.js";
 export { chunkDocument, estimateTokens } from "./chunk.js";
 export { embedChunks } from "./embed.js";
 export { retrieveTopK, type ScoredChunk } from "./retrieve.js";

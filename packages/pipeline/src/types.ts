@@ -88,14 +88,22 @@ export interface PipelineContext {
   stylePack: StylePack;
   brief: GenerationBrief;
   chunks: EmbeddedChunk[];
+  /** Maps chunk sourceId (document id) to display name */
+  documentNames?: Record<string, string>;
+}
+
+export interface RetrievalSnippet {
+  chunkId: string;
+  sourceName: string;
+  text: string;
 }
 
 export interface GenerateResult {
   runId: string;
   model: string;
   outputs: PlatformOutput[];
-  /** TODO: surface retrieved chunk ids for provenance UI */
   retrievalIds: string[];
+  retrievalSnippets?: RetrievalSnippet[];
   stub: boolean;
   recipe?: import("@cntnt/edit-recipe").EditRecipe;
 }

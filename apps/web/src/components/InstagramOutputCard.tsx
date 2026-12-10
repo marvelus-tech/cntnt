@@ -6,12 +6,14 @@ interface InstagramOutputCardProps {
   output: InstagramOutput;
   stub: boolean;
   onCopyReady?: (focusCopy: () => void) => void;
+  successPulse?: boolean;
 }
 
 export function InstagramOutputCard({
   output,
   stub,
   onCopyReady,
+  successPulse,
 }: InstagramOutputCardProps) {
   const [copied, setCopied] = useState(false);
   const copyBtnRef = useRef<HTMLButtonElement>(null);
@@ -34,7 +36,11 @@ export function InstagramOutputCard({
   }
 
   return (
-    <article className={styles.card}>
+    <article
+      className={[styles.card, successPulse ? styles.cardSuccess : ""]
+        .filter(Boolean)
+        .join(" ")}
+    >
       <header className={styles.head}>
         <div>
           <p className={styles.platform}>Instagram caption</p>

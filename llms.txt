@@ -1,24 +1,26 @@
 # cntnt
 
-> Social content harness — MVP generates Instagram captions from user-uploaded text sources, style pack, and brief. Deploy on Vercel; magic-link auth; Grok (xAI) planned for generation.
+> Social content harness: Instagram captions from uploaded sources, optional Reel export, magic-link auth, and signed-in run history.
 
 ## Monorepo
 
-- `apps/web` — Vite + React + React Router SPA (Instagram-only labels in MVP)
-- `packages/pipeline` — TypeScript stages: ingest, chunk, embed, retrieve, generate (stubs + tests)
-- `api/` — Vercel serverless stubs: auth magic-link, callback, generate
+- `apps/web` — Vite + React + React Router SPA
+- `packages/pipeline` — ingest (txt/md/pdf/docx), chunk, embed, retrieve, generate
+- `api/` — Vercel serverless: auth, generate, media jobs (Blob), runs, Dropbox OAuth
 
 ## Key docs
 
 - README.md — local dev
-- DEPLOY.md — Vercel, secrets, Postgres/pgvector path, auth email TODO
-- .env.example — all server-side secrets (no VITE_* for keys)
+- DEPLOY.md — Vercel, secrets, Blob/Postgres path
+- .env.example — server-side secrets (no VITE_* for keys)
 
 ## Routes (SPA — register in apps/web/src/routes.tsx)
 
 - `/` — marketing + entry
-- `/generate` — upload, brief, Instagram output
-- `/auth/callback` — magic-link landing placeholder
+- `/generate` — Studio workspace (draft restore, caption variants, Reel export)
+- `/studio/video` — Remotion developer preview
+- `/runs` — signed-in generation history
+- `/auth/callback` — legacy magic-link landing (forwards to API)
 
 ## Style pack
 
@@ -27,11 +29,11 @@
 ## Commands
 
 - `npm ci && npm run dev` — web on Vite default port
-- `npm test` — pipeline (node:test) + web (vitest)
-- `npm run build` — pipeline compile + SPA build
+- `npm test` — pipeline + web vitest
+- `npm run build` — all packages + SPA
 
 ## Non-goals (MVP)
 
 - Auto-posting to Instagram
 - X / LinkedIn outputs (v2)
-- Full RAG persistence (use Postgres + pgvector in v1)
+- Full pgvector persistence (Blob/Postgres path documented in DEPLOY.md)

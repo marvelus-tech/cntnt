@@ -18,11 +18,14 @@
   },
   "dependencies": {
     "@cntnt/edit-recipe": "*",
-    "@cntnt/pipeline": "*"
+    "@cntnt/pipeline": "*",
+    "@vercel/blob": "^2.9.0",
+    "mammoth": "^1.13.1",
+    "pdf-parse": "^2.4.5"
   },
   "devDependencies": {
-    "@vercel/node": "^5.0.0",
     "@types/node": "^22.10.2",
+    "@vercel/node": "^5.0.0",
     "typescript": "^5.7.2"
   }
 }
