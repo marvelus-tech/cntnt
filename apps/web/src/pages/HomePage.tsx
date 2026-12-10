@@ -1,10 +1,54 @@
-import { Link } from "react-router-dom";
+import { useEffect } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { ContentFan } from "../components/ContentFan";
+import { FaqAccordion } from "../components/FaqAccordion";
+import { FAQ_INTRO, FAQ_ITEMS } from "../content/faqItems";
 import styles from "./HomePage.module.css";
 
+function useFaqJsonLd() {
+  useEffect(() => {
+    const script = document.createElement("script");
+    script.type = "application/ld+json";
+    script.id = "home-faq-jsonld";
+    script.textContent = JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: FAQ_ITEMS.map((item) => ({
+        "@type": "Question",
+        name: item.title,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: item.body.join(" "),
+        },
+      })),
+    });
+    document.head.appendChild(script);
+    return () => {
+      document.getElementById("home-faq-jsonld")?.remove();
+    };
+  }, []);
+}
+
 export function HomePage() {
+  const location = useLocation();
+  useFaqJsonLd();
+
+  useEffect(() => {
+    if (location.hash !== "#faq") return;
+    const target = document.getElementById("faq");
+    if (!target) return;
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    target.scrollIntoView({
+      behavior: prefersReduced ? "auto" : "smooth",
+      block: "start",
+    });
+  }, [location.pathname, location.hash]);
+
   return (
-    <div className={styles.split}>
+    <>
+      <div className={styles.split}>
       <section className={styles.copy} aria-labelledby="home-headline">
         <p className={styles.eyebrow}>Repeatable voice. Less rewrite.</p>
         <h1 id="home-headline" className={styles.title}>
@@ -35,6 +79,15 @@ export function HomePage() {
           </footer>
         </blockquote>
       </aside>
-    </div>
+      </div>
+
+      <section id="faq" className={styles.faqSection} aria-labelledby="faq-heading">
+        <h2 id="faq-heading" className={styles.visuallyHidden}>
+          Frequently asked questions
+        </h2>
+        <p className={styles.faqIntro}>{FAQ_INTRO}</p>
+        <FaqAccordion items={FAQ_ITEMS} />
+      </section>
+    </>
   );
 }

@@ -35,6 +35,9 @@ export function AppShell() {
           cntnt
         </Link>
         <nav className={styles.nav} aria-label="Account">
+          <a className={styles.runsLink} href="/#faq">
+            FAQ
+          </a>
           <Link className={styles.runsLink} to="/runs">
             Runs
           </Link>
