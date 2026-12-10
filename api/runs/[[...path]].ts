@@ -1,6 +1,17 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { parseSessionCookie } from "../_lib/authSession.js";
-import { getRun } from "../_lib/runHistory.js";
+import { getRun, listRuns } from "../_lib/runHistory.js";
+
+function runIdFromQuery(
+  query: VercelRequest["query"],
+): string | undefined {
+  const raw = query.path;
+  if (raw == null || (Array.isArray(raw) && raw.length === 0)) {
+    return undefined;
+  }
+  if (typeof raw === "string") return raw;
+  return raw[0];
+}
 
 export default async function handler(
   req: VercelRequest,
@@ -18,13 +29,14 @@ export default async function handler(
     return;
   }
 
-  const { id } = req.query;
-  if (typeof id !== "string") {
-    res.status(400).json({ error: "Invalid run id" });
+  const runId = runIdFromQuery(req.query);
+  if (!runId) {
+    const runs = await listRuns(session.userId, process.env);
+    res.status(200).json({ runs });
     return;
   }
 
-  const run = await getRun(session.userId, id, process.env);
+  const run = await getRun(session.userId, runId, process.env);
   if (!run) {
     res.status(404).json({ error: "Run not found" });
     return;
