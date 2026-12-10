@@ -27,6 +27,33 @@
   color: var(--ink-muted);
 }
 
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.runsLink {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+  text-decoration: none;
+}
+
+.runsLink:hover {
+  color: var(--ink);
+}
+
+.signedIn {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--ink);
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .signIn {
   font-size: 0.875rem;
   font-weight: 500;

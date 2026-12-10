@@ -1,4 +1,4 @@
-import type { GenerateResult, StylePack } from "@cntnt/pipeline";
+import type { GenerateResult, RetrievalSnippet, StylePack } from "@cntnt/pipeline";
 import { runClientPipeline } from "../runPipeline";
 
 interface GenerateApiResponse {
@@ -8,6 +8,7 @@ interface GenerateApiResponse {
   model: string;
   stub: boolean;
   retrievalIds: string[];
+  retrievalSnippets?: RetrievalSnippet[];
   error?: string;
 }
 
@@ -20,9 +21,31 @@ function mapApiToResult(data: GenerateApiResponse): GenerateResult {
     model: data.model,
     outputs: [data.caption],
     retrievalIds: data.retrievalIds,
+    retrievalSnippets: data.retrievalSnippets,
     stub: data.stub,
     recipe: data.recipe,
   };
+}
+
+async function filePayload(file: File): Promise<{
+  name: string;
+  mime: string;
+  text?: string;
+  base64?: string;
+}> {
+  const mime = file.type || "application/octet-stream";
+  const isText =
+    mime.startsWith("text/") || /\.(txt|md)$/i.test(file.name);
+  if (isText) {
+    return { name: file.name, mime, text: await file.text() };
+  }
+  const buf = new Uint8Array(await file.arrayBuffer());
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < buf.length; i += chunk) {
+    binary += String.fromCharCode(...buf.subarray(i, i + chunk));
+  }
+  return { name: file.name, mime, base64: btoa(binary) };
 }
 
 /** Production path: POST /api/generate. Dev-only local fallback when API is unreachable. */
@@ -31,13 +54,7 @@ export async function generateViaApi(
   briefText: string,
   stylePack: StylePack,
 ): Promise<GenerateResult> {
-  const documents = await Promise.all(
-    files.map(async (file) => ({
-      name: file.name,
-      text: await file.text(),
-      mime: file.type || "text/plain",
-    })),
-  );
+  const documents = await Promise.all(files.map(filePayload));
 
   const payload = {
     documents,
@@ -54,6 +71,7 @@ export async function generateViaApi(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
+      credentials: "include",
     });
     const data = (await res.json()) as GenerateApiResponse & { error?: string };
     if (!res.ok) {

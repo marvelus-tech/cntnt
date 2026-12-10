@@ -25,20 +25,24 @@ export default async function handler(
     return;
   }
 
-  const job = getMediaJob(id);
+  const job = await getMediaJob(id, process.env);
   if (!job) {
     res.status(404).json({ error: "Job not found" });
     return;
   }
 
-  updateMediaJob(id, { status: "queued" });
+  await updateMediaJob(id, { status: "queued" }, process.env);
 
   if (!hasModalCredentials(process.env)) {
     const mock = await mockRenderComplete(id);
-    const done = updateMediaJob(id, {
-      status: "succeeded",
-      outputMp4Url: mock.outputMp4Url,
-    });
+    const done = await updateMediaJob(
+      id,
+      {
+        status: "succeeded",
+        outputMp4Url: mock.outputMp4Url,
+      },
+      process.env,
+    );
     res.status(501).json({
       stub: true,
       localMock: true,
@@ -49,7 +53,7 @@ export default async function handler(
   }
 
   try {
-    updateMediaJob(id, { status: "rendering" });
+    await updateMediaJob(id, { status: "rendering" }, process.env);
     const triggered = await triggerModalRender(
       id,
       JSON.stringify(job.recipe),
@@ -57,12 +61,16 @@ export default async function handler(
     );
     if (!triggered.ok) {
       const mock = await mockRenderComplete(id);
-      const done = updateMediaJob(id, {
-        status: "succeeded",
-        outputMp4Url: mock.outputMp4Url,
-        modalCallId: undefined,
-        error: triggered.hint,
-      });
+      const done = await updateMediaJob(
+        id,
+        {
+          status: "succeeded",
+          outputMp4Url: mock.outputMp4Url,
+          modalCallId: undefined,
+          error: triggered.hint,
+        },
+        process.env,
+      );
       res.status(501).json({
         stub: true,
         job: done,
@@ -71,16 +79,24 @@ export default async function handler(
       return;
     }
 
-    const pending = updateMediaJob(id, {
-      status: "rendering",
-      modalCallId: triggered.modalCallId,
-    });
+    const pending = await updateMediaJob(
+      id,
+      {
+        status: "rendering",
+        modalCallId: triggered.modalCallId,
+      },
+      process.env,
+    );
     res.status(202).json({ job: pending });
   } catch (e) {
-    updateMediaJob(id, {
-      status: "failed",
-      error: e instanceof Error ? e.message : "Render failed",
-    });
+    await updateMediaJob(
+      id,
+      {
+        status: "failed",
+        error: e instanceof Error ? e.message : "Render failed",
+      },
+      process.env,
+    );
     res.status(500).json({ error: "Render trigger failed" });
   }
 }

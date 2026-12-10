@@ -25,6 +25,15 @@ export function HomePage() {
       </section>
       <aside className={styles.visual}>
         <ContentFan />
+        <blockquote className={styles.proof}>
+          <p className={styles.proofCaption}>
+            We shipped the bit that actually saves you time: upload a doc, get a
+            caption that sounds like you wrote it after reading the doc. No fluff.
+          </p>
+          <footer className={styles.proofMeta}>
+            Sample from Marvelus style pack (offline fixture)
+          </footer>
+        </blockquote>
       </aside>
     </div>
   );

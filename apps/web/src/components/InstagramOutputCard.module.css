@@ -67,3 +67,24 @@
   color: var(--ink-muted);
   font-family: var(--font-mono);
 }
+
+.cardSuccess {
+  animation: captionReveal 0.55s ease-out;
+}
+
+@keyframes captionReveal {
+  from {
+    opacity: 0.6;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cardSuccess {
+    animation: none;
+  }
+}

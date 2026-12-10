@@ -9,11 +9,18 @@ import {
   type InstagramOutput,
   type StylePack,
 } from "@cntnt/pipeline";
+import { parseSessionCookie } from "./_lib/authSession.js";
+import { appendRun } from "./_lib/runHistory.js";
 
 interface GenerateBody {
   mode?: "caption" | "recipe";
   modes?: Array<"caption" | "recipe">;
-  documents?: Array<{ name: string; text: string; mime?: string }>;
+  documents?: Array<{
+    name: string;
+    text?: string;
+    base64?: string;
+    mime?: string;
+  }>;
   stylePack: StylePack;
   brief?: GenerationBrief;
   recipe?: unknown;
@@ -58,13 +65,22 @@ export default async function handler(
   }
 
   const ingested = await Promise.all(
-    docs.map((d) =>
-      ingest({
+    docs.map((d) => {
+      let bytes: Uint8Array;
+      if (d.base64) {
+        bytes = new Uint8Array(Buffer.from(d.base64, "base64"));
+      } else {
+        bytes = new TextEncoder().encode(d.text ?? "");
+      }
+      return ingest({
         name: d.name,
         mime: d.mime ?? "text/plain",
-        bytes: new TextEncoder().encode(d.text),
-      }),
-    ),
+        bytes,
+      });
+    }),
+  );
+  const documentNames = Object.fromEntries(
+    ingested.map((doc) => [doc.id, doc.name]),
   );
   const chunks = ingested.flatMap((doc) => chunkDocument(doc));
   const embedded = await embedChunks(chunks);
@@ -75,6 +91,7 @@ export default async function handler(
       stylePack: body.stylePack,
       brief: body.brief ?? {},
       chunks: embedded,
+      documentNames,
     },
     {
       xaiApiKey: process.env.XAI_API_KEY,
@@ -85,6 +102,32 @@ export default async function handler(
   const modes = body.modes ?? ["caption", "recipe"];
   const caption = result.outputs[0] as InstagramOutput | undefined;
 
+  const session = parseSessionCookie(req, process.env);
+  if (session && caption) {
+    const briefPreview = [
+      body.brief?.angle,
+      body.brief?.audience,
+      body.brief?.notes,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .slice(0, 120);
+    await appendRun(
+      session,
+      {
+        runId: result.runId,
+        createdAt: new Date().toISOString(),
+        briefPreview: briefPreview || "(no brief)",
+        captionPreview: caption.caption.slice(0, 160),
+        caption,
+        recipe: result.recipe,
+        model: result.model,
+        stub: result.stub,
+      },
+      process.env,
+    );
+  }
+
   res.status(200).json({
     runId: result.runId,
     ...(modes.includes("caption") && caption ? { caption } : {}),
@@ -94,5 +137,6 @@ export default async function handler(
     model: result.model,
     stub: result.stub,
     retrievalIds: result.retrievalIds,
+    retrievalSnippets: result.retrievalSnippets ?? [],
   });
 }

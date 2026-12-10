@@ -16,6 +16,7 @@ interface StudioProgressProps {
   /** Mobile wizard step (can differ while user navigates back) */
   mobileStep: StudioStep;
   onMobileStepChange: (step: StudioStep) => void;
+  onDesktopStepSelect?: (step: StudioStep) => void;
   canAdvanceFromStep1: boolean;
   hasResult: boolean;
 }
@@ -25,6 +26,7 @@ export function StudioProgress({
   reelState,
   mobileStep,
   onMobileStepChange,
+  onDesktopStepSelect,
   canAdvanceFromStep1,
   hasResult,
 }: StudioProgressProps) {
@@ -67,6 +69,20 @@ export function StudioProgress({
     }
   }
 
+  function canSelectStep(n: StudioStep): boolean {
+    if (n === 1) return true;
+    if (n === 2) return canAdvanceFromStep1;
+    if (n === 3) return hasResult || activeStep >= 3;
+    if (n === 4) return reelState !== "locked";
+    return false;
+  }
+
+  function onDesktopStepClick(n: StudioStep) {
+    if (!canSelectStep(n)) return;
+    onDesktopStepSelect?.(n);
+    onMobileStepChange(n);
+  }
+
   return (
     <nav className={styles.wrap} aria-label="Studio workflow">
       <p className={styles.label}>4 steps · Reel optional</p>
@@ -74,32 +90,52 @@ export function StudioProgress({
         {STEPS.map(({ n, label, optional }) => {
           const status = stepStatus(n);
           const isActiveDesktop = n === activeStep;
+          const clickable = Boolean(onDesktopStepSelect) && canSelectStep(n);
           return (
             <li key={n}>
-              <span
-                className={[
-                  styles.step,
-                  status === "active" || isActiveDesktop ? styles.stepActive : "",
-                  status === "done" ? styles.stepDone : "",
-                  status === "locked" ? styles.stepLocked : "",
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
-                aria-current={isActiveDesktop ? "step" : undefined}
-                title={
-                  n === 4 && status === "locked"
-                    ? "Generate a caption first"
-                    : undefined
-                }
-              >
-                <span className={styles.num}>{n}</span>
-                {label}
-                {optional && status === "locked" ? (
-                  <span className={styles.lockHint} aria-hidden>
-                    · locked
-                  </span>
-                ) : null}
-              </span>
+              {clickable ? (
+                <button
+                  type="button"
+                  className={[
+                    styles.step,
+                    styles.stepButton,
+                    status === "active" || isActiveDesktop ? styles.stepActive : "",
+                    status === "done" ? styles.stepDone : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                  aria-current={isActiveDesktop ? "step" : undefined}
+                  onClick={() => onDesktopStepClick(n)}
+                >
+                  <span className={styles.num}>{n}</span>
+                  {label}
+                </button>
+              ) : (
+                <span
+                  className={[
+                    styles.step,
+                    status === "active" || isActiveDesktop ? styles.stepActive : "",
+                    status === "done" ? styles.stepDone : "",
+                    status === "locked" ? styles.stepLocked : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                  aria-current={isActiveDesktop ? "step" : undefined}
+                  title={
+                    n === 4 && status === "locked"
+                      ? "Generate a caption first"
+                      : undefined
+                  }
+                >
+                  <span className={styles.num}>{n}</span>
+                  {label}
+                  {optional && status === "locked" ? (
+                    <span className={styles.lockHint} aria-hidden>
+                      · locked
+                    </span>
+                  ) : null}
+                </span>
+              )}
             </li>
           );
         })}

@@ -3,6 +3,7 @@ import type {
   GenerationBrief,
   InstagramOutput,
   PipelineContext,
+  RetrievalSnippet,
   StylePack,
 } from "./types.js";
 import { retrieveTopK } from "./retrieve.js";
@@ -71,11 +72,21 @@ export async function generateInstagramCaption(
     options,
   );
 
+  const retrievalSnippets: RetrievalSnippet[] = retrieved.slice(0, 5).map(
+    (chunk) => ({
+      chunkId: chunk.id,
+      sourceName:
+        ctx.documentNames?.[chunk.sourceId] ?? chunk.sourceId,
+      text: chunk.text.slice(0, 280),
+    }),
+  );
+
   return {
     runId: `run_${crypto.randomUUID().slice(0, 8)}`,
     model: stub ? recipeResult.model : model,
     outputs: [output],
     retrievalIds: retrieved.map((c) => c.id),
+    retrievalSnippets,
     stub: stub || recipeResult.stub,
     recipe: recipeResult.recipe,
   };

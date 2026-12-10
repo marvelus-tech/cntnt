@@ -16,7 +16,7 @@ interface ReelExportCardProps {
 }
 
 export function ReelExportCard({ recipe, locked, className }: ReelExportCardProps) {
-  const { job, error, exporting, startExport } = useMediaJob();
+  const { job, error, exporting, statusLabel, startExport } = useMediaJob();
 
   const durationInFrames = useMemo(
     () => (recipe ? recipeDurationInFrames(recipe) : 30),
@@ -37,14 +37,6 @@ export function ReelExportCard({ recipe, locked, className }: ReelExportCardProp
     );
   }
 
-  const statusLabel = exporting
-    ? job?.status === "rendering"
-      ? "Rendering…"
-      : job?.status === "queued"
-        ? "Queued…"
-        : "Starting export…"
-    : null;
-
   return (
     <section
       className={[styles.card, className].filter(Boolean).join(" ")}
@@ -57,7 +49,8 @@ export function ReelExportCard({ recipe, locked, className }: ReelExportCardProp
             Reel export
           </h2>
           <p className={styles.muted}>
-            Preview in place, then export MP4. Usually 1–3 min.
+            Preview in place, then export MP4. Usually 1 to 3 min. Preview
+            timing may differ slightly from the exported file.
           </p>
         </div>
         <Link className={styles.advanced} to="/studio/video">
@@ -87,6 +80,11 @@ export function ReelExportCard({ recipe, locked, className }: ReelExportCardProp
         >
           {exporting ? (statusLabel ?? "Exporting…") : "Export MP4"}
         </button>
+        {exporting && statusLabel ? (
+          <p className={styles.muted} aria-live="polite">
+            {statusLabel}
+          </p>
+        ) : null}
         {job?.outputMp4Url ? (
           <a className={styles.download} href={job.outputMp4Url}>
             Download MP4

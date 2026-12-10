@@ -1,4 +1,5 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
+import { createMagicLinkToken } from "../_lib/authSession.js";
 
 /**
  * POST { "email": "you@example.com" } — send magic link.
@@ -36,9 +37,17 @@ export default async function handler(
     return;
   }
 
-  const appUrl = process.env.APP_URL ?? "http://localhost:5173";
-  const token = `stub_${Buffer.from(email).toString("base64url").slice(0, 24)}`;
-  const link = `${appUrl}/auth/callback?token=${token}`;
+  const appUrl = (process.env.APP_URL ?? "http://localhost:5173").replace(
+    /\/$/,
+    "",
+  );
+  const signed = process.env.AUTH_SESSION_SECRET
+    ? createMagicLinkToken(email, process.env)
+  : null;
+  const token =
+    signed ??
+    `stub_${Buffer.from(email).toString("base64url").slice(0, 24)}`;
+  const link = `${appUrl}/api/auth/callback?token=${encodeURIComponent(token)}`;
 
   // TODO: send `link` via email provider using AUTH_EMAIL_FROM + provider API key
   if (process.env.NODE_ENV === "production" && !process.env.AUTH_EMAIL_API_KEY) {

@@ -35,7 +35,7 @@ export default async function handler(
         return;
       }
 
-      const job = createMediaJob(recipe);
+      const job = await createMediaJob(recipe, process.env);
       if (!hasBlobToken(process.env)) {
         res.status(201).json({
           job,

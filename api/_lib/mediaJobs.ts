@@ -1,4 +1,5 @@
 import type { EditRecipe } from "@cntnt/edit-recipe";
+import { get, put } from "@vercel/blob";
 
 export type MediaJobStatus =
   | "draft"
@@ -19,9 +20,44 @@ export interface MediaJob {
   error?: string;
 }
 
-const store = new Map<string, MediaJob>();
+const memoryStore = new Map<string, MediaJob>();
 
-export function createMediaJob(recipe: EditRecipe): MediaJob {
+function jobBlobPath(id: string): string {
+  return `media-jobs/${id}.json`;
+}
+
+export function hasBlobToken(env: NodeJS.ProcessEnv): boolean {
+  return Boolean(env.BLOB_READ_WRITE_TOKEN);
+}
+
+async function readJobFromBlob(id: string): Promise<MediaJob | undefined> {
+  try {
+    const result = await get(jobBlobPath(id), { access: "private" });
+    if (!result?.stream) return undefined;
+    const text = await new Response(result.stream).text();
+    return JSON.parse(text) as MediaJob;
+  } catch {
+    return undefined;
+  }
+}
+
+async function writeJob(job: MediaJob, env: NodeJS.ProcessEnv): Promise<MediaJob> {
+  if (hasBlobToken(env)) {
+    await put(jobBlobPath(job.id), JSON.stringify(job), {
+      access: "private",
+      contentType: "application/json",
+      allowOverwrite: true,
+    });
+  } else {
+    memoryStore.set(job.id, job);
+  }
+  return job;
+}
+
+export async function createMediaJob(
+  recipe: EditRecipe,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<MediaJob> {
   const id = `mj_${crypto.randomUUID().slice(0, 12)}`;
   const now = new Date().toISOString();
   const job: MediaJob = {
@@ -31,33 +67,36 @@ export function createMediaJob(recipe: EditRecipe): MediaJob {
     status: "draft",
     recipe,
   };
-  store.set(id, job);
-  return job;
+  return writeJob(job, env);
 }
 
-export function getMediaJob(id: string): MediaJob | undefined {
-  return store.get(id);
+export async function getMediaJob(
+  id: string,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<MediaJob | undefined> {
+  if (hasBlobToken(env)) {
+    const fromBlob = await readJobFromBlob(id);
+    if (fromBlob) return fromBlob;
+  }
+  return memoryStore.get(id);
 }
 
-export function updateMediaJob(
+export async function updateMediaJob(
   id: string,
   patch: Partial<Omit<MediaJob, "id" | "createdAt">>,
-): MediaJob | undefined {
-  const existing = store.get(id);
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<MediaJob | undefined> {
+  const existing = await getMediaJob(id, env);
   if (!existing) return undefined;
   const next: MediaJob = {
     ...existing,
     ...patch,
     updatedAt: new Date().toISOString(),
   };
-  store.set(id, next);
+  await writeJob(next, env);
   return next;
 }
 
 export function hasModalCredentials(env: NodeJS.ProcessEnv): boolean {
   return Boolean(env.MODAL_TOKEN_ID && env.MODAL_TOKEN_SECRET);
-}
-
-export function hasBlobToken(env: NodeJS.ProcessEnv): boolean {
-  return Boolean(env.BLOB_READ_WRITE_TOKEN);
 }

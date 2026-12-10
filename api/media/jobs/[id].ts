@@ -17,7 +17,7 @@ export default async function handler(
     return;
   }
 
-  const job = getMediaJob(id);
+  const job = await getMediaJob(id, process.env);
   if (!job) {
     res.status(404).json({ error: "Job not found" });
     return;
