@@ -1,6 +1,11 @@
 import type { EditRecipe } from "@cntnt/edit-recipe";
 import { parseEditRecipe } from "@cntnt/edit-recipe";
-import type { GenerateResult, PlatformOutput, StylePack } from "@cntnt/pipeline";
+import {
+  movePhraseInOrder,
+  type GenerateResult,
+  type PlatformOutput,
+  type StylePack,
+} from "@cntnt/pipeline";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { CaptionStack } from "../components/CaptionStack";
@@ -23,7 +28,10 @@ import {
   hasReelMediaSources,
 } from "../lib/studioSourceFiles";
 import { generateViaApi } from "../lib/api/generateClient";
-import { prepareHouseReelViaApi } from "../lib/api/housePrepareClient";
+import {
+  persistHouseProjectViaApi,
+  prepareHouseReelViaApi,
+} from "../lib/api/housePrepareClient";
 import {
   clearStudioDraft,
   loadStudioDraft,
@@ -69,8 +77,10 @@ export function GeneratePage() {
   } | null>(null);
   const [mediaMode, setMediaMode] = useState<ComposerMediaMode>("video");
   const [preparingReel, setPreparingReel] = useState(false);
+  const [persistingReel, setPersistingReel] = useState(false);
   const copyFocusRef = useRef<(() => void) | null>(null);
   const runLoadedRef = useRef(false);
+  const persistTimerRef = useRef<number | null>(null);
 
   const loadStylePack = useCallback(async () => {
     if (stylePack) return stylePack;
@@ -196,6 +206,34 @@ export function GeneratePage() {
     [brief, files, mergeRecipe, result?.recipe, result?.runId],
   );
 
+  const queuePersistHouseProject = useCallback(
+    (recipe: EditRecipe) => {
+      const runId = result?.runId;
+      if (!runId || runId.startsWith("local_")) return;
+      if (persistTimerRef.current) {
+        window.clearTimeout(persistTimerRef.current);
+      }
+      persistTimerRef.current = window.setTimeout(() => {
+        void (async () => {
+          setPersistingReel(true);
+          try {
+            const saved = await persistHouseProjectViaApi(runId, recipe, {
+              phrases: recipe.houseProject?.phrases,
+            });
+            mergeRecipe(saved.recipe);
+          } catch (e) {
+            setError(
+              e instanceof Error ? e.message : "Could not save reel edits",
+            );
+          } finally {
+            setPersistingReel(false);
+          }
+        })();
+      }, 500);
+    },
+    [mergeRecipe, result?.runId],
+  );
+
   const onTogglePhraseApproved = useCallback(
     (phraseId: string, approved: boolean) => {
       const recipe = result?.recipe;
@@ -204,14 +242,30 @@ export function GeneratePage() {
       const phrases = project.phrases.map((p) =>
         p.id === phraseId ? { ...p, approved } : p,
       );
-      mergeRecipe(
-        parseEditRecipe({
-          ...recipe,
-          houseProject: { ...project, phrases },
-        }),
-      );
+      const next = parseEditRecipe({
+        ...recipe,
+        houseProject: { ...project, phrases },
+      });
+      mergeRecipe(next);
+      queuePersistHouseProject(next);
     },
-    [mergeRecipe, result?.recipe],
+    [mergeRecipe, queuePersistHouseProject, result?.recipe],
+  );
+
+  const onMovePhrase = useCallback(
+    (phraseId: string, direction: "up" | "down") => {
+      const recipe = result?.recipe;
+      const project = recipe?.houseProject;
+      if (!recipe || !project) return;
+      const phrases = movePhraseInOrder(project.phrases, phraseId, direction);
+      const next = parseEditRecipe({
+        ...recipe,
+        houseProject: { ...project, phrases },
+      });
+      mergeRecipe(next);
+      queuePersistHouseProject(next);
+    },
+    [mergeRecipe, queuePersistHouseProject, result?.recipe],
   );
 
   const runGenerate = useCallback(
@@ -444,6 +498,8 @@ export function GeneratePage() {
               analyzingReel={preparingReel}
               onAnalyzeReel={() => void runAnalyzeReel()}
               onTogglePhraseApproved={onTogglePhraseApproved}
+              onMovePhrase={onMovePhrase}
+              reelReviewBusy={persistingReel}
             />
           </section>
         </div>

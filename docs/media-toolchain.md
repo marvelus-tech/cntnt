@@ -14,7 +14,11 @@ Short-form vertical video for Soshl: structured **EditRecipe** JSON, in-browser 
 | `packages/render-core` | Modal (Node) | Recipe → render props, audio filter graphs, mask pipeline |
 | `packages/pipeline` | Vercel + client | Grok script → EditRecipe; `prepareHouseReel` ingest/transcribe/EDL |
 
-House-style reels: see [reel-house-reference.md](./reel-house-reference.md). **Prepare flow (phase 2):** Studio uploads → `POST /api/media/house/prepare` with asset names/mimes → pipeline probes media, plans 48 kHz extract, transcribes (xAI when the audio API is available, else deterministic stub), builds phrase EDL + cut list → merges `houseProject` on the run `EditRecipe` with `renderPreset: "soshl-house"`. Studio **Analyze reel** runs the same endpoint; after caption generate in Reel mode, prepare runs automatically when video/audio is attached.
+House-style reels: see [reel-house-reference.md](./reel-house-reference.md).
+
+**Prepare flow (phase 3):** Studio sends upload **names, mime types, and base64 bytes** for audio/video on `POST /api/media/house/prepare`. The pipeline probes media, runs **48 kHz mono extract** when `ffmpeg` is available (local dev or Modal `extract_audio_48k`), stores `extractWavUrl` on voice rows when Blob is configured, transcribes with **xAI** (`XAI_API_KEY`, multipart upload) when bytes are present, else a **deterministic stub** (no key or `vercel dev` without uploads). Naive **shot pairing** fills `houseProject.shots` when multiple clips are uploaded. Phrase approve/reorder edits persist via `POST /api/media/house/project` (or `prepare` with `persistOnly`) into the run recipe through `updateRun`.
+
+**Local transcribe stub:** Without `XAI_API_KEY`, or when prepare is called without inline audio bytes, transcription stays on the stub provider so CI and offline UI demos stay green.
 
 `renderPreset: "soshl-house"` applies B-roll eq in `render-core` and Modal stub mux. Partial re-render: POST `/api/media/jobs/:id/render` with `{ "renderSections": ["hook"] }` (concat documented; worker phase-1 may full-render slate).
 
@@ -50,6 +54,7 @@ Output: alpha matte sequence or video URL referenced on `EditRecipe.maskTrack`.
 FFmpeg filter presets in `packages/render-core/filters/`:
 
 - `reel_hook_v1`: highpass + light EQ + `loudnorm=I=-14:TP=-1:LRA=11`
+- `soshl_house_voice_v1`: dual highpass (80 Hz) + `loudnorm` MVP for house reels (RNNoise `arnndn` later; see reference §8)
 - `podcast_v1`: wider speech EQ profile
 
 Recipe field: `audio.preset`.

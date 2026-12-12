@@ -1,4 +1,4 @@
-import type { EditRecipe } from "@cntnt/edit-recipe";
+import type { EditRecipe, PhraseEdl } from "@cntnt/edit-recipe";
 import type { CutListRow } from "@cntnt/pipeline";
 import { isAudioSource, isImageSource, isVideoSource } from "../studioSourceFiles";
 
@@ -8,6 +8,20 @@ export interface HousePrepareResponse {
   recipe: EditRecipe;
   stubPipeline?: boolean;
   error?: string;
+}
+
+const MAX_INLINE_BYTES = 15 * 1024 * 1024;
+
+async function fileToBase64(file: File): Promise<string | undefined> {
+  if (file.size > MAX_INLINE_BYTES) return undefined;
+  const buf = await file.arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
 }
 
 export async function prepareHouseReelViaApi(
@@ -26,10 +40,17 @@ export async function prepareHouseReelViaApi(
     throw new Error("Upload video, audio, or stills to analyze the reel");
   }
 
-  const assets = media.map((file) => ({
-    name: file.name,
-    mime: file.type || "application/octet-stream",
-  }));
+  const assets = await Promise.all(
+    media.map(async (file) => {
+      const needsBytes = isAudioSource(file) || isVideoSource(file);
+      const base64 = needsBytes ? await fileToBase64(file) : undefined;
+      return {
+        name: file.name,
+        mime: file.type || "application/octet-stream",
+        ...(base64 ? { base64 } : {}),
+      };
+    }),
+  );
 
   const res = await fetch("/api/media/house/prepare", {
     method: "POST",
@@ -47,6 +68,32 @@ export async function prepareHouseReelViaApi(
   const data = (await res.json()) as HousePrepareResponse & { error?: string };
   if (!res.ok) {
     throw new Error(data.error ?? "Reel analysis failed. Try again.");
+  }
+  return data;
+}
+
+export async function persistHouseProjectViaApi(
+  runId: string,
+  recipe: EditRecipe,
+  patch: {
+    phrases?: PhraseEdl[];
+    phraseOrder?: string[];
+    cutListApproved?: boolean;
+  },
+): Promise<HousePrepareResponse> {
+  const res = await fetch("/api/media/house/project", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({
+      runId,
+      recipe,
+      ...patch,
+    }),
+  });
+  const data = (await res.json()) as HousePrepareResponse & { error?: string };
+  if (!res.ok) {
+    throw new Error(data.error ?? "Could not save reel edits");
   }
   return data;
 }

@@ -1,8 +1,16 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { parseEditRecipe } from "@cntnt/edit-recipe";
-import { prepareHouseReel, type HousePrepareAsset } from "@cntnt/pipeline";
+import { put } from "@vercel/blob";
+import { parseEditRecipe, type PhraseEdl } from "@cntnt/edit-recipe";
+import {
+  persistHouseProjectEdits,
+  prepareHouseReel,
+  type HousePrepareAsset,
+} from "@cntnt/pipeline";
+import { hasBlobToken } from "../../_lib/mediaJobs.js";
 import { updateRun } from "../../_lib/runHistory.js";
 import { resolvePrincipal } from "../../_lib/resolvePrincipal.js";
+
+const MAX_ASSET_BYTES = 15 * 1024 * 1024;
 
 interface PrepareBody {
   assets?: HousePrepareAsset[];
@@ -11,6 +19,10 @@ interface PrepareBody {
   runId?: string;
   recipe?: unknown;
   projectId?: string;
+  persistOnly?: boolean;
+  phrases?: PhraseEdl[];
+  phraseOrder?: string[];
+  cutListApproved?: boolean;
 }
 
 export default async function handler(
@@ -30,9 +42,66 @@ export default async function handler(
   }
 
   const body = (req.body ?? {}) as PrepareBody;
+
+  if (body.persistOnly) {
+    if (!body.runId || !body.recipe) {
+      res.status(400).json({ error: "persistOnly requires runId and recipe" });
+      return;
+    }
+    let recipe;
+    try {
+      recipe = parseEditRecipe(body.recipe);
+    } catch (e) {
+      res.status(400).json({
+        error: e instanceof Error ? e.message : "Invalid recipe JSON",
+      });
+      return;
+    }
+    try {
+      const persisted = persistHouseProjectEdits({
+        recipe,
+        phrases: body.phrases,
+        phraseOrder: body.phraseOrder,
+        cutListApproved: body.cutListApproved,
+      });
+      const updated = await updateRun(
+        principal.userId,
+        body.runId,
+        { recipe: persisted.recipe },
+        process.env,
+      );
+      if (!updated) {
+        res.status(404).json({ error: "Run not found" });
+        return;
+      }
+      res.status(200).json({
+        houseProject: persisted.houseProject,
+        cutList: persisted.cutList,
+        recipe: persisted.recipe,
+        persisted: true,
+      });
+    } catch (e) {
+      res.status(400).json({
+        error: e instanceof Error ? e.message : "Persist failed",
+      });
+    }
+    return;
+  }
+
   if (!body.assets?.length) {
     res.status(400).json({ error: "assets required (name + mime per upload)" });
     return;
+  }
+
+  for (const asset of body.assets) {
+    if (!asset.base64) continue;
+    const bytes = Buffer.byteLength(asset.base64, "base64");
+    if (bytes > MAX_ASSET_BYTES) {
+      res.status(400).json({
+        error: `Asset ${asset.name} exceeds ${Math.round(MAX_ASSET_BYTES / (1024 * 1024))} MB`,
+      });
+      return;
+    }
   }
 
   let recipe;
@@ -47,6 +116,8 @@ export default async function handler(
     }
   }
 
+  const env = process.env;
+
   try {
     const prepared = await prepareHouseReel(
       {
@@ -56,7 +127,11 @@ export default async function handler(
         recipe,
         projectId: body.projectId,
       },
-      { xaiApiKey: process.env.XAI_API_KEY },
+      {
+        xaiApiKey: env.XAI_API_KEY,
+        uploadExtractedWav: async (takeId, wavBytes) =>
+          uploadVoiceWav(principal.userId, takeId, wavBytes, env),
+      },
     );
 
     if (body.runId) {
@@ -64,7 +139,7 @@ export default async function handler(
         principal.userId,
         body.runId,
         { recipe: prepared.recipe },
-        process.env,
+        env,
       );
     }
 
@@ -86,4 +161,20 @@ export default async function handler(
       error: e instanceof Error ? e.message : "House prepare failed",
     });
   }
+}
+
+async function uploadVoiceWav(
+  userId: string,
+  takeId: string,
+  wavBytes: Buffer,
+  env: NodeJS.ProcessEnv,
+): Promise<string | undefined> {
+  if (!hasBlobToken(env)) return undefined;
+  const path = `house-audio/${userId}/${takeId}_${Date.now()}.wav`;
+  const blob = await put(path, wavBytes, {
+    access: "private",
+    contentType: "audio/wav",
+    allowOverwrite: true,
+  });
+  return blob.url;
 }

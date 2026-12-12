@@ -144,9 +144,49 @@ def _stub_mux(recipe: dict, out_mp4: Path) -> None:
     )
 
 
+@app.function(image=image, timeout=60 * 10, cpu=2, memory=4096)
+def extract_audio_48k(job_id: str, input_b64: str, filename: str) -> dict:
+    """48 kHz mono WAV extract for house reel ingest (reference §5)."""
+    import base64
+
+    work = Path("/tmp") / f"extract_{job_id}"
+    work.mkdir(parents=True, exist_ok=True)
+    safe = "".join(c for c in filename if c.isalnum() or c in "._-") or "input.bin"
+    input_path = work / safe
+    output_path = work / "out_48k.wav"
+    input_path.write_bytes(base64.b64decode(input_b64))
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-i",
+            str(input_path),
+            "-ac",
+            "1",
+            "-ar",
+            "48000",
+            "-sample_fmt",
+            "flt",
+            str(output_path),
+        ],
+        check=True,
+    )
+    wav_b64 = base64.b64encode(output_path.read_bytes()).decode("ascii")
+    return {"jobId": job_id, "status": "ready", "wavB64": wav_b64}
+
+
 @app.function(image=image)
 @modal.fastapi_endpoint(method="POST")
 def render_web(payload: dict) -> dict:
     job_id = payload.get("jobId", "job_unknown")
     recipe = payload.get("recipe") or {}
     return render_recipe.remote(job_id, recipe)
+
+
+@app.function(image=image)
+@modal.fastapi_endpoint(method="POST")
+def extract_audio_web(payload: dict) -> dict:
+    job_id = payload.get("jobId", "extract_unknown")
+    input_b64 = payload.get("inputB64") or ""
+    filename = payload.get("filename") or "voice.m4a"
+    return extract_audio_48k.remote(job_id, input_b64, filename)

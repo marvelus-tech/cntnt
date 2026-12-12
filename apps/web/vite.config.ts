@@ -12,7 +12,7 @@ export default defineConfig({
       "@": path.resolve(__dirname, "./src"),
       "@cntnt/pipeline": path.resolve(
         __dirname,
-        "../../packages/pipeline/src/index.ts",
+        "../../packages/pipeline/src/client.ts",
       ),
       "@cntnt/edit-recipe": path.resolve(
         __dirname,

@@ -18,7 +18,11 @@ export const COMPOSITION_IDS = [
   "HouseKineticCaption",
   "EndCard",
 ] as const;
-export const AUDIO_PRESETS = ["reel_hook_v1", "podcast_v1"] as const;
+export const AUDIO_PRESETS = [
+  "reel_hook_v1",
+  "podcast_v1",
+  "soshl_house_voice_v1",
+] as const;
 export const MASK_MODES = ["rembg_keyframes", "none"] as const;
 
 const hookProps = z.object({

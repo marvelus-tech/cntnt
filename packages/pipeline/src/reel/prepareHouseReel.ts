@@ -8,14 +8,18 @@ import {
   type HouseReelProject,
   type PhraseEdl,
 } from "@cntnt/edit-recipe";
+import { runAudioExtract } from "./audioExtract.js";
 import { buildCutListFromPhrases, type CutListRow } from "./cutList.js";
 import { planAudioExtract, probeMediaMetadata, type MediaIngestPlan, type MediaProbeResult } from "./mediaIngest.js";
+import { mergeHouseProjectIntoRecipe } from "./mergeHouseRecipe.js";
+import { pairShotsToPhrases } from "./pairShots.js";
 import { buildPhrasesFromTranscript } from "./phrasesFromTranscript.js";
 import {
   createTranscribeProvider,
   transcribeVoiceTake,
   type TranscribeProvider,
   type TranscribeResult,
+  type TranscribeAudioReader,
 } from "./transcribe.js";
 
 const AUDIO_EXT = /\.(m4a|wav|mp3|aac)$/i;
@@ -25,6 +29,8 @@ const IMAGE_EXT = /\.(png|jpe?g|gif|webp|avif)$/i;
 export interface HousePrepareAsset {
   name: string;
   mime: string;
+  /** Base64 audio/video bytes for ingest + xAI transcribe (Studio upload). */
+  base64?: string;
 }
 
 export interface PrepareHouseBrand {
@@ -61,6 +67,12 @@ export interface PrepareHouseReelResult {
 export interface PrepareHouseReelOptions {
   xaiApiKey?: string;
   transcribeProvider?: TranscribeProvider;
+  /** Upload 48 kHz WAV to blob; return public URL for houseProject voice row. */
+  uploadExtractedWav?: (
+    takeId: string,
+    wavBytes: Buffer,
+  ) => Promise<string | undefined>;
+  tryFfmpegExtract?: boolean;
 }
 
 function classifyAsset(asset: HousePrepareAsset): "voice" | "clip" | "still" | "skip" {
@@ -135,32 +147,17 @@ function defaultRecipeBase(brand: PrepareHouseBrand, durationSec: number): EditR
         },
       },
     ],
-    audio: { preset: "reel_hook_v1" },
+    audio: { preset: "soshl_house_voice_v1" },
   });
 }
+
+export { mergeHouseProjectIntoRecipe } from "./mergeHouseRecipe.js";
 
 function durationFromPhrases(phrases: PhraseEdl[]): number {
   const spans = phraseOutputSpans(phrases);
   if (spans.length === 0) return 12;
   const last = spans[spans.length - 1]!;
   return Math.ceil(last.outEnd + 1.1);
-}
-
-export function mergeHouseProjectIntoRecipe(
-  recipe: EditRecipe,
-  houseProject: HouseReelProject,
-): EditRecipe {
-  const minDuration = durationFromPhrases(houseProject.phrases);
-  return parseEditRecipe({
-    ...recipe,
-    renderPreset: "soshl-house",
-    houseProject,
-    durationSec: Math.max(recipe.durationSec, minDuration),
-    visual:
-      recipe.visual?.preset === "soshl-house"
-        ? recipe.visual
-        : { preset: "soshl-house", grade: { ...houseGradeHints } },
-  });
 }
 
 export async function prepareHouseReel(
@@ -177,6 +174,7 @@ export async function prepareHouseReel(
   const stills: HouseReelProject["sources"]["stills"] = [];
   const ingest: AssetIngestRow[] = [];
   const transcribe: TranscribeResult[] = [];
+  const audioBytesByPath = new Map<string, Buffer>();
   let voiceIndex = 0;
   let clipIndex = 0;
 
@@ -186,14 +184,50 @@ export async function prepareHouseReel(
     const path = logicalPath(asset.name, role, role === "voice" ? voiceIndex : clipIndex);
     const probe = probeMediaMetadata(path);
     let extractPlan: MediaIngestPlan | undefined;
+    if (asset.base64) {
+      try {
+        audioBytesByPath.set(path, Buffer.from(asset.base64, "base64"));
+      } catch {
+        /* ignore invalid base64 */
+      }
+    }
+
     if (role === "voice") {
       const takeId = voiceIndex === 0 ? "main" : voiceIndex === 1 ? "outro" : `take_${voiceIndex}`;
       const wavTarget = `/tmp/${takeId}_48k.wav`;
       extractPlan = planAudioExtract(path, wavTarget);
+      const raw = audioBytesByPath.get(path);
+      let extractWavUrl: string | undefined;
+      let extractStatus: "planned" | "ready" | "queued" | "stub" | undefined;
+
+      if (raw && extractPlan) {
+        const extracted = await runAudioExtract(
+          extractPlan,
+          raw,
+          asset.name,
+          { tryFfmpeg: options.tryFfmpegExtract !== false },
+        );
+        if (extracted.status === "ready" && extracted.wavBytes) {
+          audioBytesByPath.set(wavTarget, extracted.wavBytes);
+          extractStatus = "ready";
+          extractWavUrl = await options.uploadExtractedWav?.(
+            takeId,
+            extracted.wavBytes,
+          );
+        } else {
+          extractStatus = extracted.status === "stub" ? "stub" : "planned";
+          if (!audioBytesByPath.has(wavTarget)) {
+            audioBytesByPath.set(wavTarget, raw);
+          }
+        }
+      }
+
       voice.push({
         id: takeId,
         file: path,
         gainDb: takeId === "main" ? 8 : 10,
+        extractWavUrl,
+        extractStatus,
       });
       voiceIndex++;
     } else if (role === "clip") {
@@ -214,8 +248,15 @@ export async function prepareHouseReel(
     throw new Error("Add at least one voice or audio clip (.m4a, .wav, .mp3) or video with audio");
   }
 
+  const readAudio: TranscribeAudioReader = async (req) =>
+    audioBytesByPath.get(req.wavPath);
+
   const provider =
-    options.transcribeProvider ?? createTranscribeProvider({ xaiApiKey: options.xaiApiKey });
+    options.transcribeProvider ??
+    createTranscribeProvider({
+      xaiApiKey: options.xaiApiKey,
+      readAudio,
+    });
 
   const phrases: PhraseEdl[] = [];
   for (const v of voice) {
@@ -224,6 +265,10 @@ export async function prepareHouseReel(
     );
     const wavPath =
       row?.extractPlan?.audioExtractTarget ?? `/tmp/${v.id}_48k.wav`;
+    if (!audioBytesByPath.has(wavPath)) {
+      const raw = audioBytesByPath.get(v.file);
+      if (raw) audioBytesByPath.set(wavPath, raw);
+    }
     const result = await transcribeVoiceTake(
       {
         takeId: v.id,
@@ -251,6 +296,9 @@ export async function prepareHouseReel(
     throw new Error("Transcription produced no phrases. Check audio levels and try again.");
   }
 
+  const shots =
+    clips.length > 0 ? pairShotsToPhrases(phrases, clips) : [];
+
   const houseProject = parseHouseReelProject({
     schemaVersion: "1.0.0",
     id: input.projectId ?? `house_${Date.now()}`,
@@ -268,7 +316,7 @@ export async function prepareHouseReel(
     },
     sources: { voice, clips, stills },
     phrases,
-    shots: [],
+    shots,
     captions: [],
     cutListApproved: false,
   });

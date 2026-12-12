@@ -18,6 +18,8 @@ interface ReelExportCardProps {
   analyzingReel?: boolean;
   onAnalyzeReel?: () => void;
   onTogglePhraseApproved?: (phraseId: string, approved: boolean) => void;
+  onMovePhrase?: (phraseId: string, direction: "up" | "down") => void;
+  reelReviewBusy?: boolean;
 }
 
 export function ReelExportCard({
@@ -28,6 +30,8 @@ export function ReelExportCard({
   analyzingReel,
   onAnalyzeReel,
   onTogglePhraseApproved,
+  onMovePhrase,
+  reelReviewBusy,
 }: ReelExportCardProps) {
   const { job, error, exporting, statusLabel, startExport } = useMediaJob();
 
@@ -161,7 +165,8 @@ export function ReelExportCard({
         <HouseReelReview
           project={recipe.houseProject}
           onToggleApproved={onTogglePhraseApproved}
-          busy={analyzingReel}
+          onMovePhrase={onMovePhrase}
+          busy={analyzingReel || reelReviewBusy}
         />
       ) : null}
 
