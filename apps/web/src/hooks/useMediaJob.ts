@@ -1,4 +1,8 @@
-import type { EditRecipe, HouseRenderSection } from "@cntnt/edit-recipe";
+import type {
+  EditRecipe,
+  HouseExportTier,
+  HouseRenderSection,
+} from "@cntnt/edit-recipe";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
@@ -19,6 +23,25 @@ export interface MediaJob {
 
 const POLL_MS = 2500;
 const JOB_QUERY_KEY = "jobId";
+
+function parseRecipeForExport(
+  recipe: EditRecipe,
+  exportTier: HouseExportTier,
+): EditRecipe {
+  const houseProject = recipe.houseProject;
+  return {
+    ...recipe,
+    houseExportTier: exportTier,
+    ...(houseProject
+      ? {
+          houseProject: {
+            ...houseProject,
+            exportProfile: { tier: exportTier },
+          },
+        }
+      : {}),
+  };
+}
 
 function formatElapsed(ms: number): string {
   const sec = Math.floor(ms / 1000);
@@ -166,7 +189,10 @@ export function useMediaJob() {
   const triggerRender = useCallback(
     async (
       jobId: string,
-      options?: { renderSections?: HouseRenderSection[] },
+      options?: {
+        renderSections?: HouseRenderSection[];
+        exportTier?: HouseExportTier;
+      },
     ) => {
       setExporting(true);
       setError(null);
@@ -198,17 +224,26 @@ export function useMediaJob() {
   );
 
   const startExport = useCallback(
-    async (recipe: EditRecipe) => {
+    async (
+      recipe: EditRecipe,
+      options?: { exportTier?: HouseExportTier },
+    ) => {
       setExporting(true);
       setError(null);
       setJob(null);
       setExportStartedAt(Date.now());
       stopPoll();
       try {
+        const exportTier =
+          options?.exportTier ??
+          recipe.houseExportTier ??
+          recipe.houseProject?.exportProfile?.tier ??
+          "master";
+        const recipeForJob = parseRecipeForExport(recipe, exportTier);
         const createRes = await fetch("/api/media/jobs", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ recipe }),
+          body: JSON.stringify({ recipe: recipeForJob }),
         });
         const created = (await createRes.json()) as {
           job?: MediaJob;
@@ -221,7 +256,7 @@ export function useMediaJob() {
         setJobIdInUrl(created.job.id);
         applyJob({ ...created.job, status: "queued" });
 
-        await triggerRender(created.job.id);
+        await triggerRender(created.job.id, { exportTier });
         return;
       } catch (e) {
         setExporting(false);

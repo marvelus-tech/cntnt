@@ -33,17 +33,37 @@ export default async function handler(
 
   const body = (req.body ?? {}) as {
     renderSections?: Array<"hook" | "body" | "end">;
+    exportTier?: "master" | "chat" | "small";
   };
   const renderSections = body.renderSections;
+  const exportTier =
+    body.exportTier ??
+    job.exportTier ??
+    job.recipe.houseExportTier ??
+    job.recipe.houseProject?.exportProfile?.tier;
   let recipeForRender = job.recipe;
+  const recipePatch: Partial<typeof job.recipe> = {};
   if (renderSections?.length) {
-    recipeForRender = {
-      ...job.recipe,
-      renderSections,
-    };
+    recipePatch.renderSections = renderSections;
+  }
+  if (exportTier) {
+    recipePatch.houseExportTier = exportTier;
+    if (job.recipe.houseProject) {
+      recipePatch.houseProject = {
+        ...job.recipe.houseProject,
+        exportProfile: { tier: exportTier },
+      };
+    }
+  }
+  if (Object.keys(recipePatch).length > 0) {
+    recipeForRender = { ...job.recipe, ...recipePatch };
     await updateMediaJob(
       id,
-      { renderSections, recipe: recipeForRender },
+      {
+        renderSections: renderSections ?? job.renderSections,
+        exportTier,
+        recipe: recipeForRender,
+      },
       process.env,
     );
   }

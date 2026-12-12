@@ -266,6 +266,11 @@ export const houseReelProjectSchema = z
       .optional(),
     contactSheet: contactSheetSchema.optional(),
     draftPreview: draftPreviewSchema.optional(),
+    exportProfile: z
+      .object({
+        tier: z.enum(["master", "chat", "small"]).default("master"),
+      })
+      .optional(),
     cutListApproved: z.boolean().default(false),
   })
   .superRefine((project, ctx) => {

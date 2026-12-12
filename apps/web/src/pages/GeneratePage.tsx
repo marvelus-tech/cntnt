@@ -212,6 +212,7 @@ export function GeneratePage() {
       recipe: EditRecipe,
       extra?: {
         endCard?: NonNullable<EditRecipe["houseProject"]>["endCard"];
+        exportTier?: "master" | "chat" | "small";
       },
     ) => {
       const runId = result?.runId;
@@ -227,6 +228,10 @@ export function GeneratePage() {
               phrases: recipe.houseProject?.phrases,
               whooshEnabled: recipe.houseProject?.whooshEnabled,
               endCard: extra?.endCard ?? recipe.houseProject?.endCard,
+              exportTier:
+                extra?.exportTier ??
+                recipe.houseExportTier ??
+                recipe.houseProject?.exportProfile?.tier,
             });
             mergeRecipe(saved.recipe);
           } catch (e) {
@@ -278,6 +283,25 @@ export function GeneratePage() {
       });
       mergeRecipe(next);
       queuePersistHouseProject(next);
+    },
+    [mergeRecipe, queuePersistHouseProject, result?.recipe],
+  );
+
+  const onExportTierChange = useCallback(
+    (tier: "master" | "chat" | "small") => {
+      const recipe = result?.recipe;
+      const project = recipe?.houseProject;
+      if (!recipe || !project) return;
+      const next = parseEditRecipe({
+        ...recipe,
+        houseExportTier: tier,
+        houseProject: {
+          ...project,
+          exportProfile: { tier },
+        },
+      });
+      mergeRecipe(next);
+      queuePersistHouseProject(next, { exportTier: tier });
     },
     [mergeRecipe, queuePersistHouseProject, result?.recipe],
   );
@@ -550,6 +574,7 @@ export function GeneratePage() {
               onMovePhrase={onMovePhrase}
               onWhooshEnabledChange={onWhooshEnabledChange}
               onEndCardChange={onEndCardChange}
+              onExportTierChange={onExportTierChange}
               reelReviewBusy={persistingReel}
             />
           </section>

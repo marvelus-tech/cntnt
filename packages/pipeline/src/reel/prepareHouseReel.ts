@@ -450,6 +450,7 @@ export async function prepareHouseReel(
     whooshEnabled: true,
     sfx: { whoosh: true, cuts: houseWhooshCutTimes(phrases) },
     cutListApproved: false,
+    exportProfile: { tier: "master" },
   });
 
   if (options.audioReports?.length) {

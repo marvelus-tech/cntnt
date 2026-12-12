@@ -4,6 +4,7 @@ import {
   parseHouseReelProject,
   phraseOutputSpans,
   type EditRecipe,
+  type HouseExportTier,
   type HouseReelProject,
   type PhraseEdl,
 } from "@cntnt/edit-recipe";
@@ -18,6 +19,7 @@ export interface HouseProjectPersistInput {
   cutListApproved?: boolean;
   whooshEnabled?: boolean;
   endCard?: HouseReelProject["endCard"];
+  exportTier?: HouseExportTier;
 }
 
 export interface HouseProjectPersistResult {
@@ -60,11 +62,14 @@ export function persistHouseProjectEdits(
   }
 
   const whooshEnabled = input.whooshEnabled ?? base.whooshEnabled ?? true;
+  const exportTier =
+    input.exportTier ?? base.exportProfile?.tier ?? ("master" as const);
   const houseProject = parseHouseReelProject({
     ...base,
     phrases,
     whooshEnabled,
     endCard: input.endCard ?? base.endCard,
+    exportProfile: { tier: exportTier },
     sfx: {
       whoosh: whooshEnabled,
       cuts: houseWhooshCutTimes(phrases),

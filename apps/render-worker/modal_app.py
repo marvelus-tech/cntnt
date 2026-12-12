@@ -46,6 +46,7 @@ image = (
 )
 
 HOUSE_SECTIONS = ("hook", "body", "end")
+HOUSE_WORKER_SECTIONS = ("hook", "rest", "end")
 
 # Keep in sync with packages/render-core/src/houseAudio.ts
 _STAGE1_MAIN = (
@@ -111,13 +112,20 @@ def render_recipe(job_id: str, recipe: dict) -> dict:
     if isinstance(render_sections, str):
         render_sections = [render_sections]
 
+    export_tier = _house_export_tier(recipe)
     plan = {
         "jobId": job_id,
         "durationSec": recipe.get("durationSec", 12),
         "fps": recipe.get("fps", 30),
         "renderPreset": recipe.get("renderPreset", "default"),
         "renderSections": render_sections,
+        "workerSectionKeys": [
+            "hook" if s == "hook" else "end" if s == "end" else "rest"
+            for s in render_sections
+        ],
         "sectionRanges": section_ranges,
+        "houseExportTier": export_tier,
+        "houseExportEncode": _house_export_encode(export_tier),
         "videoGradeFilter": _house_video_filter(recipe, "body"),
         "maskKeyframes": (
             recipe.get("maskTrack", {}) or {}
@@ -166,7 +174,44 @@ def _run_rembg_keyframes(plan: dict, work: Path) -> None:
 
 
 def _range_map(section_ranges: list[dict]) -> dict[str, dict]:
-    return {r["section"]: r for r in section_ranges}
+    out: dict[str, dict] = {}
+    for r in section_ranges:
+        out[r["section"]] = r
+        if r["section"] == "body":
+            out["rest"] = r
+    return out
+
+
+def _house_export_tier(recipe: dict) -> str:
+    tier = recipe.get("houseExportTier")
+    house = recipe.get("houseProject") or {}
+    profile = house.get("exportProfile") or {}
+    return tier or profile.get("tier") or "master"
+
+
+def _house_export_encode(tier: str) -> dict:
+    encodes = {
+        "master": {
+            "crf": 15,
+            "preset": "medium",
+            "audioBitrate": "256k",
+        },
+        "chat": {
+            "crf": 23,
+            "preset": "slow",
+            "maxrate": "9M",
+            "bufsize": "18M",
+            "audioCopy": True,
+        },
+        "small": {
+            "bitrate": "2200k",
+            "maxrate": "2200k",
+            "bufsize": "4400k",
+            "preset": "medium",
+            "audioBitrate": "128k",
+        },
+    }
+    return {"tier": tier, **encodes.get(tier, encodes["master"])}
 
 
 def _house_section_ranges(recipe: dict) -> list[dict]:
@@ -372,16 +417,51 @@ def _concat_house_output(
 def _stub_mux(recipe: dict, out_mp4: Path, section: str | None) -> None:
     """Minimal H.264 slate until render-core Remotion bundle is wired in CI."""
     duration = float(recipe.get("durationSec", 12))
+    encode = _house_export_encode(_house_export_tier(recipe))
+    studio_section = section
+    if section == "rest":
+        studio_section = "body"
     if section:
         rng = _range_map(_house_section_ranges(recipe))
         r = rng[section]
         duration = max(0.05, float(r["endSec"]) - float(r["startSec"]))
-    vf = _house_video_filter(recipe, section or "body")
+    vf = _house_video_filter(recipe, studio_section or "body")
     color = "0x10110E"
     if section == "hook":
         color = "0x1a2244"
-    elif section == "end":
+    elif section in ("end",):
         color = "0x0a0a0a"
+    elif section in ("rest", "body"):
+        color = "0x142116"
+    video_args = [
+        "-c:v",
+        "libx264",
+        "-preset",
+        encode.get("preset", "medium"),
+        "-profile:v",
+        "high",
+        "-pix_fmt",
+        "yuv420p",
+    ]
+    if encode.get("bitrate"):
+        video_args += [
+            "-b:v",
+            encode["bitrate"],
+            "-maxrate",
+            encode.get("maxrate", encode["bitrate"]),
+            "-bufsize",
+            encode.get("bufsize", "4400k"),
+        ]
+    else:
+        video_args += ["-crf", str(encode.get("crf", 18))]
+        if encode.get("maxrate"):
+            video_args += [
+                "-maxrate",
+                encode["maxrate"],
+                "-bufsize",
+                encode.get("bufsize", "18M"),
+            ]
+    audio_bitrate = encode.get("audioBitrate", "256k")
     subprocess.run(
         [
             "ffmpeg",
@@ -397,16 +477,11 @@ def _stub_mux(recipe: dict, out_mp4: Path, section: str | None) -> None:
             "-i",
             f"anullsrc=r=48000:cl=mono:d={duration}",
             "-shortest",
-            "-c:v",
-            "libx264",
-            "-preset",
-            "medium",
-            "-crf",
-            "18",
+            *video_args,
             "-c:a",
             "aac",
             "-b:a",
-            "256k",
+            audio_bitrate,
             "-ac",
             "2",
             str(out_mp4),

@@ -1,4 +1,8 @@
-import type { EditRecipe, HouseRenderSection } from "@cntnt/edit-recipe";
+import type {
+  EditRecipe,
+  HouseExportTier,
+  HouseRenderSection,
+} from "@cntnt/edit-recipe";
 import { get, put } from "@vercel/blob";
 
 export type MediaJobStatus =
@@ -20,6 +24,7 @@ export interface MediaJob {
   error?: string;
   /** Last partial re-render request (hook | body | end). */
   renderSections?: HouseRenderSection[];
+  exportTier?: HouseExportTier;
 }
 
 const memoryStore = new Map<string, MediaJob>();

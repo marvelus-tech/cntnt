@@ -101,10 +101,15 @@ export function mergeHouseProjectIntoRecipe(
   const minDuration = durationFromPhrases(houseProject.phrases);
   const durationSec = Math.max(recipe.durationSec, minDuration);
   const textLayers = syncHouseTextLayers(recipe, houseProject, durationSec);
+  const exportTier = houseProject.exportProfile?.tier ?? "master";
   return parseEditRecipe({
     ...recipe,
     renderPreset: "soshl-house",
-    houseProject,
+    houseProject: {
+      ...houseProject,
+      exportProfile: houseProject.exportProfile ?? { tier: "master" },
+    },
+    houseExportTier: exportTier,
     durationSec,
     textLayers,
     visual:

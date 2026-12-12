@@ -33,6 +33,7 @@ interface PrepareBody {
   audioAssembly?: unknown;
   whooshEnabled?: boolean;
   endCard?: { start: number; hold: number };
+  exportTier?: "master" | "chat" | "small";
 }
 
 export default async function handler(
@@ -75,6 +76,7 @@ export default async function handler(
         cutListApproved: body.cutListApproved,
         whooshEnabled: body.whooshEnabled,
         endCard: body.endCard,
+        exportTier: body.exportTier,
       });
       const updated = await updateRun(
         principal.userId,
