@@ -4,8 +4,8 @@ import { FaqAccordion } from "../components/FaqAccordion";
 import { FAQ_INTRO, FAQ_ITEMS } from "../content/faqItems";
 import styles from "./HomePage.module.css";
 
-/** Set to `b` to preview the alternate hero photo. Default: `a`. */
-const HERO_IMAGE_VARIANT: "a" | "b" = "a";
+/** Hero photo: `emerald` (lime green streetwear) or `coral` (orange bomber). */
+const HERO_IMAGE_VARIANT: "emerald" | "coral" = "emerald";
 
 const HERO_IMAGE_SRC = `/hero/soshl-hero-${HERO_IMAGE_VARIANT}.webp`;
 
