@@ -1,0 +1,44 @@
+{
+  "brand": {
+    "name": "{{BRAND_NAME}}",
+    "handle": "{{HANDLE}}",
+    "logo": "{{LOGO_FILE}}",
+    "textColor": "#EFEAD8",
+    "accent": "#C8F55A",
+    "ink": "#10110E",
+    "fontMain": "Inter Black",
+    "fontContrast": "Instrument Serif Italic"
+  },
+  "sources": {
+    "voice": [
+      {
+        "id": "main",
+        "file": "voice/main.m4a",
+        "gainDb": 8,
+        "quiet": [0.15, 1.3]
+      },
+      {
+        "id": "outro",
+        "file": "voice/outro.m4a",
+        "gainDb": 10,
+        "quiet": [0.05, 0.6]
+      }
+    ],
+    "clips": [
+      {
+        "id": "C1",
+        "file": "broll/hook.mov",
+        "kind": "broll"
+      }
+    ],
+    "stills": [
+      {
+        "id": "S1",
+        "file": "stills/card.png",
+        "boxes": {
+          "phrase_a": [[120, 200, 880, 640]]
+        }
+      }
+    ]
+  }
+}

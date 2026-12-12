@@ -71,11 +71,7 @@ export function DropboxConnect({ onImport, disabled }: DropboxConnectProps) {
   }
 
   if (configured === false) {
-    return (
-      <p className={styles.note}>
-        Cloud import: set Dropbox env vars to enable Connect Dropbox.
-      </p>
-    );
+    return null;
   }
 
   if (configured === null) {

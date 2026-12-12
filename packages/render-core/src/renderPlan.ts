@@ -1,5 +1,6 @@
 import type { EditRecipe } from "@cntnt/edit-recipe";
 import {
+  HOUSE_VISUAL_PRESET,
   houseFfmpegEqFilter,
   SOSHL_HOUSE_BROLL_GRADE,
   SOSHL_HOUSE_HOOK_GRADE,
@@ -33,8 +34,16 @@ export interface RenderPlan {
 const PARTIAL_RENDER_NOTE =
   "Partial sections: render hook/body/end MP4 segments separately, then concat demuxer -c copy and remux audio (reference docs/reel-house-reference.md §12). Phase-1 API accepts renderSections; worker may still full-render slate.";
 
+function isHouseRender(recipe: EditRecipe): boolean {
+  return (
+    recipe.renderPreset === "soshl-house" ||
+    recipe.visual?.preset === HOUSE_VISUAL_PRESET
+  );
+}
+
 export function buildRenderPlan(jobId: string, recipe: EditRecipe): RenderPlan {
-  const isHouse = recipe.renderPreset === "soshl-house";
+  const isHouse = isHouseRender(recipe);
+  const brollGrade = recipe.visual?.grade ?? SOSHL_HOUSE_BROLL_GRADE;
   const hookGrade = recipe.houseProject?.hook?.grade ?? SOSHL_HOUSE_HOOK_GRADE;
 
   return {
@@ -47,9 +56,7 @@ export function buildRenderPlan(jobId: string, recipe: EditRecipe): RenderPlan {
     audioFilter: getAudioFilterGraph(recipe),
     maskKeyframeTimes: listMaskKeyframeTimes(recipe),
     renderPreset: recipe.renderPreset ?? "default",
-    videoGradeFilter: isHouse
-      ? houseFfmpegEqFilter(SOSHL_HOUSE_BROLL_GRADE)
-      : undefined,
+    videoGradeFilter: isHouse ? houseFfmpegEqFilter(brollGrade) : undefined,
     hookGradeFilter: isHouse ? houseFfmpegEqFilter(hookGrade) : undefined,
     renderSections: recipe.renderSections,
     partialRenderNote:

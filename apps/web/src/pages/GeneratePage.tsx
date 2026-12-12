@@ -64,14 +64,14 @@ export function GeneratePage() {
   const [draftBanner, setDraftBanner] = useState<{
     savedAt: string;
   } | null>(null);
-  const [mediaMode, setMediaMode] = useState<ComposerMediaMode>("image");
+  const [mediaMode, setMediaMode] = useState<ComposerMediaMode>("video");
   const [houseDemo, setHouseDemo] = useState<HouseReelProject | null>(null);
   const copyFocusRef = useRef<(() => void) | null>(null);
   const runLoadedRef = useRef(false);
 
   const loadStylePack = useCallback(async () => {
     if (stylePack) return stylePack;
-    const res = await fetch("/style-packs/marvelus-instagram-default.json");
+    const res = await fetch("/style-packs/soshl-house-default.json");
     const pack = (await res.json()) as StylePack;
     setStylePack(pack);
     return pack;
@@ -295,8 +295,8 @@ export function GeneratePage() {
           <div>
             <h1 className={styles.title}>Studio</h1>
             <p className={styles.sub}>
-              Add clips, stills, or audio, set your brief, then preview your
-              captioned reel and export when it is ready.
+              Add clips, stills, or audio, set your brief, preview the house-style
+              reel, and export MP4 when you approve.
             </p>
           </div>
           <StudioProgress

@@ -1,4 +1,10 @@
-import { parseEditRecipe, type EditRecipe } from "@cntnt/edit-recipe";
+import {
+  HOUSE_VISUAL_PRESET,
+  houseBrandColors,
+  houseGradeHints,
+  parseEditRecipe,
+  type EditRecipe,
+} from "@cntnt/edit-recipe";
 import type { EmbeddedChunk, GenerationBrief, StylePack } from "./types.js";
 import { retrieveTopK } from "./retrieve.js";
 
@@ -65,7 +71,93 @@ function stubEditRecipe(
   durationSec: number,
 ): EditRecipe {
   const video = pack.video;
-  const hookTypography = video?.hookTypography;
+  const visualPreset = video?.visualPreset ?? HOUSE_VISUAL_PRESET;
+  const brand = video?.defaultBrand;
+  const hookWords = kineticWordsFromHook(hookText);
+  const endStart = Math.max(durationSec - 2, 0);
+  const useHouse = visualPreset === HOUSE_VISUAL_PRESET;
+
+  const textLayers: EditRecipe["textLayers"] = useHouse
+    ? [
+        {
+          id: "hook-kinetic",
+          composition: "HouseKineticCaption",
+          zIndex: 10,
+          startSec: 0,
+          endSec: Math.min(4.5, durationSec),
+          behindSubject: false,
+          props: {
+            words: hookWords,
+            color: houseBrandColors.text,
+            accentColor: houseBrandColors.accent,
+            baseFontSize: video?.hookTypography?.fontSize ?? 120,
+            appearSec: 0.16,
+          },
+        },
+        {
+          id: "cap-1",
+          composition: "BottomCaption",
+          zIndex: 12,
+          startSec: 1,
+          endSec: Math.max(endStart, 1.5),
+          behindSubject: false,
+          props: {
+            text: briefFallbackCaption(hookText),
+            highlightWord: "reel",
+            highlightColor:
+              pack.video?.caption?.highlightColor ?? houseBrandColors.accent,
+            color: houseBrandColors.text,
+          },
+        },
+        {
+          id: "end-card",
+          composition: "EndCard",
+          zIndex: 20,
+          startSec: endStart,
+          endSec: durationSec,
+          behindSubject: false,
+          props: {
+            brandName: brand?.name ?? "Your brand",
+            handle: brand?.handle ?? "@handle",
+            logoUrl: brand?.logo,
+            textColor: houseBrandColors.text,
+            accentColor: houseBrandColors.accent,
+            inkColor: houseBrandColors.ink,
+          },
+        },
+      ]
+    : [
+        {
+          id: "hook-1",
+          composition: "HookTypography",
+          zIndex: 10,
+          startSec: 0,
+          endSec: Math.min(4, durationSec),
+          behindSubject: false,
+          props: {
+            text: hookText.toUpperCase().slice(0, 40),
+            tiltDeg: video?.hookTypography?.tiltDeg ?? -4,
+            color: video?.hookTypography?.color ?? houseBrandColors.text,
+            fontSize: video?.hookTypography?.fontSize ?? 88,
+          },
+        },
+        {
+          id: "cap-1",
+          composition: "BottomCaption",
+          zIndex: 12,
+          startSec: 1,
+          endSec: durationSec,
+          behindSubject: false,
+          props: {
+            text: briefFallbackCaption(hookText),
+            highlightWord: "reel",
+            highlightColor:
+              pack.video?.caption?.highlightColor ?? houseBrandColors.accent,
+            color: houseBrandColors.text,
+          },
+        },
+      ];
+
   return parseEditRecipe({
     schemaVersion: "1.0.0",
     title: "Generated preview",
@@ -75,37 +167,43 @@ function stubEditRecipe(
     width: 1080,
     height: 1920,
     stylePackId: pack.id,
-    textLayers: [
-      {
-        id: "hook-1",
-        composition: "HookTypography",
-        zIndex: 10,
-        startSec: 0,
-        endSec: Math.min(4, durationSec),
-        props: {
-          text: hookText.toUpperCase().slice(0, 40),
-          tiltDeg: hookTypography?.tiltDeg ?? -4,
-          color: hookTypography?.color ?? "#F5F0E6",
-          fontSize: hookTypography?.fontSize ?? 88,
-        },
-      },
-      {
-        id: "cap-1",
-        composition: "BottomCaption",
-        zIndex: 12,
-        startSec: 1,
-        endSec: durationSec,
-        props: {
-          text: briefFallbackCaption(hookText),
-          highlightWord: pack.video?.caption?.highlightColor ? "reel" : undefined,
-          highlightColor: pack.video?.caption?.highlightColor ?? "#FFE566",
-          color: "#FFFFFF",
-        },
-      },
-    ],
+    visual: useHouse
+      ? {
+          preset: HOUSE_VISUAL_PRESET,
+          grade: { ...houseGradeHints },
+        }
+      : { preset: "legacy" },
+    textLayers,
     audio: {
       preset: pack.video?.audioPreset ?? "reel_hook_v1",
     },
+  });
+}
+
+function kineticWordsFromHook(hook: string): Array<{
+  text: string;
+  kind: "sans" | "serif" | "punch";
+}> {
+  const tokens = hook
+    .replace(/[^\w\s'-]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 6);
+  if (tokens.length === 0) {
+    return [
+      { text: "your", kind: "serif" },
+      { text: "hook", kind: "sans" },
+      { text: "here", kind: "punch" },
+    ];
+  }
+  return tokens.map((word, index) => {
+    if (index === tokens.length - 1) {
+      return { text: word, kind: "punch" as const };
+    }
+    return {
+      text: word,
+      kind: (index % 2 === 0 ? "serif" : "sans") as "serif" | "sans",
+    };
   });
 }
 
@@ -120,7 +218,7 @@ async function grokEditRecipe(
   context: string,
   durationSec: number,
 ): Promise<EditRecipe> {
-  const system = `You output only valid JSON matching EditRecipe schema 1.0.0 for instagram_reel_1080x1920. durationSec=${durationSec}, width 1080, height 1920, fps 30. Use compositions HookTypography, TypewriterLine, or BottomCaption. Respect style pack video constraints.`;
+  const system = `You output only valid JSON matching EditRecipe schema 1.0.0 for instagram_reel_1080x1920. durationSec=${durationSec}, width 1080, height 1920, fps 30. Default visual preset soshl-house: cream #EFEAD8, accent #C8F55A, ink #10110E. Prefer HouseKineticCaption (word kinetic, Inter Black + Instrument Serif Italic) and EndCard (logo, name, handle). Also HookTypography, TypewriterLine, BottomCaption. Include visual.grade hints when using soshl-house. Respect style pack video constraints.`;
   const user = JSON.stringify({
     stylePack: pack,
     brief,

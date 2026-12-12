@@ -12,6 +12,7 @@ import { useMediaJob } from "../hooks/useMediaJob";
 import styles from "./VideoStudioPage.module.css";
 
 const FIXTURES = [
+  { id: "soshl-house", label: "Soshl house (default)" },
   { id: "karen-style", label: "Karen-style layered hook" },
   { id: "typewriter-warm", label: "Typewriter warm hook" },
   { id: "bottom-caption", label: "Bottom caption" },
@@ -19,7 +20,7 @@ const FIXTURES = [
 
 export function VideoStudioPage() {
   const [fixtureId, setFixtureId] =
-    useState<(typeof FIXTURES)[number]["id"]>("karen-style");
+    useState<(typeof FIXTURES)[number]["id"]>("soshl-house");
   const [recipe, setRecipe] = useState<EditRecipe | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { job, error: jobError, exporting, startExport } = useMediaJob();
@@ -123,7 +124,7 @@ export function VideoStudioPage() {
                 Download MP4
               </a>
             ) : (
-              <p className={styles.sub}>Usually 1–3 min while rendering.</p>
+              <p className={styles.sub}>Usually 1 to 3 min while rendering.</p>
             )}
           </div>
         )}

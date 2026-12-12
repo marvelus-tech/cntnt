@@ -28,6 +28,43 @@ export interface EmbeddedChunk extends Chunk {
   vector: number[];
 }
 
+/** Section 11 project brand block (studio + future ingest). */
+export interface BrandKit {
+  name: string;
+  handle: string;
+  logo?: string;
+  textColor: string;
+  accent: string;
+  ink: string;
+  fontMain: string;
+  fontContrast: string;
+}
+
+/** Minimal sources stub for future voice / clip ingest. */
+export interface ReelProjectSources {
+  voice?: Array<{
+    id: string;
+    file: string;
+    gainDb?: number;
+    quiet?: [number, number];
+  }>;
+  clips?: Array<{
+    id: string;
+    file: string;
+    kind: string;
+  }>;
+  stills?: Array<{
+    id: string;
+    file: string;
+    boxes?: Record<string, [number, number, number, number][]>;
+  }>;
+}
+
+export interface ReelProjectDocument {
+  brand: BrandKit;
+  sources: ReelProjectSources;
+}
+
 export interface StylePack {
   id: string;
   name: string;
@@ -46,6 +83,7 @@ export interface StylePack {
   };
   /** Short-form video constraints for EditRecipe generation */
   video?: {
+    visualPreset?: "soshl-house" | "legacy";
     hookTypography?: {
       font?: string;
       fontSize?: number;
@@ -59,6 +97,7 @@ export interface StylePack {
     };
     audioPreset?: "reel_hook_v1" | "podcast_v1";
     maxDurationSec?: number;
+    defaultBrand?: Pick<BrandKit, "name" | "handle" | "logo">;
   };
   banned: string[];
   examples?: Array<{

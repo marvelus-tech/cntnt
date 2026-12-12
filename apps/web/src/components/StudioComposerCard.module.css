@@ -217,6 +217,21 @@ button.draftsLink:hover {
   font-weight: 700;
 }
 
+.segmentWrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.segmentLabel {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
 .segment {
   display: inline-flex;
   align-items: center;
@@ -268,8 +283,9 @@ button.draftsLink:hover {
 .submitBtn {
   display: grid;
   place-items: center;
-  width: 3rem;
+  min-width: 3rem;
   height: 3rem;
+  padding: 0 0.85rem;
   padding: 0;
   border: none;
   border-radius: 0.85rem;
@@ -291,6 +307,13 @@ button.draftsLink:hover {
 .submitArrow {
   font-size: 1.25rem;
   line-height: 1;
+}
+
+.submitLabel {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
 }
 
 .hiddenInput {
