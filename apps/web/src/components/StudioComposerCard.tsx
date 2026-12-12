@@ -141,20 +141,18 @@ export function StudioComposerCard({
   const canSubmitReel =
     outputMode === "video" && reelMediaReady && Boolean(onAnalyzeReel);
   const submitDisabled = busy || (!docsReady && !canSubmitReel);
-  const submitIsReelCta = outputMode === "video" && (docsReady || canSubmitReel);
+  const primaryActionIsReel =
+    outputMode === "video" && reelMediaReady && !docsReady && canSubmitReel;
+  const submitCtaLabel = primaryActionIsReel ? "Make reel" : "Generate";
+
+  function clearAllMedia() {
+    onFilesChange([]);
+    setStatusHint(null);
+  }
 
   return (
     <article className={styles.card}>
       <header className={styles.header}>
-        <button
-          type="button"
-          className={styles.closeBtn}
-          onClick={() => onFilesChange([])}
-          disabled={busy || files.length === 0}
-          aria-label="Clear all sources"
-        >
-          <span aria-hidden>×</span>
-        </button>
         {hasDraft && onDraftsAction ? (
           <button type="button" className={styles.draftsLink} onClick={onDraftsAction}>
             Drafts
@@ -170,9 +168,22 @@ export function StudioComposerCard({
         className={`${styles.section} ${styles.mediaSection}`}
         aria-labelledby={mediaSectionId}
       >
-        <h2 className={styles.sectionTitle} id={mediaSectionId}>
-          Media
-        </h2>
+        <div className={styles.sectionHead}>
+          <h2 className={styles.sectionTitle} id={mediaSectionId}>
+            Media
+          </h2>
+          {files.length > 0 ? (
+            <button
+              type="button"
+              className={styles.clearMediaBtn}
+              onClick={clearAllMedia}
+              disabled={busy}
+              aria-label="Clear all uploaded media"
+            >
+              Clear media
+            </button>
+          ) : null}
+        </div>
         <p className={styles.sectionHint}>
           Your assets for this reel: clips, stills, voiceover audio, and reference
           documents.
@@ -241,29 +252,6 @@ export function StudioComposerCard({
       </section>
 
       <div className={styles.toolbar}>
-        <div className={styles.toolbarLeft}>
-          <button
-            type="button"
-            className={styles.toolBtn}
-            onClick={() => inputRef.current?.click()}
-            disabled={busy}
-            aria-label="Add files"
-          >
-            +
-          </button>
-          <button
-            type="button"
-            className={styles.toolBtn}
-            disabled={busy}
-            title="Brief assist coming soon"
-            aria-label="AI brief assist (coming soon)"
-          >
-            <span className={styles.aiGlyph} aria-hidden>
-              A⁺
-            </span>
-          </button>
-        </div>
-
         <div className={styles.toolbarRight}>
           <button
             type="button"
@@ -276,28 +264,12 @@ export function StudioComposerCard({
           </button>
           <button
             type="button"
-            className={
-              submitIsReelCta
-                ? `${styles.submitBtn} ${styles.submitBtnReel}`
-                : `${styles.submitBtn} ${styles.submitBtnIcon}`
-            }
+            className={`${styles.submitBtn} ${styles.submitBtnPrimary}`}
             onClick={onComposerSubmit}
             disabled={submitDisabled}
-            aria-label={
-              busy
-                ? "Working"
-                : submitIsReelCta
-                  ? "Make reel"
-                  : "Make caption"
-            }
+            aria-label={busy ? "Working" : submitCtaLabel}
           >
-            {submitIsReelCta ? (
-              <span className={styles.submitLabel}>Make reel</span>
-            ) : (
-              <span className={styles.submitArrow} aria-hidden>
-                ↑
-              </span>
-            )}
+            <span className={styles.submitLabel}>{submitCtaLabel}</span>
           </button>
         </div>
       </div>
