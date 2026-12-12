@@ -17,6 +17,11 @@
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
   --shadow-float: 0 2px 8px rgb(0 0 0 / 4%), 0 24px 48px rgb(0 0 0 / 6%);
   --shadow: var(--shadow-float);
+  --composer-surface: #e8e6e3;
+  --composer-tray: #dedcd8;
+  --composer-btn: #f0eeeb;
+  --composer-primary: #121110;
+  --composer-shadow: 0 4px 24px rgb(18 17 16 / 8%), 0 1px 3px rgb(0 0 0 / 4%);
   --focus-ring: 2px solid var(--ink);
   --focus-offset: 2px;
 }

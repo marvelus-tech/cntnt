@@ -1,0 +1,36 @@
+import { MAX_INGEST_BYTES } from "@cntnt/pipeline";
+
+export const MAX_SOURCE_FILES = 6;
+
+export const SOURCE_ACCEPT =
+  "image/*,video/*,.txt,.md,.pdf,.docx,text/plain,text/markdown,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+export function isDocumentSource(file: File): boolean {
+  return (
+    /\.(txt|md|pdf|docx)$/i.test(file.name) ||
+    file.type.startsWith("text/") ||
+    file.type === "application/pdf" ||
+    file.type ===
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  );
+}
+
+export function isImageSource(file: File): boolean {
+  return file.type.startsWith("image/") || /\.(png|jpe?g|gif|webp|avif|svg)$/i.test(file.name);
+}
+
+export function isVideoSource(file: File): boolean {
+  return file.type.startsWith("video/") || /\.(mp4|webm|mov|m4v)$/i.test(file.name);
+}
+
+export function isAllowedSource(file: File): boolean {
+  return isDocumentSource(file) || isImageSource(file) || isVideoSource(file);
+}
+
+export function hasDocumentSources(files: File[]): boolean {
+  return files.some(isDocumentSource);
+}
+
+export function maxIngestMb(): number {
+  return Math.round(MAX_INGEST_BYTES / (1024 * 1024));
+}

@@ -43,9 +43,9 @@
   width: 2.75rem;
   height: 2.75rem;
   border: none;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--bg-elevated);
+  border-radius: 0.75rem;
+  background: var(--composer-primary, var(--accent));
+  color: #fff;
   cursor: pointer;
   transition: background 140ms ease;
 }

@@ -12,7 +12,11 @@ import {
 } from "../components/StudioProgress";
 import { StudioCanvas } from "../components/StudioCanvas";
 import { StudioCoachMark } from "../components/StudioCoachMark";
-import { UploadZone } from "../components/UploadZone";
+import {
+  StudioComposerCard,
+  type ComposerMediaMode,
+} from "../components/StudioComposerCard";
+import { hasDocumentSources } from "../lib/studioSourceFiles";
 import { generateViaApi } from "../lib/api/generateClient";
 import {
   clearStudioDraft,
@@ -57,6 +61,7 @@ export function GeneratePage() {
   const [draftBanner, setDraftBanner] = useState<{
     savedAt: string;
   } | null>(null);
+  const [mediaMode, setMediaMode] = useState<ComposerMediaMode>("image");
   const copyFocusRef = useRef<(() => void) | null>(null);
   const runLoadedRef = useRef(false);
 
@@ -152,8 +157,8 @@ export function GeneratePage() {
       }
       try {
         const pack = await loadStylePack();
-        if (files.length === 0) {
-          throw new Error("Add at least one text file");
+        if (!hasDocumentSources(files)) {
+          throw new Error("Add at least one text document (.txt, .md, .pdf, or .docx)");
         }
         const out = await generateViaApi(files, brief, pack);
         setResult(out);
@@ -292,21 +297,27 @@ export function GeneratePage() {
         <div className={styles.workspace}>
           <section
             className={`${styles.columnSources} ${mobileStep !== 1 ? styles.hideMobile : ""}`}
-            aria-labelledby="sources-heading"
           >
-            <div className={styles.floatCard}>
-              <h2 id="sources-heading" className={styles.cardTitle}>
-                Sources
-              </h2>
-              <UploadZone files={files} onFilesChange={setFiles} />
-              {files.length === 0 ? (
-                <p className={styles.fileMin}>1 file minimum</p>
-              ) : null}
-              <DropboxConnect
-                onImport={mergeFiles}
-                disabled={busy || regenerating}
-              />
-            </div>
+            <h2 id="sources-heading" className="sr-only">
+              Sources
+            </h2>
+            <StudioComposerCard
+              files={files}
+              onFilesChange={setFiles}
+              brief={brief}
+              onBriefChange={setBrief}
+              onSubmit={() => void onGenerate()}
+              busy={busy || regenerating}
+              placeholder={`e.g. ${BRIEF_EXAMPLES[exampleIdx]}`}
+              mediaMode={mediaMode}
+              onMediaModeChange={setMediaMode}
+              hasDraft={Boolean(draftBanner)}
+              onDraftsAction={resumeDraft}
+            />
+            <DropboxConnect
+              onImport={mergeFiles}
+              disabled={busy || regenerating}
+            />
           </section>
 
           <section
@@ -359,16 +370,18 @@ export function GeneratePage() {
           </p>
         )}
 
-        <footer className={styles.footer}>
-          <PromptBar
-            id="studio-brief-footer"
-            brief={brief}
-            onBriefChange={setBrief}
-            onSubmit={onGenerate}
-            busy={busy || regenerating}
-            placeholder={BRIEF_EXAMPLES[exampleIdx]}
-          />
-        </footer>
+        {mobileStep !== 1 ? (
+          <footer className={styles.footer}>
+            <PromptBar
+              id="studio-brief-footer"
+              brief={brief}
+              onBriefChange={setBrief}
+              onSubmit={onGenerate}
+              busy={busy || regenerating}
+              placeholder={BRIEF_EXAMPLES[exampleIdx]}
+            />
+          </footer>
+        ) : null}
       </div>
     </StudioCanvas>
   );
