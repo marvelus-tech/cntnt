@@ -24,7 +24,7 @@ import { applyHouseVoiceAssemblyReport } from "./houseVoiceAssembly.js";
 import { buildCutListFromPhrases, type CutListRow } from "./cutList.js";
 import { planAudioExtract, probeMediaMetadata, type MediaIngestPlan, type MediaProbeResult } from "./mediaIngest.js";
 import { mergeHouseProjectIntoRecipe } from "./mergeHouseRecipe.js";
-import { pairShotsToPhrases } from "./pairShots.js";
+import { buildOutputStoryboard, inferClipKindFromName } from "./storyboardTimeline.js";
 import { computeEnergyRegionsAdaptive } from "./energyRegions.js";
 import {
   buildPhrasesFromEnergyTranscript,
@@ -287,7 +287,7 @@ export async function prepareHouseReel(
       clips.push({
         id,
         file: path,
-        kind: /hook/i.test(path) ? "hook" : "broll",
+        kind: inferClipKindFromName(path),
       });
       clipIndex++;
     } else {
@@ -360,8 +360,10 @@ export async function prepareHouseReel(
     throw new Error("Transcription produced no phrases. Check audio levels and try again.");
   }
 
-  const shots =
-    clips.length > 0 ? pairShotsToPhrases(phrases, clips) : [];
+  const storyboard =
+    clips.length > 0
+      ? buildOutputStoryboard(phrases, clips, stills)
+      : { shots: [] as HouseReelProject["shots"] };
 
   let styleFlavor = "soshl-house-default";
   let styleFlavorSource: HouseReelProject["styleFlavorSource"] = explicitBrand
@@ -427,7 +429,9 @@ export async function prepareHouseReel(
       stills,
     },
     phrases,
-    shots,
+    shots: storyboard.shots,
+    hook: storyboard.hook,
+    endCard: storyboard.endCard,
     captions: [],
     whooshEnabled: true,
     sfx: { whoosh: true, cuts: houseWhooshCutTimes(phrases) },

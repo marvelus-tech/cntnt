@@ -5,8 +5,10 @@ import type {
 } from "@cntnt/edit-recipe";
 import { HOUSE_RENDER_SECTIONS, houseWhooshEnabled } from "@cntnt/edit-recipe";
 import { phraseOutputSpans } from "@cntnt/edit-recipe";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import styles from "./HouseReelReview.module.css";
+
+type HouseShot = HouseReelProject["shots"][number];
 
 interface HouseReelReviewProps {
   project: HouseReelProject;
@@ -41,6 +43,11 @@ export function HouseReelReview({
   onWhooshEnabledChange,
 }: HouseReelReviewProps) {
   const rows = useMemo(() => cutListRows(project.phrases), [project.phrases]);
+  const [activePhraseId, setActivePhraseId] = useState<string | null>(null);
+  const timeline = useMemo(
+    () => storyboardTimeline(project.shots, project.phrases),
+    [project.shots, project.phrases],
+  );
   const whooshOn = houseWhooshEnabled(project);
   const mainVoice = project.sources.voice.find((v) => v.id === "main");
   const audioAsm = project.audioAssembly;
@@ -105,7 +112,7 @@ export function HouseReelReview({
       </div>
 
       <div className={styles.grid}>
-        <div>
+        <div className={styles.cutPanel}>
           <h4 className={styles.sub}>Proposed cut list</h4>
           <div className={styles.tableScroll}>
             <table className={styles.table}>
@@ -122,7 +129,16 @@ export function HouseReelReview({
               </thead>
               <tbody>
                 {rows.map((row, index) => (
-                  <tr key={row.id}>
+                  <tr
+                    key={row.id}
+                    className={
+                      activePhraseId === row.id ? styles.rowActive : undefined
+                    }
+                    onMouseEnter={() => setActivePhraseId(row.id)}
+                    onMouseLeave={() =>
+                      setActivePhraseId((cur) => (cur === row.id ? null : cur))
+                    }
+                  >
                     <td>
                       {onMovePhrase ? (
                         <div className={styles.orderBtns}>
@@ -190,73 +206,214 @@ export function HouseReelReview({
             </table>
           </div>
         </div>
-
-        <div className={styles.storyboard}>
-          <h4 className={styles.sub}>Storyboard</h4>
-          {project.shots.length > 0 ? (
-            <div className={styles.tableScroll}>
-              <table className={styles.table}>
-                <thead>
-                  <tr>
-                    <th scope="col">Out time</th>
-                    <th scope="col">Type</th>
-                    <th scope="col">Clip</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {project.shots.map((shot, i) => (
-                    <tr key={`shot-${i}-${shot.t0}`}>
-                      <td>
-                        {shot.t0.toFixed(2)}–{shot.t1.toFixed(2)}
-                      </td>
-                      <td>{shot.type}</td>
-                      <td>
-                        {"clip" in shot && shot.clip ? (
-                          <code>{shot.clip}</code>
-                        ) : (
-                          "n/a"
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <p className={styles.placeholder}>
-              Shot pairing preview will appear here after storyboard analysis.
-            </p>
-          )}
-          {project.styleFlavor ? (
-            <p className={styles.flavor}>
-              Style: <code>{project.styleFlavor}</code>
-              {project.styleFlavorNotes
-                ? `: ${project.styleFlavorNotes}`
-                : project.styleFlavorSource
-                  ? ` (${project.styleFlavorSource})`
-                  : null}
-            </p>
-          ) : null}
-          {canPartialRerender && onPartialRerender ? (
-            <div className={styles.partialRow}>
-              {HOUSE_RENDER_SECTIONS.map((section) => (
-                <button
-                  key={section}
-                  type="button"
-                  className={styles.partialBtn}
-                  disabled={busy || partialRerenderBusy}
-                  onClick={() => onPartialRerender(section)}
-                >
-                  {partialRerenderSection === section
-                    ? "Rendering…"
-                    : SECTION_LABELS[section]}
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </div>
       </div>
+
+      <p className={styles.captionHint}>
+        Hover a cut-list phrase to highlight its storyboard shots on the output
+        timeline.
+      </p>
+
+      <MotionStoryboard
+        project={project}
+        timeline={timeline}
+        activePhraseId={activePhraseId}
+        canPartialRerender={canPartialRerender}
+        partialRerenderBusy={partialRerenderBusy}
+        partialRerenderSection={partialRerenderSection}
+        onPartialRerender={onPartialRerender}
+        busy={busy}
+      />
     </section>
+  );
+}
+
+const SHOT_LABELS: Record<HouseShot["type"], string> = {
+  hook: "Hook",
+  vid: "B-roll",
+  sr: "Screen",
+  card: "Card",
+};
+
+function storyboardTimeline(
+  shots: HouseShot[],
+  phrases: PhraseEdl[],
+): { durationSec: number; segments: Array<HouseShot & { label: string }> } {
+  const spans = phraseOutputSpans(phrases);
+  const phraseEnd =
+    spans.length > 0
+      ? spans[spans.length - 1]!.outEnd +
+        (phrases[phrases.length - 1]?.gapAfter ?? 0)
+      : 1;
+  const shotEnd = shots.reduce((m, s) => Math.max(m, s.t1), 0);
+  const durationSec = Math.max(phraseEnd, shotEnd, 0.5);
+  return {
+    durationSec,
+    segments: shots.map((s) => ({ ...s, label: SHOT_LABELS[s.type] })),
+  };
+}
+
+function shotMatchesPhrase(shot: HouseShot, phraseId: string | null): boolean {
+  if (!phraseId) return false;
+  return shot.phraseIds?.includes(phraseId) ?? false;
+}
+
+function MotionSegment({
+  seg,
+  durationSec,
+  activePhraseId,
+}: {
+  seg: HouseShot & { label: string };
+  durationSec: number;
+  activePhraseId: string | null;
+}) {
+  const widthPct = Math.max(((seg.t1 - seg.t0) / durationSec) * 100, 1.5);
+  const active = shotMatchesPhrase(seg, activePhraseId);
+  return (
+    <div
+      className={[
+        styles.timelineSeg,
+        styles[`seg_${seg.type}`],
+        active ? styles.timelineSegActive : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      style={{ width: `${widthPct}%` }}
+      title={`${seg.label} ${seg.t0.toFixed(2)}s to ${seg.t1.toFixed(2)}s`}
+    >
+      <span className={styles.segLabel}>{seg.label}</span>
+    </div>
+  );
+}
+
+function MotionStoryboard({
+  project,
+  timeline,
+  activePhraseId,
+  canPartialRerender,
+  partialRerenderBusy,
+  partialRerenderSection,
+  onPartialRerender,
+  busy,
+}: {
+  project: HouseReelProject;
+  timeline: ReturnType<typeof storyboardTimeline>;
+  activePhraseId: string | null;
+  canPartialRerender: boolean;
+  partialRerenderBusy: boolean;
+  partialRerenderSection: HouseRenderSection | null;
+  onPartialRerender?: (section: HouseRenderSection) => void;
+  busy: boolean;
+}) {
+  return (
+    <section className={styles.storyboard}>
+      <h4 className={styles.sub}>Output timeline</h4>
+      {project.shots.length > 0 ? (
+        <>
+          <div
+            className={styles.timeline}
+            role="img"
+            aria-label="Output storyboard timeline"
+          >
+            {timeline.segments.map((seg) => (
+              <MotionSegment
+                key={`${seg.type}-${seg.t0}`}
+                seg={seg}
+                durationSec={timeline.durationSec}
+                activePhraseId={activePhraseId}
+              />
+            ))}
+          </div>
+          <div className={styles.timelineMeta}>
+            <span>0s</span>
+            <span>
+              {project.hook?.hookEnd != null
+                ? `Hook ends ${project.hook.hookEnd.toFixed(2)}s`
+                : null}
+            </span>
+            <span>{timeline.durationSec.toFixed(1)}s</span>
+          </div>
+          <ul className={styles.shotList}>
+            {project.shots.map((shot, i) => (
+              <li
+                key={`shot-${i}-${shot.t0}`}
+                className={[
+                  styles.shotCard,
+                  shotMatchesPhrase(shot, activePhraseId)
+                    ? styles.shotCardActive
+                    : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+              >
+                <MotionShotHeader shot={shot} />
+                {shot.rationale ? (
+                  <p className={styles.shotRationale}>{shot.rationale}</p>
+                ) : null}
+                {shot.phraseIds?.length ? (
+                  <p className={styles.shotPhrases}>
+                    Phrases:{" "}
+                    {shot.phraseIds.map((id) => (
+                      <code key={id}>{id}</code>
+                    ))}
+                  </p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p className={styles.placeholder}>
+          Shot pairing preview will appear here after storyboard analysis.
+        </p>
+      )}
+      {project.styleFlavor ? (
+        <p className={styles.flavor}>
+          Style: <code>{project.styleFlavor}</code>
+          {project.styleFlavorNotes
+            ? `: ${project.styleFlavorNotes}`
+            : project.styleFlavorSource
+              ? ` (${project.styleFlavorSource})`
+              : null}
+        </p>
+      ) : null}
+      {canPartialRerender && onPartialRerender ? (
+        <div className={styles.partialRow}>
+          {HOUSE_RENDER_SECTIONS.map((section) => (
+            <button
+              key={section}
+              type="button"
+              className={styles.partialBtn}
+              disabled={busy || partialRerenderBusy}
+              onClick={() => onPartialRerender(section)}
+            >
+              {partialRerenderSection === section
+                ? "Rendering…"
+                : SECTION_LABELS[section]}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function MotionShotHeader({ shot }: { shot: HouseShot }) {
+  const asset =
+    shot.type === "card"
+      ? shot.still
+      : "clip" in shot && shot.clip
+        ? shot.clip
+        : shot.type === "sr"
+          ? shot.clip ?? "screen"
+          : null;
+  return (
+    <div className={styles.shotHead}>
+      <span className={styles.shotType}>{SHOT_LABELS[shot.type]}</span>
+      <span className={styles.shotTime}>
+        {shot.t0.toFixed(2)}s to {shot.t1.toFixed(2)}s
+      </span>
+      {asset ? <code className={styles.shotAsset}>{asset}</code> : null}
+    </div>
   );
 }
 
