@@ -48,6 +48,8 @@ export interface UseVoiceoverRecorderResult {
   phase: VoiceoverRecorderPhase;
   errorMessage: string | null;
   elapsedMs: number;
+  /** Normalized mic level while recording (0–1). */
+  inputLevel: number;
   previewUrl: string | null;
   recordedFile: File | null;
   isSupported: boolean;
@@ -72,6 +74,9 @@ export function useVoiceoverRecorder(): UseVoiceoverRecorderResult {
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const maxDurationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const previewUrlRef = useRef<string | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const levelRafRef = useRef<number | null>(null);
+  const [inputLevel, setInputLevel] = useState(0);
 
   const isSupported = isVoiceoverRecordingSupported();
   const unsupportedReason = !isSupported
@@ -94,13 +99,48 @@ export function useVoiceoverRecorder(): UseVoiceoverRecorderResult {
     }
   }, []);
 
+  const stopLevelMeter = useCallback(() => {
+    if (levelRafRef.current != null) {
+      cancelAnimationFrame(levelRafRef.current);
+      levelRafRef.current = null;
+    }
+    void audioContextRef.current?.close();
+    audioContextRef.current = null;
+    setInputLevel(0);
+  }, []);
+
+  const startLevelMeter = useCallback((stream: MediaStream) => {
+    stopLevelMeter();
+    if (typeof AudioContext === "undefined") return;
+
+    const ctx = new AudioContext();
+    audioContextRef.current = ctx;
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 256;
+    analyser.smoothingTimeConstant = 0.65;
+    const source = ctx.createMediaStreamSource(stream);
+    source.connect(analyser);
+
+    const bins = new Uint8Array(analyser.frequencyBinCount);
+    const sample = () => {
+      analyser.getByteFrequencyData(bins);
+      let sum = 0;
+      for (let i = 0; i < bins.length; i += 1) sum += bins[i]!;
+      const level = sum / bins.length / 255;
+      setInputLevel(level);
+      levelRafRef.current = requestAnimationFrame(sample);
+    };
+    levelRafRef.current = requestAnimationFrame(sample);
+  }, [stopLevelMeter]);
+
   const releaseStream = useCallback(() => {
+    stopLevelMeter();
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
     recorderRef.current = null;
     chunksRef.current = [];
     startedAtRef.current = null;
-  }, []);
+  }, [stopLevelMeter]);
 
   const revokePreview = useCallback(() => {
     if (previewUrlRef.current) {
@@ -160,6 +200,7 @@ export function useVoiceoverRecorder(): UseVoiceoverRecorderResult {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
+      startLevelMeter(stream);
 
       const mime = pickVoiceoverMimeType();
       const recorder = mime
@@ -217,7 +258,7 @@ export function useVoiceoverRecorder(): UseVoiceoverRecorderResult {
         setPhase("idle");
       }
     }
-  }, [finishBlob, releaseStream, resetTake, stopRecording]);
+  }, [finishBlob, releaseStream, resetTake, startLevelMeter, stopRecording]);
 
   const startRecording = useCallback(async () => {
     if (phase === "recording" || phase === "arming") return;
@@ -247,6 +288,7 @@ export function useVoiceoverRecorder(): UseVoiceoverRecorderResult {
     phase,
     errorMessage,
     elapsedMs,
+    inputLevel,
     previewUrl,
     recordedFile,
     isSupported,
