@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import {
+  posterStyleFromRunId,
+  runCardBlurb,
+  runCardTitle,
+} from "../lib/runPoster";
 import styles from "./RunsPage.module.css";
 
 interface RunListItem {
@@ -17,7 +22,10 @@ interface ApiKeyItem {
   revokedAt: string | null;
 }
 
+const SIGN_IN_HREF = "/api/auth/magic-link";
+
 export function RunsPage() {
+  const [auth, setAuth] = useState<"loading" | "in" | "out">("loading");
   const [runs, setRuns] = useState<RunListItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -25,6 +33,18 @@ export function RunsPage() {
   const [keysError, setKeysError] = useState<string | null>(null);
   const [newKeySecret, setNewKeySecret] = useState<string | null>(null);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const res = await fetch("/api/auth/session", { credentials: "include" });
+        const data = (await res.json()) as { authenticated?: boolean };
+        setAuth(data.authenticated ? "in" : "out");
+      } catch {
+        setAuth("out");
+      }
+    })();
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -36,16 +56,16 @@ export function RunsPage() {
         error?: string;
       };
       if (res.status === 401) {
-        setError("Sign in to see your recent runs.");
+        setAuth("out");
         setRuns([]);
         return;
       }
       if (!res.ok) {
-        throw new Error(data.error ?? "Could not load runs");
+        throw new Error(data.error ?? "Could not load your work");
       }
       setRuns(data.runs ?? []);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load runs");
+      setError(e instanceof Error ? e.message : "Could not load your work");
     } finally {
       setLoading(false);
     }
@@ -74,9 +94,10 @@ export function RunsPage() {
   }, []);
 
   useEffect(() => {
+    if (auth !== "in") return;
     void load();
     void loadKeys();
-  }, [load, loadKeys]);
+  }, [auth, load, loadKeys]);
 
   async function createKey() {
     setNewKeySecret(null);
@@ -110,40 +131,161 @@ export function RunsPage() {
     navigate(`/generate?runId=${encodeURIComponent(data.run?.runId ?? runId)}`);
   }
 
+  function formatWhen(iso: string): string {
+    return new Date(iso).toLocaleString("en-AU", {
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
+  }
+
+  if (auth === "loading") {
+    return (
+      <section className={styles.page} aria-busy="true">
+        <p className={styles.muted}>Loading…</p>
+      </section>
+    );
+  }
+
+  if (auth === "out") {
+    return (
+      <section className={styles.page} aria-labelledby="work-signin-heading">
+        <div className={styles.signInGate}>
+          <h1 id="work-signin-heading" className={styles.title}>
+            Your work
+          </h1>
+          <p className={styles.sub}>
+            Sign in to see past projects and continue editing with AI.
+          </p>
+          <a className={styles.primaryBtn} href={SIGN_IN_HREF}>
+            Sign in with magic link
+          </a>
+          <p className={styles.muted}>
+            New here?{" "}
+            <Link className={styles.textLink} to="/generate">
+              Start a project
+            </Link>{" "}
+            without an account.
+          </p>
+        </div>
+      </section>
+    );
+  }
+
   return (
-    <section className={styles.page} aria-labelledby="runs-heading">
+    <section className={styles.page} aria-labelledby="work-heading">
       <header className={styles.head}>
-        <h1 id="runs-heading" className={styles.title}>
-          Recent runs
+        <h1 id="work-heading" className={styles.title}>
+          Your work
         </h1>
         <p className={styles.sub}>
-          Signed-in captions you generated on this account.
+          Past runs on your account. Open any card to keep editing in the studio.
         </p>
       </header>
-      {loading ? <p className={styles.muted}>Loading…</p> : null}
-      {error ? (
-        <p className={styles.error} role="alert">
-          {error}{" "}
-          <a className={styles.link} href="/api/auth/magic-link">
-            Sign in
-          </a>
-        </p>
-      ) : null}
-      {!loading && !error && runs.length === 0 ? (
-        <p className={styles.muted}>
-          No runs yet.{" "}
-          <Link className={styles.link} to="/generate">
-            Generate a caption
-          </Link>
-        </p>
-      ) : null}
-      <section className={styles.keys} aria-labelledby="api-keys-heading">
-        <h2 id="api-keys-heading" className={styles.keysTitle}>
-          Agent API keys
+
+      <section className={styles.startSection} aria-labelledby="start-new-heading">
+        <h2 id="start-new-heading" className={styles.sectionTitle}>
+          Start new
         </h2>
+        <ul className={styles.startRow}>
+          <li>
+            <Link className={styles.startCard} to="/generate">
+              <span className={styles.startIcon} data-tone="ink" aria-hidden>
+                +
+              </span>
+              <span className={styles.startCopy}>
+                <span className={styles.startLabel}>Social video</span>
+                <span className={styles.startHint}>Brief, sources, and export</span>
+              </span>
+            </Link>
+          </li>
+          <li>
+            <Link className={styles.startCard} to="/studio/video">
+              <span className={styles.startIcon} data-tone="coral" aria-hidden>
+                ▶
+              </span>
+              <span className={styles.startCopy}>
+                <span className={styles.startLabel}>Video studio</span>
+                <span className={styles.startHint}>Preview and tweak a recipe</span>
+              </span>
+            </Link>
+          </li>
+          <li>
+            <Link className={styles.startCard} to="/generate">
+              <span className={styles.startIcon} data-tone="violet" aria-hidden>
+                ✎
+              </span>
+              <span className={styles.startCopy}>
+                <span className={styles.startLabel}>Caption only</span>
+                <span className={styles.startHint}>Fast copy from your docs</span>
+              </span>
+            </Link>
+          </li>
+        </ul>
+      </section>
+
+      <section className={styles.gallerySection} aria-labelledby="past-work-heading">
+        <h2 id="past-work-heading" className={styles.sectionTitle}>
+          Past work
+        </h2>
+        {loading ? <p className={styles.muted}>Loading your projects…</p> : null}
+        {error ? (
+          <p className={styles.error} role="alert">
+            {error}
+          </p>
+        ) : null}
+        {!loading && !error && runs.length === 0 ? (
+          <div className={styles.empty}>
+            <p className={styles.emptyLead}>No saved runs yet.</p>
+            <p className={styles.muted}>
+              Generate once while signed in and it will show up here.
+            </p>
+            <Link className={styles.primaryBtn} to="/generate">
+              Create your first run
+            </Link>
+          </div>
+        ) : null}
+        <ul className={styles.grid}>
+          {runs.map((run) => {
+            const title = runCardTitle(run.briefPreview);
+            const blurb = runCardBlurb(run.captionPreview);
+            const poster = posterStyleFromRunId(run.runId);
+            return (
+              <li key={run.runId}>
+                <button
+                  type="button"
+                  className={styles.workCard}
+                  onClick={() => void openRun(run.runId)}
+                >
+                  <div
+                    className={styles.poster}
+                    style={{
+                      background: poster.background,
+                      color: poster.foreground,
+                    }}
+                  >
+                    <span className={styles.posterTitle}>{title}</span>
+                  </div>
+                  <div className={styles.meta}>
+                    <h3 className={styles.cardTitle}>{title}</h3>
+                    <p className={styles.statusRow}>
+                      <span className={styles.statusDot} aria-hidden />
+                      <span className={styles.statusText}>Saved</span>
+                      <span className={styles.when}>{formatWhen(run.createdAt)}</span>
+                    </p>
+                    <p className={styles.blurb}>{blurb}</p>
+                  </div>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      <details className={styles.keys}>
+        <summary className={styles.keysSummary}>Agent API keys</summary>
         <p className={styles.muted}>
-          Bearer keys for POST /api/generate (see docs/agent-api.md). Platform
-          holds model keys; you only use Soshl API keys (soshl_ prefix).
+          Bearer keys for POST /api/generate. Platform holds model keys; you use
+          Soshl API keys (soshl_ prefix).
         </p>
         {keysError ? (
           <p className={styles.muted}>{keysError}</p>
@@ -173,28 +315,7 @@ export function RunsPage() {
             </li>
           ))}
         </ul>
-      </section>
-
-      <ul className={styles.list}>
-        {runs.map((run) => (
-          <li key={run.runId}>
-            <button
-              type="button"
-              className={styles.row}
-              onClick={() => void openRun(run.runId)}
-            >
-              <span className={styles.when}>
-                {new Date(run.createdAt).toLocaleString("en-AU", {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                })}
-              </span>
-              <span className={styles.brief}>{run.briefPreview}</span>
-              <span className={styles.preview}>{run.captionPreview}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      </details>
     </section>
   );
 }

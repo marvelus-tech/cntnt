@@ -4,6 +4,7 @@ export const ROUTE_PATHS = [
   "/generate",
   "/studio/video",
   "/runs",
+  "/work",
   "/auth/callback",
 ] as const;
 

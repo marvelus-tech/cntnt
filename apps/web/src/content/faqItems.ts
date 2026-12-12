@@ -38,7 +38,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     title: "Do I need to sign in?",
     body: [
       "You can try Studio without an account. Drafts live in your browser until you clear them.",
-      "Sign in with a magic link to tie runs to your email and open run history on the Runs page. The link is one click from your inbox.",
+      "Sign in with a magic link to tie runs to your email and open Your work from the nav. The link is one click from your inbox.",
     ],
   },
   {

@@ -39,7 +39,7 @@ export function AppShell() {
             FAQ
           </a>
           <Link className={styles.runsLink} to="/runs">
-            Runs
+            Your work
           </Link>
           {session.loading ? (
             <span className={styles.signIn}>…</span>
