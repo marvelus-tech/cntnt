@@ -1,4 +1,9 @@
-import type { HouseReelProject, PhraseEdl } from "@cntnt/edit-recipe";
+import type {
+  HouseReelProject,
+  HouseRenderSection,
+  PhraseEdl,
+} from "@cntnt/edit-recipe";
+import { HOUSE_RENDER_SECTIONS } from "@cntnt/edit-recipe";
 import { phraseOutputSpans } from "@cntnt/edit-recipe";
 import { useMemo } from "react";
 import styles from "./HouseReelReview.module.css";
@@ -10,7 +15,17 @@ interface HouseReelReviewProps {
   onToggleApproved?: (phraseId: string, approved: boolean) => void;
   onMovePhrase?: (phraseId: string, direction: "up" | "down") => void;
   busy?: boolean;
+  canPartialRerender?: boolean;
+  partialRerenderBusy?: boolean;
+  partialRerenderSection?: HouseRenderSection | null;
+  onPartialRerender?: (section: HouseRenderSection) => void;
 }
+
+const SECTION_LABELS: Record<HouseRenderSection, string> = {
+  hook: "Re-render hook",
+  body: "Re-render body",
+  end: "Re-render end card",
+};
 
 export function HouseReelReview({
   project,
@@ -18,6 +33,10 @@ export function HouseReelReview({
   onToggleApproved,
   onMovePhrase,
   busy = false,
+  canPartialRerender = false,
+  partialRerenderBusy = false,
+  partialRerenderSection = null,
+  onPartialRerender,
 }: HouseReelReviewProps) {
   const rows = useMemo(() => cutListRows(project.phrases), [project.phrases]);
 
@@ -155,11 +174,30 @@ export function HouseReelReview({
           )}
           {project.styleFlavor ? (
             <p className={styles.flavor}>
-              Style flavor: <code>{project.styleFlavor}</code>
-              {project.styleFlavorSource
-                ? ` (${project.styleFlavorSource})`
-                : null}
+              Style: <code>{project.styleFlavor}</code>
+              {project.styleFlavorNotes
+                ? ` — ${project.styleFlavorNotes}`
+                : project.styleFlavorSource
+                  ? ` (${project.styleFlavorSource})`
+                  : null}
             </p>
+          ) : null}
+          {canPartialRerender && onPartialRerender ? (
+            <div className={styles.partialRow}>
+              {HOUSE_RENDER_SECTIONS.map((section) => (
+                <button
+                  key={section}
+                  type="button"
+                  className={styles.partialBtn}
+                  disabled={busy || partialRerenderBusy}
+                  onClick={() => onPartialRerender(section)}
+                >
+                  {partialRerenderSection === section
+                    ? "Rendering…"
+                    : SECTION_LABELS[section]}
+                </button>
+              ))}
+            </div>
           ) : null}
         </div>
       </div>

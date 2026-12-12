@@ -130,6 +130,8 @@ export const houseReelProjectSchema = z
     styleFlavorSource: z
       .enum(["xai-vision", "heuristic-placeholder", "user-brand-kit"])
       .optional(),
+    /** One-line vision/heuristic summary for Studio. */
+    styleFlavorNotes: z.string().max(240).optional(),
     brand: houseBrandSchema,
     sources: z.object({
       voice: z.array(voiceSourceSchema).min(1),
@@ -204,6 +206,58 @@ export function safeParseHouseReelProject(input: unknown) {
 }
 
 /** Output timeline seconds for each phrase (reference §7.1). */
+export interface HouseSectionRange {
+  section: HouseRenderSection;
+  startSec: number;
+  endSec: number;
+}
+
+/** Output-timeline hook / body / end for partial re-render (reference §12). */
+export function resolveHouseSectionRanges(
+  project: HouseReelProject,
+  durationSec: number,
+): HouseSectionRange[] {
+  const spans = phraseOutputSpans(project.phrases);
+
+  let hookEnd = project.hook?.hookEnd;
+  if (hookEnd == null) {
+    const hookShot = project.shots.find((s) => s.type === "hook");
+    if (hookShot) {
+      hookEnd = hookShot.t1;
+    } else {
+      const hookPhrases = project.phrases.filter((p) => p.kind === "hook");
+      if (hookPhrases.length > 0) {
+        const last = hookPhrases[hookPhrases.length - 1]!;
+        const idx = project.phrases.indexOf(last);
+        hookEnd = spans[idx]!.outEnd + last.gapAfter;
+      }
+    }
+  }
+  hookEnd = Math.min(Math.max(hookEnd ?? 4.9, 0.05), durationSec);
+
+  const endHold = project.endCard?.hold ?? 2;
+  let endStart = project.endCard?.start;
+  if (endStart == null) {
+    const outroPhrases = project.phrases.filter((p) => p.kind === "outro");
+    if (outroPhrases.length > 0) {
+      const first = outroPhrases[0]!;
+      const idx = project.phrases.indexOf(first);
+      endStart = spans[idx]!.outStart;
+    } else {
+      endStart = Math.max(durationSec - endHold, hookEnd);
+    }
+  }
+  endStart = Math.min(Math.max(endStart, hookEnd), durationSec);
+  const endEnd = Math.min(durationSec, endStart + endHold);
+  const bodyEnd = Math.max(endStart, hookEnd);
+
+  return [
+    { section: "hook", startSec: 0, endSec: hookEnd },
+    { section: "body", startSec: hookEnd, endSec: bodyEnd },
+    { section: "end", startSec: endStart, endSec: endEnd },
+  ];
+}
+
 export function phraseOutputSpans(
   phrases: PhraseEdl[],
 ): Array<{ id: string; outStart: number; outEnd: number }> {

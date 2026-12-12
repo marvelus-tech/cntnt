@@ -1,4 +1,4 @@
-import type { EditRecipe } from "@cntnt/edit-recipe";
+import type { EditRecipe, HouseRenderSection } from "@cntnt/edit-recipe";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
@@ -163,6 +163,40 @@ export function useMediaJob() {
     return () => window.clearInterval(t);
   }, [exportStartedAt, exporting]);
 
+  const triggerRender = useCallback(
+    async (
+      jobId: string,
+      options?: { renderSections?: HouseRenderSection[] },
+    ) => {
+      setExporting(true);
+      setError(null);
+      setExportStartedAt(Date.now());
+      const renderRes = await fetch(`/api/media/jobs/${jobId}/render`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(options ?? {}),
+      });
+      const rendered = (await renderRes.json()) as {
+        job?: MediaJob;
+        error?: string;
+        hint?: string;
+      };
+      if (rendered.job) {
+        setJobIdInUrl(jobId);
+        applyJob(rendered.job);
+        if (
+          rendered.job.status === "queued" ||
+          rendered.job.status === "rendering"
+        ) {
+          pollJob(jobId);
+        }
+        return;
+      }
+      throw new Error(rendered.error ?? rendered.hint ?? "Render failed");
+    },
+    [applyJob, pollJob, setJobIdInUrl],
+  );
+
   const startExport = useCallback(
     async (recipe: EditRecipe) => {
       setExporting(true);
@@ -187,31 +221,31 @@ export function useMediaJob() {
         setJobIdInUrl(created.job.id);
         applyJob({ ...created.job, status: "queued" });
 
-        const renderRes = await fetch(
-          `/api/media/jobs/${created.job.id}/render`,
-          { method: "POST" },
-        );
-        const rendered = (await renderRes.json()) as {
-          job?: MediaJob;
-          error?: string;
-        };
-        if (rendered.job) {
-          applyJob(rendered.job);
-          if (
-            rendered.job.status === "queued" ||
-            rendered.job.status === "rendering"
-          ) {
-            pollJob(rendered.job.id);
-          }
-          return;
-        }
-        throw new Error(rendered.error ?? "Export failed. Try again.");
+        await triggerRender(created.job.id);
+        return;
       } catch (e) {
         setExporting(false);
         setError(e instanceof Error ? e.message : "Export failed. Try again.");
       }
     },
-    [applyJob, pollJob, setJobIdInUrl, stopPoll],
+    [applyJob, setJobIdInUrl, stopPoll, triggerRender],
+  );
+
+  const partialRerender = useCallback(
+    async (sections: HouseRenderSection[]) => {
+      if (!job?.id) {
+        setError("Export once before re-rendering a section.");
+        return;
+      }
+      setError(null);
+      try {
+        await triggerRender(job.id, { renderSections: sections });
+      } catch (e) {
+        setExporting(false);
+        setError(e instanceof Error ? e.message : "Re-render failed");
+      }
+    },
+    [job?.id, triggerRender],
   );
 
   const reset = useCallback(() => {
@@ -234,6 +268,7 @@ export function useMediaJob() {
     elapsedMs,
     statusLabel,
     startExport,
+    partialRerender,
     reset,
   };
 }
