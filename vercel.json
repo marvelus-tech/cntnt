@@ -1,13 +1,14 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "npm run build",
+  "buildCommand": "npm run build && node scripts/materialize-workspace-packages.mjs",
   "devCommand": "npm run dev -w @cntnt/web",
   "installCommand": "npm ci",
   "outputDirectory": "apps/web/dist",
   "framework": null,
   "functions": {
     "api/**/*.ts": {
-      "includeFiles": "{packages/**/dist/**,packages/render-core/filters/**,node_modules/pdf-parse/**,node_modules/pdfjs-dist/**,node_modules/@napi-rs/canvas/**,node_modules/mammoth/**}"
+      "runtime": "nodejs22.x",
+      "includeFiles": "{packages/render-core/filters/**,node_modules/pdf-parse/**,node_modules/pdfjs-dist/**,node_modules/@napi-rs/canvas/**,node_modules/mammoth/**}"
     }
   },
   "rewrites": [
