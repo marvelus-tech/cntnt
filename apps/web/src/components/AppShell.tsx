@@ -41,7 +41,7 @@ export function AppShell() {
           to="/"
           className={`${styles.wordmark} ${isHomeHero ? styles.wordmarkHome : ""}`}
         >
-          {isHomeHero ? "soshl" : "cntnt"}
+          Soshl
         </Link>
         <nav className={styles.nav} aria-label="Account">
           <a

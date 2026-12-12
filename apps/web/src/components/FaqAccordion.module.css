@@ -32,6 +32,8 @@
   text-align: left;
   cursor: pointer;
   color: inherit;
+  font-family: var(--font-sans);
+  font-weight: 400;
 }
 
 .trigger:focus-visible {
@@ -53,8 +55,8 @@
   flex-shrink: 0;
   display: grid;
   place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: clamp(2.5rem, 5vw, 2.75rem);
+  height: clamp(2.5rem, 5vw, 2.75rem);
   border-radius: 50%;
   background: var(--accent-soft);
 }
@@ -104,22 +106,20 @@
 .panelInner {
   overflow: hidden;
   min-height: 0;
-  display: grid;
-  gap: 1.75rem;
   padding-bottom: 1.75rem;
 }
 
 @media (min-width: 900px) {
   .panelInner {
-    grid-template-columns: 1fr minmax(0, 1.05fr);
-    align-items: start;
-    gap: 2.5rem;
     padding-bottom: 2.25rem;
   }
 }
 
 .copy {
-  font-size: 1.0625rem;
+  max-width: 42rem;
+  font-family: var(--font-sans);
+  font-size: clamp(1rem, 2.5vw, 1.125rem);
+  font-weight: 400;
   line-height: 1.6;
   color: var(--ink-muted);
 }
@@ -132,18 +132,6 @@
   margin-bottom: 0;
 }
 
-.figure {
-  margin: 0;
-}
-
-.image {
-  display: block;
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  object-fit: cover;
-  border-radius: 28px;
-}
-
 .ctaRow {
   padding-top: 2rem;
 }
@@ -152,8 +140,9 @@
   display: inline-flex;
   align-items: center;
   gap: 0.75rem;
-  font-size: 1.0625rem;
-  font-weight: 600;
+  font-family: var(--font-sans);
+  font-size: clamp(1rem, 2.5vw, 1.125rem);
+  font-weight: 500;
   text-decoration: none;
   color: var(--ink);
 }
@@ -176,10 +165,11 @@
 .ctaIcon {
   display: grid;
   place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: clamp(2.5rem, 5vw, 2.75rem);
+  height: clamp(2.5rem, 5vw, 2.75rem);
   border-radius: 50%;
   background: var(--accent-soft);
+  font-family: var(--font-sans);
   font-size: 1.125rem;
   line-height: 1;
   text-decoration: none;

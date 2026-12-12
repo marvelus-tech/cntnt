@@ -1,4 +1,4 @@
-# cntnt project context (repo)
+# Soshl project context (repo: marvelus-tech/cntnt)
 
 See also the Cursor Project store copy for harness milestones.
 

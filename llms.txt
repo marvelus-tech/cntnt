@@ -1,6 +1,7 @@
-# cntnt
+# Soshl
 
 > Social content harness: Instagram captions from uploaded sources, optional Reel export, magic-link auth, and signed-in run history.
+> Repo: marvelus-tech/cntnt (package scope `@cntnt/*`).
 
 ## Monorepo
 

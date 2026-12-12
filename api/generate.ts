@@ -10,6 +10,7 @@ import {
   type StylePack,
 } from "@cntnt/pipeline";
 import { appendRun } from "./_lib/runHistory.js";
+import { isApiKeyBearerSecret } from "./_lib/apiKeys.js";
 import { isApiKeyPrincipal, resolvePrincipal } from "./_lib/resolvePrincipal.js";
 import { logUsageEvent } from "./_lib/usage.js";
 
@@ -39,7 +40,12 @@ export default async function handler(
 
   const principal = await resolvePrincipal(req, process.env);
   if (!principal) {
-    const bearer = req.headers.authorization?.startsWith("Bearer cntnt_");
+    const authHeader = req.headers.authorization;
+    const bearerToken =
+      authHeader?.startsWith("Bearer ") ?
+        authHeader.slice("Bearer ".length).trim()
+      : "";
+    const bearer = bearerToken && isApiKeyBearerSecret(bearerToken);
     if (bearer && !process.env.POSTGRES_URL?.trim()) {
       res.status(503).json({
         error: "API key auth requires POSTGRES_URL",
@@ -49,7 +55,7 @@ export default async function handler(
     }
     res.status(401).json({
       error: "Sign in required",
-      hint: "Use session cookie or Authorization: Bearer cntnt_…",
+      hint: "Use session cookie or Authorization: Bearer soshl_… (cntnt_… still accepted)",
     });
     return;
   }

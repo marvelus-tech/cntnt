@@ -1,17 +1,35 @@
 import { createHash, randomBytes } from "node:crypto";
 import { hasPostgres, sql } from "./postgres.js";
 
-export const API_KEY_PREFIX = "cntnt_";
+/** Prefix for newly issued API keys (display name: Soshl). */
+export const API_KEY_PREFIX = "soshl_";
+
+/** Legacy prefix; verified alongside `soshl_` for one release. */
+export const LEGACY_API_KEY_PREFIX = "cntnt_";
+
+export function isApiKeyBearerSecret(secret: string): boolean {
+  return (
+    secret.startsWith(API_KEY_PREFIX) ||
+    secret.startsWith(LEGACY_API_KEY_PREFIX)
+  );
+}
+
+function stripApiKeyPrefix(secret: string): string {
+  if (secret.startsWith(API_KEY_PREFIX)) {
+    return secret.slice(API_KEY_PREFIX.length);
+  }
+  if (secret.startsWith(LEGACY_API_KEY_PREFIX)) {
+    return secret.slice(LEGACY_API_KEY_PREFIX.length);
+  }
+  return secret;
+}
 
 export function hashApiKey(secret: string): string {
   return createHash("sha256").update(secret, "utf8").digest("hex");
 }
 
 export function apiKeyDisplayPrefix(secret: string): string {
-  const raw = secret.startsWith(API_KEY_PREFIX)
-    ? secret.slice(API_KEY_PREFIX.length)
-    : secret;
-  return raw.slice(0, 8);
+  return stripApiKeyPrefix(secret).slice(0, 8);
 }
 
 function newKeySecret(): string {
@@ -96,7 +114,7 @@ export async function resolveApiKeyBearer(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<ApiKeyUser | null> {
   if (!hasPostgres(env)) return null;
-  if (!bearerSecret.startsWith(API_KEY_PREFIX)) return null;
+  if (!isApiKeyBearerSecret(bearerSecret)) return null;
   const keyHash = hashApiKey(bearerSecret);
   const { rows } = await sql<{
     id: string;
