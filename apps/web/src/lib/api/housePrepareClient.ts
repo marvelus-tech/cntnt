@@ -81,6 +81,7 @@ export async function persistHouseProjectViaApi(
     cutListApproved?: boolean;
     whooshEnabled?: boolean;
     endCard?: { start: number; hold: number };
+    exportTier?: "master" | "chat" | "small";
   },
 ): Promise<HousePrepareResponse> {
   const res = await fetch("/api/media/house/prepare", {

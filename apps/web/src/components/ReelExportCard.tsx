@@ -1,4 +1,12 @@
-import type { EditRecipe, HouseRenderSection } from "@cntnt/edit-recipe";
+import type {
+  EditRecipe,
+  HouseExportTier,
+  HouseRenderSection,
+} from "@cntnt/edit-recipe";
+import {
+  HOUSE_EXPORT_TIERS,
+  resolveHouseExportEncode,
+} from "@cntnt/edit-recipe";
 import {
   ReelComposition,
   recipeDurationInFrames,
@@ -21,6 +29,7 @@ interface ReelExportCardProps {
   onMovePhrase?: (phraseId: string, direction: "up" | "down") => void;
   onWhooshEnabledChange?: (enabled: boolean) => void;
   onEndCardChange?: (patch: { hold: number }) => void;
+  onExportTierChange?: (tier: HouseExportTier) => void;
   reelReviewBusy?: boolean;
 }
 
@@ -35,6 +44,7 @@ export function ReelExportCard({
   onMovePhrase,
   onWhooshEnabledChange,
   onEndCardChange,
+  onExportTierChange,
   reelReviewBusy,
 }: ReelExportCardProps) {
   const { job, error, exporting, statusLabel, startExport, partialRerender } =
@@ -42,7 +52,16 @@ export function ReelExportCard({
   const [partialSection, setPartialSection] =
     useState<HouseRenderSection | null>(null);
   const [previewTimeSec, setPreviewTimeSec] = useState<number | null>(null);
+  const [exportTier, setExportTier] = useState<HouseExportTier>("master");
   const playerRef = useRef<PlayerRef>(null);
+
+  useEffect(() => {
+    const tier =
+      recipe?.houseExportTier ??
+      recipe?.houseProject?.exportProfile?.tier ??
+      "master";
+    setExportTier(tier);
+  }, [recipe?.houseExportTier, recipe?.houseProject?.exportProfile?.tier]);
 
   const durationInFrames = useMemo(
     () => (recipe ? recipeDurationInFrames(recipe) : 30),
@@ -146,6 +165,60 @@ export function ReelExportCard({
         />
       </div>
 
+      {recipe.houseProject ? (
+        <section
+          className={styles.exportLadder}
+          aria-labelledby="export-ladder-heading"
+        >
+          <h3 id="export-ladder-heading" className={styles.exportLadderTitle}>
+            Export ladder
+          </h3>
+          <p className={styles.muted}>
+            Pick a deliverable tier before you commit a Modal render. Segments
+            use hook, rest, and end keys on the worker.
+          </p>
+          <div className={styles.exportTierGrid} role="radiogroup" aria-label="Export tier">
+            {HOUSE_EXPORT_TIERS.map((tier) => {
+              const encode = resolveHouseExportEncode(tier);
+              const selected = exportTier === tier;
+              return (
+                <button
+                  key={tier}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  className={[
+                    styles.exportTierCard,
+                    selected ? styles.exportTierCardActive : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                  disabled={exporting || analyzingReel}
+                  onClick={() => {
+                    setExportTier(tier);
+                    onExportTierChange?.(tier);
+                  }}
+                >
+                  <span className={styles.exportTierName}>{encode.label}</span>
+                  <span className={styles.exportTierDesc}>
+                    {encode.description}
+                  </span>
+                  <span className={styles.exportTierMeta}>
+                    {encode.video.crf != null
+                      ? `CRF ${encode.video.crf}`
+                      : encode.video.bitrate}
+                    {encode.video.maxrate
+                      ? ` · max ${encode.video.maxrate}`
+                      : ""}
+                    {` · audio ${encode.audio.bitrate}`}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
+
       <div className={styles.actions}>
         {canAnalyzeReel && onAnalyzeReel ? (
           <button
@@ -161,9 +234,11 @@ export function ReelExportCard({
           type="button"
           className={styles.exportBtn}
           disabled={exporting || analyzingReel || !recipe.houseProject}
-          onClick={() => void startExport(recipe)}
+          onClick={() => void startExport(recipe, { exportTier })}
         >
-          {exporting ? (statusLabel ?? "Exporting…") : "Export MP4"}
+          {exporting
+            ? (statusLabel ?? "Exporting…")
+            : `Export ${resolveHouseExportEncode(exportTier).label}`}
         </button>
         {exporting && statusLabel ? (
           <p className={styles.muted} aria-live="polite">

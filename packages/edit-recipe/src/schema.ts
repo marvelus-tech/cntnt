@@ -5,9 +5,21 @@ import {
   RENDER_PRESETS,
   type HouseRenderSection,
 } from "./houseReel.js";
+import { HOUSE_EXPORT_TIERS } from "./houseExport.js";
 
 export { HOUSE_RENDER_SECTIONS } from "./houseReel.js";
 export type { HouseRenderSection };
+export {
+  HOUSE_EXPORT_TIERS,
+  HOUSE_WORKER_SECTIONS,
+  houseWorkerSectionKey,
+  houseWorkerSectionKeys,
+  houseStudioSectionFromWorker,
+  resolveHouseExportEncode,
+  type HouseExportTier,
+  type HouseExportEncode,
+  type HouseWorkerSection,
+} from "./houseExport.js";
 
 export const EXPORT_PRESETS = ["instagram_reel_1080x1920"] as const;
 export const VISUAL_PRESETS = [HOUSE_VISUAL_PRESET, "legacy"] as const;
@@ -144,6 +156,8 @@ export const editRecipeSchema = z
     renderSections: z
       .array(z.enum(["hook", "body", "end"]))
       .optional(),
+    /** House deliverable tier for Modal/ffmpeg (reference §12 export ladder). */
+    houseExportTier: z.enum(HOUSE_EXPORT_TIERS).optional(),
     videoSource: z
       .object({
         url: z.string().url(),

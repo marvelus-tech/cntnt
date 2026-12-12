@@ -119,3 +119,83 @@
   background: rgb(0 0 0 / 4%);
   border: 1px solid var(--border);
 }
+
+.exportLadder {
+  margin-bottom: 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.exportLadderTitle {
+  margin: 0 0 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.exportTierGrid {
+  display: grid;
+  gap: 0.55rem;
+  margin-top: 0.65rem;
+}
+
+@media (min-width: 640px) {
+  .exportTierGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.exportTierCard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  padding: 0.65rem 0.75rem;
+  text-align: left;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.12s ease;
+}
+
+.exportTierCard:hover:not(:disabled) {
+  border-color: rgba(200, 245, 90, 0.4);
+  transform: translateY(-1px);
+}
+
+.exportTierCardActive {
+  border-color: #c8f55a;
+  box-shadow: 0 0 0 1px rgba(200, 245, 90, 0.35);
+  background: rgba(200, 245, 90, 0.08);
+}
+
+.exportTierCard:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.exportTierName {
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: var(--ink);
+}
+
+.exportTierDesc {
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--ink-muted);
+}
+
+.exportTierMeta {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: rgba(239, 234, 216, 0.75);
+}

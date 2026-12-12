@@ -47,6 +47,17 @@ export {
   type DraftPreview,
 } from "./houseReel.js";
 export {
+  HOUSE_EXPORT_TIERS,
+  HOUSE_WORKER_SECTIONS,
+  houseWorkerSectionKey,
+  houseWorkerSectionKeys,
+  houseStudioSectionFromWorker,
+  resolveHouseExportEncode,
+  type HouseExportTier,
+  type HouseExportEncode,
+  type HouseWorkerSection,
+} from "./houseExport.js";
+export {
   HOUSE_DEFAULT_QUIET_STRETCHES,
   HOUSE_PHRASE_LEAD_SEC,
   HOUSE_PHRASE_TAIL_SEC,

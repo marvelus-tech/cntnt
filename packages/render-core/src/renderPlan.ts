@@ -2,9 +2,13 @@ import type { EditRecipe } from "@cntnt/edit-recipe";
 import {
   HOUSE_VISUAL_PRESET,
   houseFfmpegEqFilter,
+  houseWorkerSectionKeys,
+  resolveHouseExportEncode,
   resolveHouseSectionRanges,
   SOSHL_HOUSE_BROLL_GRADE,
   SOSHL_HOUSE_HOOK_GRADE,
+  type HouseExportEncode,
+  type HouseExportTier,
   type HouseSectionRange,
 } from "@cntnt/edit-recipe";
 import { getAudioFilterGraph } from "./audio.js";
@@ -26,11 +30,15 @@ export interface RenderPlan {
   renderSections?: EditRecipe["renderSections"];
   sectionRanges?: HouseSectionRange[];
   partialRenderNote?: string;
+  houseExportTier?: HouseExportTier;
+  houseExportEncode?: HouseExportEncode;
+  /** Worker segment keys: hook, rest (body), end. */
+  workerSectionKeys?: ReturnType<typeof houseWorkerSectionKeys>;
   output: {
     codec: "libx264";
     pixelFormat: "yuv420p";
     crf: number;
-    preset: "medium";
+    preset: "medium" | "slow";
   };
 }
 
@@ -44,6 +52,14 @@ function isHouseRender(recipe: EditRecipe): boolean {
   );
 }
 
+function resolveExportTier(recipe: EditRecipe): HouseExportTier {
+  return (
+    recipe.houseExportTier ??
+    recipe.houseProject?.exportProfile?.tier ??
+    "master"
+  );
+}
+
 export function buildRenderPlan(jobId: string, recipe: EditRecipe): RenderPlan {
   const isHouse = isHouseRender(recipe);
   const brollGrade = recipe.visual?.grade ?? SOSHL_HOUSE_BROLL_GRADE;
@@ -51,6 +67,18 @@ export function buildRenderPlan(jobId: string, recipe: EditRecipe): RenderPlan {
   const sectionRanges =
     isHouse && recipe.houseProject
       ? resolveHouseSectionRanges(recipe.houseProject, recipe.durationSec)
+      : undefined;
+  const houseExportTier = isHouse ? resolveExportTier(recipe) : undefined;
+  const houseExportEncode = houseExportTier
+    ? resolveHouseExportEncode(houseExportTier)
+    : undefined;
+  const renderSections =
+    recipe.renderSections && recipe.renderSections.length > 0
+      ? recipe.renderSections
+      : undefined;
+  const workerSectionKeys =
+    isHouse && sectionRanges
+      ? houseWorkerSectionKeys(renderSections)
       : undefined;
 
   return {
@@ -71,11 +99,14 @@ export function buildRenderPlan(jobId: string, recipe: EditRecipe): RenderPlan {
       recipe.renderSections && recipe.renderSections.length > 0
         ? PARTIAL_RENDER_NOTE
         : undefined,
+    houseExportTier,
+    houseExportEncode,
+    workerSectionKeys,
     output: {
       codec: "libx264",
       pixelFormat: "yuv420p",
-      crf: 18,
-      preset: "medium",
+      crf: houseExportEncode?.video.crf ?? 18,
+      preset: houseExportEncode?.video.preset ?? "medium",
     },
   };
 }
