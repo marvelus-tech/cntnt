@@ -6,31 +6,32 @@ export interface FaqItem {
 }
 
 export const FAQ_INTRO =
-  "Quick answers about turning your notes, briefs, and docs into paste-ready Instagram captions, and when you want them, a Reel export. No jargon, just how Soshl Studio works.";
+  "Quick answers about dropping your media into Studio, getting a styled reel with captions, and exporting to post. No jargon, just how Soshl works today.";
 
 export const FAQ_ITEMS: FaqItem[] = [
   {
     id: "what-is-soshl",
     title: "What is Soshl?",
     body: [
-      "Soshl is a caption harness. You add sources you already have, set a brief, and get on-brand Instagram copy you can paste into your post.",
-      "When you are ready for motion, the same run can feed an in-browser Reel preview and an MP4 export. Sources stay the single source of truth.",
+      "Soshl is a social video studio. You add clips, stills, voiceover or soundtrack, plus a short brief. We generate an edit recipe with on-brand captions and timing you can preview in the browser.",
+      "When you are happy with it, export a vertical MP4 for Instagram and similar feeds. Your uploads and brief stay the source of truth for each run.",
     ],
   },
   {
     id: "uploads",
     title: "What can I upload?",
     body: [
-      "Plain text, Markdown, PDF, and DOCX. Drag files into the upload zone or pick them from your machine.",
-      "Each file can be up to 5 MB. If a file is bigger or the type is not supported, Studio tells you before generation starts.",
+      "Studio accepts images, video, and audio, plus text documents (plain text, Markdown, PDF, DOCX) for context in your brief.",
+      "Drag files into the upload zone or pick them from your machine. Each file can be up to 5 MB. Unsupported types or oversize files are blocked before generation starts.",
+      "MVP note: the generate API still requires at least one text document to start a run. Video and images you add are stored with the session and feed the reel path as the pipeline catches up.",
     ],
   },
   {
     id: "generation",
     title: "How does generation work?",
     body: [
-      "Your brief plus chunks from uploaded sources are sent to Grok on xAI. A style pack keeps the voice consistent with your brand rules.",
-      "In production, the server needs a valid XAI_API_KEY. Without it, generation cannot call the model. Keys are managed outside the app at console.x.ai.",
+      "Your brief and source material are sent to Grok on xAI. A style pack keeps hooks, captions, and pacing aligned with your brand rules.",
+      "You get caption copy for the post plus an EditRecipe that drives the in-browser reel preview. In production the server needs a valid XAI_API_KEY; keys are managed at console.x.ai.",
     ],
   },
   {
@@ -38,14 +39,14 @@ export const FAQ_ITEMS: FaqItem[] = [
     title: "Do I need to sign in?",
     body: [
       "You can try Studio without an account. Drafts live in your browser until you clear them.",
-      "Sign in with a magic link to tie runs to your email and open Your work from the nav. The link is one click from your inbox.",
+      "Sign in with a magic link to save runs to your email and reopen them from Your work in the header. One click from your inbox.",
     ],
   },
   {
     id: "export-reel",
-    title: "What is Export Reel?",
+    title: "What is reel export?",
     body: [
-      "Export Reel turns your caption and edit recipe into a short vertical video. You preview timing in the browser with Remotion before you commit.",
+      "Reel export turns your EditRecipe into a short vertical video with styled captions. You preview timing in the browser with Remotion before you commit.",
       "The final MP4 render runs on Modal when you export. Progress shows in Studio so you know when the file is ready to download.",
     ],
   },

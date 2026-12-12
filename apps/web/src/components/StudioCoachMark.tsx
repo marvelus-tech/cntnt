@@ -26,11 +26,11 @@ export function StudioCoachMark() {
   return (
     <aside className={styles.card} aria-labelledby="coach-heading">
       <p id="coach-heading" className={styles.title}>
-        Caption first
+        Media to reel
       </p>
       <p className={styles.body}>
-        Add sources on the left, set your angle in the bar below, then copy your
-        caption. Export a Reel only when you are ready.
+        Add clips, stills, or audio on the left, set your brief below, then
+        generate. Tweak captions, preview the edit, and export a postable reel.
       </p>
       <button type="button" className={styles.dismiss} onClick={dismiss}>
         Got it
