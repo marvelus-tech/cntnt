@@ -3,6 +3,7 @@
   --hero-ink-on-sky: #ffffff;
   --hero-ink-muted-on-sky: rgb(255 255 255 / 78%);
   --hero-sky-fallback: #0070ff;
+  --hero-backdrop-position: 55% 18%;
 
   position: relative;
   margin: -1px 0 0;
@@ -31,7 +32,19 @@
 
 .heroPhoto {
   object-fit: cover;
-  object-position: 55% 18%;
+  object-position: var(--hero-backdrop-position);
+}
+
+.hero[data-hero="coral"] {
+  --hero-backdrop-position: 57% 19%;
+}
+
+.hero[data-hero="b"] {
+  --hero-backdrop-position: 55% 18%;
+}
+
+.hero[data-hero="emerald"] {
+  --hero-backdrop-position: 54% 17%;
 }
 
 .heroPhotoPlaceholder {
@@ -129,7 +142,10 @@
 
 .heroStage {
   position: relative;
-  min-height: clamp(14rem, 42vw, 22rem);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: clamp(16rem, 52vw, 24rem);
   pointer-events: none;
 }
 
@@ -140,38 +156,111 @@
   }
 }
 
+/* Phone + subject share one aspect-ratio box so they scale together */
+.heroPhoneScene {
+  --scene-photo-size: 215%;
+  --scene-photo-position: 54% 38%;
+  --scene-phone-top: 46%;
+  --scene-phone-width: 53%;
+
+  position: relative;
+  width: clamp(11.5rem, 46vw, 14.5rem);
+  aspect-ratio: 9 / 14;
+  flex-shrink: 0;
+  isolation: isolate;
+}
+
+@media (min-width: 640px) {
+  .heroPhoneScene {
+    width: clamp(12.5rem, 34vw, 16.5rem);
+    aspect-ratio: 10 / 15;
+  }
+}
+
+@media (min-width: 1024px) {
+  .heroPhoneScene {
+    width: clamp(14rem, 88%, 17.5rem);
+    aspect-ratio: 10 / 16;
+  }
+}
+
+.hero[data-hero="coral"] .heroPhoneScene {
+  --scene-photo-size: 220%;
+  --scene-photo-position: 56% 37%;
+  --scene-phone-top: 45.5%;
+}
+
+.hero[data-hero="b"] .heroPhoneScene {
+  --scene-photo-size: 215%;
+  --scene-photo-position: 54% 38%;
+  --scene-phone-top: 46%;
+}
+
+.hero[data-hero="emerald"] .heroPhoneScene {
+  --scene-photo-size: 218%;
+  --scene-photo-position: 53% 39%;
+  --scene-phone-top: 46.5%;
+}
+
+.heroPhoneScenePhoto,
+.heroPhoneScenePlaceholder {
+  position: absolute;
+  width: var(--scene-photo-size);
+  height: var(--scene-photo-size);
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  max-width: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.heroPhoneScenePhoto {
+  object-fit: cover;
+  object-position: var(--scene-photo-position);
+}
+
+.heroPhoneScenePlaceholder {
+  background: linear-gradient(165deg, #0070ff 0%, #0056d6 55%, #0046b8 100%);
+}
+
 .phoneFrame {
   position: absolute;
   left: 50%;
-  top: 48%;
-  width: min(54%, 14.25rem);
+  top: var(--scene-phone-top);
+  width: var(--scene-phone-width);
   aspect-ratio: 9 / 19;
   transform: translate(-50%, -50%);
+  z-index: 2;
   border: 3px solid rgb(255 255 255 / 94%);
   border-radius: 1.85rem;
   box-shadow: 0 8px 40px rgb(0 0 0 / 22%);
 }
 
-@media (min-width: 1024px) {
-  .phoneFrame {
-    width: min(46%, 16.25rem);
-    top: 50%;
-  }
+.phoneScreen {
+  position: absolute;
+  inset: 0.4rem;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: 1.45rem;
 }
 
 .phoneInner {
   position: absolute;
   inset: 0.4rem;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
   padding: 0.7rem 0.6rem 0.8rem;
   border-radius: 1.45rem;
+  overflow: hidden;
   background: linear-gradient(
     180deg,
-    transparent 0%,
+    rgb(0 0 0 / 6%) 0%,
+    transparent 28%,
     transparent 42%,
-    rgb(0 0 0 / 32%) 100%
+    rgb(0 0 0 / 34%) 100%
   );
 }
 
@@ -462,12 +551,11 @@
 
   .heroStage {
     min-height: 17.5rem;
-    margin: -0.5rem 0;
+    margin: -0.25rem 0 0;
   }
 
-  .phoneFrame {
-    width: min(44%, 12rem);
-    top: 50%;
+  .heroPhoneScene {
+    width: clamp(10.75rem, 50vw, 13.5rem);
   }
 
   .heroSocial {
