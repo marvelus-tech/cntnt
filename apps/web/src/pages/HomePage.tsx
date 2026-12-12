@@ -123,31 +123,6 @@ export function HomePage() {
               </div>
             </div>
           </div>
-
-          <aside className={styles.heroAside}>
-            <p className={styles.asideLead}>
-              Drop launch-week b-roll and a voice track. Walk away with a
-              captioned reel that still sounds like you, not a template farm.
-            </p>
-            <div className={styles.asideThumb}>
-              {heroSrc ? (
-                <img
-                  className={styles.thumbImage}
-                  src={heroSrc}
-                  alt=""
-                  width={88}
-                  height={120}
-                  loading="lazy"
-                  decoding="async"
-                />
-              ) : (
-                <div className={styles.thumbPlaceholder} />
-              )}
-            </div>
-            <Link className={styles.asideLink} to="/generate">
-              See the workflow
-            </Link>
-          </aside>
         </div>
 
         <footer className={styles.heroFoot}>
@@ -169,6 +144,50 @@ export function HomePage() {
             10k+ creators ship Reels weekly with Soshl
           </p>
         </footer>
+      </section>
+
+      <section
+        className={styles.workflowSection}
+        aria-labelledby="workflow-heading"
+      >
+        <div className={styles.workflowInner}>
+          <div className={styles.workflowCopy}>
+            <p className={styles.workflowEyebrow}>Launch-week pipeline</p>
+            <h2 id="workflow-heading" className={styles.workflowTitle}>
+              Drop launch-week b-roll and a voice track. Walk away with a
+              captioned reel that still sounds like you, not a template farm.
+            </h2>
+            <p className={styles.workflowDetail}>
+              Upload clips and audio, add a short brief, then preview edits and
+              captions before you export to Instagram.
+            </p>
+            <Link className={styles.workflowCta} to="/generate">
+              See the workflow
+            </Link>
+          </div>
+          <figure className={styles.workflowFigure}>
+            <div className={styles.workflowFrame}>
+              {heroSrc ? (
+                <img
+                  className={styles.workflowImage}
+                  src={heroSrc}
+                  alt="Creator reviewing a styled reel preview on her phone"
+                  width={320}
+                  height={420}
+                  loading="lazy"
+                  decoding="async"
+                />
+              ) : (
+                <div className={styles.workflowImagePlaceholder} />
+              )}
+            </div>
+            <figcaption className={styles.workflowCaption}>
+              <span className={styles.workflowChip}>B-roll + VO</span>
+              <span className={styles.workflowChip}>Auto captions</span>
+              <span className={styles.workflowChip}>Your voice</span>
+            </figcaption>
+          </figure>
+        </div>
       </section>
 
       <section
