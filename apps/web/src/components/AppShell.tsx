@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import styles from "./AppShell.module.css";
+import { SiteFooter } from "./SiteFooter";
 
 interface SessionState {
   email?: string;
@@ -98,15 +99,11 @@ export function AppShell() {
     void signOut();
   };
 
-  if (isHomeHero) {
-    return (
-      <div className={styles.shell}>
+  return (
+    <div className={styles.shell}>
+      {isHomeHero ? (
         <header className={`${styles.header} ${styles.headerHome}`}>
-          <nav className={styles.navHomeStart} aria-label="Primary">
-            <a className={styles.linkHome} href="/#faq">
-              FAQ
-            </a>
-          </nav>
+          <div className={styles.navHomeStart} aria-hidden="true" />
           <Link to="/" className={styles.wordmarkHome}>
             soshl
           </Link>
@@ -118,33 +115,27 @@ export function AppShell() {
             />
           </nav>
         </header>
-        <main className={styles.main}>
-          <Outlet />
-        </main>
-      </div>
-    );
-  }
-
-  return (
-    <div className={styles.shell}>
-      <header className={styles.header}>
-        <Link to="/" className={styles.wordmark}>
-          Soshl
-        </Link>
-        <nav className={styles.nav} aria-label="Account">
-          <a className={styles.navLink} href="/#faq">
-            FAQ
-          </a>
-          <AccountNav
-            variant="default"
-            session={session}
-            onSignOut={handleSignOut}
-          />
-        </nav>
-      </header>
+      ) : (
+        <header className={styles.header}>
+          <Link to="/" className={styles.wordmark}>
+            Soshl
+          </Link>
+          <nav className={styles.nav} aria-label="Account">
+            <a className={styles.navLink} href="/#faq">
+              FAQ
+            </a>
+            <AccountNav
+              variant="default"
+              session={session}
+              onSignOut={handleSignOut}
+            />
+          </nav>
+        </header>
+      )}
       <main className={styles.main}>
         <Outlet />
       </main>
+      <SiteFooter />
     </div>
   );
 }
