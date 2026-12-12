@@ -141,20 +141,18 @@ export function StudioComposerCard({
   const canSubmitReel =
     outputMode === "video" && reelMediaReady && Boolean(onAnalyzeReel);
   const submitDisabled = busy || (!docsReady && !canSubmitReel);
-  const submitIsReelCta = outputMode === "video" && (docsReady || canSubmitReel);
+  const primaryActionIsReel =
+    outputMode === "video" && reelMediaReady && !docsReady && canSubmitReel;
+  const submitCtaLabel = primaryActionIsReel ? "Make reel" : "Generate";
+
+  function clearAllMedia() {
+    onFilesChange([]);
+    setStatusHint(null);
+  }
 
   return (
     <article className={styles.card}>
       <header className={styles.header}>
-        <button
-          type="button"
-          className={styles.closeBtn}
-          onClick={() => onFilesChange([])}
-          disabled={busy || files.length === 0}
-          aria-label="Clear all sources"
-        >
-          <span aria-hidden>×</span>
-        </button>
         {hasDraft && onDraftsAction ? (
           <button type="button" className={styles.draftsLink} onClick={onDraftsAction}>
             Drafts
@@ -174,14 +172,17 @@ export function StudioComposerCard({
           <h2 className={styles.sectionTitle} id={mediaSectionId}>
             Media
           </h2>
-          <button
-            type="button"
-            className={styles.sectionAction}
-            onClick={() => inputRef.current?.click()}
-            disabled={busy}
-          >
-            Add files
-          </button>
+          {files.length > 0 ? (
+            <button
+              type="button"
+              className={styles.clearMediaBtn}
+              onClick={clearAllMedia}
+              disabled={busy}
+              aria-label="Clear all uploaded media"
+            >
+              Clear media
+            </button>
+          ) : null}
         </div>
         <p className={styles.sectionHint}>
           Your assets for this reel: clips, stills, voiceover audio, and reference
@@ -251,29 +252,6 @@ export function StudioComposerCard({
       </section>
 
       <div className={styles.toolbar}>
-        <div className={styles.toolbarLeft}>
-          <button
-            type="button"
-            className={styles.toolBtn}
-            onClick={() => inputRef.current?.click()}
-            disabled={busy}
-            aria-label="Add files"
-          >
-            +
-          </button>
-          <button
-            type="button"
-            className={styles.toolBtn}
-            disabled={busy}
-            title="Brief assist coming soon"
-            aria-label="AI brief assist (coming soon)"
-          >
-            <span className={styles.aiGlyph} aria-hidden>
-              A⁺
-            </span>
-          </button>
-        </div>
-
         <div className={styles.toolbarRight}>
           <button
             type="button"
@@ -286,28 +264,12 @@ export function StudioComposerCard({
           </button>
           <button
             type="button"
-            className={
-              submitIsReelCta
-                ? `${styles.submitBtn} ${styles.submitBtnReel}`
-                : `${styles.submitBtn} ${styles.submitBtnIcon}`
-            }
+            className={`${styles.submitBtn} ${styles.submitBtnPrimary}`}
             onClick={onComposerSubmit}
             disabled={submitDisabled}
-            aria-label={
-              busy
-                ? "Working"
-                : submitIsReelCta
-                  ? "Make reel"
-                  : "Make caption"
-            }
+            aria-label={busy ? "Working" : submitCtaLabel}
           >
-            {submitIsReelCta ? (
-              <span className={styles.submitLabel}>Make reel</span>
-            ) : (
-              <span className={styles.submitArrow} aria-hidden>
-                ↑
-              </span>
-            )}
+            <span className={styles.submitLabel}>{submitCtaLabel}</span>
           </button>
         </div>
       </div>
@@ -362,14 +324,144 @@ function ComposerDropZone({
       }}
       role="button"
       tabIndex={0}
-      aria-label="Add media: clips, stills, audio, or documents"
+      aria-label="Add or drop media: video, images, audio, or documents"
     >
-      <span className={styles.dropTitle}>Drop media here</span>
+      <ul className={styles.dropTypeList} aria-label="Supported media types">
+        <li className={styles.dropTypeItem}>
+          <VideoTypeIcon />
+          <span>Video</span>
+        </li>
+        <li className={styles.dropTypeItem}>
+          <ImageTypeIcon />
+          <span>Image</span>
+        </li>
+        <li className={styles.dropTypeItem}>
+          <AudioTypeIcon />
+          <span>Audio</span>
+        </li>
+        <li className={styles.dropTypeItem}>
+          <DocumentTypeIcon />
+          <span>Document</span>
+        </li>
+      </ul>
+      <span className={styles.dropUploadAffordance}>
+        <UploadIcon />
+        <span className={styles.dropUploadLabel}>Add files</span>
+      </span>
+      <span className={styles.dropTitle}>or drop media here</span>
       <span className={styles.dropDetail}>
-        Clips, stills, and audio (MP3, M4A, WAV). Up to {MAX_SOURCE_FILES} files.
-        Documents add brief context.
+        Up to {MAX_SOURCE_FILES} files. Documents add brief context.
       </span>
     </div>
+  );
+}
+
+function UploadIcon() {
+  return (
+    <svg
+      className={styles.dropUploadIcon}
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden
+    >
+      <path
+        d="M12 16V4m0 0l4 4m-4-4L8 8"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function VideoTypeIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <rect
+        x="3"
+        y="6"
+        width="13"
+        height="12"
+        rx="2"
+        stroke="currentColor"
+        strokeWidth="1.5"
+      />
+      <path
+        d="M16 10l5-2.5v9L16 14v-4z"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function ImageTypeIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <rect
+        x="4"
+        y="5"
+        width="16"
+        height="14"
+        rx="2"
+        stroke="currentColor"
+        strokeWidth="1.5"
+      />
+      <circle cx="9" cy="10" r="1.5" fill="currentColor" />
+      <path
+        d="M6 17l4.5-4.5 3 3L18 11l2 2"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function AudioTypeIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path
+        d="M9 18V6l10-2v12"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="7" cy="18" r="3" stroke="currentColor" strokeWidth="1.5" />
+      <circle cx="17" cy="16" r="3" stroke="currentColor" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+function DocumentTypeIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path
+        d="M8 4h7l5 5v11a2 2 0 01-2 2H8a2 2 0 01-2-2V6a2 2 0 012-2z"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <path d="M15 4v5h5" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+      <path
+        d="M9 13h6M9 17h4"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+    </svg>
   );
 }
 
