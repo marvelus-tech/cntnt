@@ -13,11 +13,14 @@ import { CaptionStack } from "../components/CaptionStack";
 import { DropboxConnect } from "../components/DropboxConnect";
 import { PromptBar } from "../components/PromptBar";
 import { ReelExportCard } from "../components/ReelExportCard";
+import { StudioExportLocked } from "../components/StudioExportLocked";
+import { StudioStepChip } from "../components/StudioStepChip";
 import {
   StudioProgress,
   type ReelStepState,
   type StudioStep,
 } from "../components/StudioProgress";
+import { getStepChipStatus } from "../components/studioStepUtils";
 import { StudioCanvas } from "../components/StudioCanvas";
 import { StudioCoachMark } from "../components/StudioCoachMark";
 import { useStudioCoach } from "../hooks/useStudioCoach";
@@ -494,16 +497,12 @@ export function GeneratePage() {
           </p>
         </header>
 
-        <div className={styles.stepperBand} aria-label="Workflow progress">
+        <div className={styles.mobileWorkflowNav}>
           <StudioProgress
-            activeStep={activeStep}
-            reelState={reelState}
             mobileStep={mobileStep}
             onMobileStepChange={goToStep}
-            onDesktopStepSelect={goToStep}
             canAdvanceFromStep1={files.length > 0}
             hasResult={Boolean(result)}
-            hideEyebrow={coachVisible}
           />
         </div>
 
@@ -529,6 +528,8 @@ export function GeneratePage() {
               placeholder={`e.g. ${BRIEF_EXAMPLES[exampleIdx]}`}
               hasDraft={Boolean(draftBanner)}
               onDraftsAction={resumeDraft}
+              activeStep={activeStep}
+              reelState={reelState}
             />
             <DropboxConnect
               onImport={mergeFiles}
@@ -540,8 +541,13 @@ export function GeneratePage() {
             className={`${styles.panelPreview} ${styles.columnOutput} ${mobileStep === 1 ? styles.hideMobile : ""}`}
             aria-labelledby="studio-preview-heading"
           >
-            <h2 className={styles.previewHeading} id="studio-preview-heading">
-              Preview
+            <h2 className={styles.previewHeadingRow} id="studio-preview-heading">
+              <StudioStepChip
+                step={3}
+                label="Preview"
+                status={getStepChipStatus(3, activeStep, reelState)}
+                mono
+              />
             </h2>
             <div className={styles.previewBody}>
               <div className={styles.previewMain}>
@@ -579,8 +585,8 @@ export function GeneratePage() {
                 />
               </div>
 
-              {reelMediaReady || result?.recipe ? (
-                <div className={styles.exportDock}>
+              <div className={styles.exportDock}>
+                {reelMediaReady || result?.recipe ? (
                   <ReelExportCard
                     locked={reelMediaReady ? false : !result?.recipe}
                     recipe={displayResult?.recipe ?? result?.recipe}
@@ -594,9 +600,14 @@ export function GeneratePage() {
                     onEndCardChange={onEndCardChange}
                     onExportTierChange={onExportTierChange}
                     reelReviewBusy={persistingReel}
+                    exportStepStatus={getStepChipStatus(4, activeStep, reelState)}
                   />
-                </div>
-              ) : null}
+                ) : (
+                  <StudioExportLocked
+                    status={getStepChipStatus(4, activeStep, reelState)}
+                  />
+                )}
+              </div>
             </div>
           </section>
         </div>

@@ -7,12 +7,23 @@
 }
 
 .title {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
   margin: 0 0 0.35rem;
-  font-size: 0.6875rem;
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+  color: inherit;
+}
+
+.titleSub {
+  font-size: 0.8125rem;
   font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
+  letter-spacing: -0.01em;
+  color: var(--ink);
 }
 
 .muted {

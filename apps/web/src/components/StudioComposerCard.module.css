@@ -43,12 +43,13 @@
 }
 
 .sectionTitle {
+  display: flex;
+  align-items: center;
   margin: 0;
-  font-family: var(--font-display);
-  font-size: 0.9375rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--ink);
+  font: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
+  color: inherit;
 }
 
 .sectionHint {

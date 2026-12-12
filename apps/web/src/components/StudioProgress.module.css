@@ -1,124 +1,5 @@
 .wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.75rem;
   width: 100%;
-}
-
-@media (max-width: 899px) {
-  .list {
-    display: none;
-  }
-
-  .label {
-    display: none;
-  }
-
-  .wrap {
-    gap: 0.5rem;
-  }
-}
-
-@media (min-width: 900px) {
-  .wrap {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem 1.25rem;
-  }
-
-  .list {
-    flex: 1;
-    justify-content: flex-end;
-  }
-}
-
-.label {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
-}
-
-.list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.step {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.8125rem;
-  color: var(--ink-muted);
-}
-
-.stepButton {
-  padding: 0;
-  border: none;
-  background: none;
-  font: inherit;
-  cursor: pointer;
-  border-radius: var(--radius-sm);
-}
-
-.stepButton:hover .num {
-  border-color: var(--ink);
-}
-
-@media (max-width: 899px) {
-  .stepButton {
-    pointer-events: none;
-    cursor: default;
-  }
-}
-
-.stepActive {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.stepDone {
-  color: var(--ink);
-}
-
-.stepLocked {
-  opacity: 0.55;
-}
-
-.num {
-  display: inline-grid;
-  place-items: center;
-  width: 1.35rem;
-  height: 1.35rem;
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg-elevated);
-}
-
-.stepActive .num {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--bg-elevated);
-}
-
-.stepDone .num {
-  border-color: var(--ink-muted);
-}
-
-.lockHint {
-  font-size: 0.7rem;
-  font-weight: 400;
 }
 
 .mobileNav {
@@ -126,11 +7,10 @@
   align-items: center;
   gap: 0.75rem;
   width: 100%;
-  padding-top: 0.25rem;
 }
 
 @media (min-width: 900px) {
-  .mobileNav {
+  .wrap {
     display: none;
   }
 }
