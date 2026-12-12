@@ -7,6 +7,16 @@ import { join } from "node:path";
 
 const PACKAGES = ["edit-recipe", "pipeline", "render-core"];
 
+const hasBuiltDist = PACKAGES.every((name) =>
+  existsSync(join("packages", name, "dist", "index.js")),
+);
+if (!hasBuiltDist) {
+  console.log(
+    "Skip materialize: workspace dist not built yet (postinstall before build is OK)",
+  );
+  process.exit(0);
+}
+
 for (const name of PACKAGES) {
   const src = join("packages", name);
   const dest = join("node_modules", "@cntnt", name);
