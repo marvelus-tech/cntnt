@@ -9,10 +9,14 @@ Short-form vertical video for Soshl: structured **EditRecipe** JSON, in-browser 
 | `apps/web` | Vercel (static + SPA) | Uploads, recipe preview (`@remotion/player`), job UI |
 | `api/media/*` | Vercel Functions | Job CRUD, Blob URLs, trigger Modal |
 | `apps/render-worker` | Modal | FFmpeg, Remotion headless render, optional rembg masks |
-| `packages/edit-recipe` | Shared | Zod schema, validation, golden fixtures |
+| `packages/edit-recipe` | Shared | Zod schema, `HouseReelProject`, validation, golden fixtures |
 | `packages/remotion-templates` | Browser + Modal | React compositions (hook, typewriter, caption) |
 | `packages/render-core` | Modal (Node) | Recipe → render props, audio filter graphs, mask pipeline |
-| `packages/pipeline` | Vercel + client | Grok script → validated EditRecipe |
+| `packages/pipeline` | Vercel + client | Grok script → EditRecipe; house ingest/transcribe/EDL stubs |
+
+House-style reels: see [reel-house-reference.md](./reel-house-reference.md). `renderPreset: "soshl-house"` applies B-roll eq in `render-core` and Modal stub mux. Partial re-render: POST `/api/media/jobs/:id/render` with `{ "renderSections": ["hook"] }` (concat documented; worker phase-1 may full-render slate).
+
+**Out of scope (phase 1):** full RNNoise `arnndn` production chain; pixel-perfect Pillow port.
 
 Vercel **cannot** run FFmpeg or long Remotion renders (timeout, no native FFmpeg). All MP4 export goes through Modal.
 

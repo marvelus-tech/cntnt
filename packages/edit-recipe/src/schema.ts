@@ -1,5 +1,13 @@
 import { z } from "zod";
 import { HOUSE_VISUAL_PRESET } from "./houseDefaults.js";
+import {
+  houseReelProjectSchema,
+  RENDER_PRESETS,
+  type HouseRenderSection,
+} from "./houseReel.js";
+
+export { HOUSE_RENDER_SECTIONS } from "./houseReel.js";
+export type { HouseRenderSection };
 
 export const EXPORT_PRESETS = ["instagram_reel_1080x1920"] as const;
 export const VISUAL_PRESETS = [HOUSE_VISUAL_PRESET, "legacy"] as const;
@@ -124,6 +132,13 @@ export const editRecipeSchema = z
     height: z.literal(1920),
     stylePackId: z.string().optional(),
     visual: visualStyleSchema.optional(),
+    renderPreset: z.enum(RENDER_PRESETS).default("default"),
+    /** House-style full reel project (reference docs/reel-house-reference.md §11). */
+    houseProject: houseReelProjectSchema.optional(),
+    /** Partial re-render request; worker concatenates sections (stub until segment mux ships). */
+    renderSections: z
+      .array(z.enum(["hook", "body", "end"]))
+      .optional(),
     videoSource: z
       .object({
         url: z.string().url(),

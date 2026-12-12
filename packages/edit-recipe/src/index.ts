@@ -16,6 +16,23 @@ export {
   VISUAL_PRESETS,
   COMPOSITION_IDS,
   AUDIO_PRESETS,
+  HOUSE_RENDER_SECTIONS,
   type EditRecipe,
   type TextLayer,
+  type HouseRenderSection,
 } from "./schema.js";
+export {
+  houseReelProjectSchema,
+  parseHouseReelProject,
+  safeParseHouseReelProject,
+  phraseEdlSchema,
+  phraseOutputSpans,
+  houseFfmpegEqFilter,
+  SOSHL_HOUSE_BROLL_GRADE,
+  SOSHL_HOUSE_HOOK_GRADE,
+  RENDER_PRESETS,
+  type HouseReelProject,
+  type PhraseEdl,
+  type HouseGrade,
+  type RenderPreset,
+} from "./houseReel.js";

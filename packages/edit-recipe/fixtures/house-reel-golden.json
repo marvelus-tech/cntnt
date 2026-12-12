@@ -1,0 +1,103 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "house_golden_fixture",
+  "styleFlavor": "cream-lime-kinetic",
+  "styleFlavorSource": "user-brand-kit",
+  "brand": {
+    "name": "Soshl",
+    "handle": "@soshl",
+    "textColor": "#EFEAD8",
+    "accent": "#C8F55A",
+    "ink": "#10110E",
+    "fontMain": "Inter Black",
+    "fontContrast": "Instrument Serif Italic"
+  },
+  "sources": {
+    "voice": [
+      {
+        "id": "main",
+        "file": "voice/main.m4a",
+        "gainDb": 8,
+        "quiet": [0.15, 1.3]
+      },
+      {
+        "id": "outro",
+        "file": "voice/outro.m4a",
+        "gainDb": 10,
+        "quiet": [0.05, 0.6]
+      }
+    ],
+    "clips": [
+      { "id": "C_hook", "file": "broll/sky.mov", "kind": "hook" },
+      { "id": "C2", "file": "broll/walk.mov", "kind": "broll" }
+    ],
+    "stills": []
+  },
+  "phrases": [
+    {
+      "id": "p01",
+      "src": "main",
+      "s": 1.8,
+      "e": 2.55,
+      "gapAfter": 0.16,
+      "text": "AI isn't gonna take your job.",
+      "words": [0, 5],
+      "kind": "hook",
+      "approved": true
+    },
+    {
+      "id": "p02",
+      "src": "main",
+      "s": 2.93,
+      "e": 4.1,
+      "gapAfter": 0.38,
+      "text": "Someone with AI will.",
+      "kind": "hook",
+      "approved": true
+    },
+    {
+      "id": "p22",
+      "src": "outro",
+      "s": 1.78,
+      "e": 5.1,
+      "gapAfter": 0.1,
+      "text": "Follow for more.",
+      "kind": "outro",
+      "approved": false
+    }
+  ],
+  "shots": [
+    { "t0": 0, "t1": 4.9, "type": "hook", "clip": "C_hook" },
+    {
+      "t0": 4.9,
+      "t1": 8.48,
+      "type": "vid",
+      "clip": "C2",
+      "ss": 1,
+      "z0": 1.05,
+      "z1": 1.16,
+      "scr": 0.62
+    }
+  ],
+  "captions": [],
+  "hook": {
+    "clip": "broll/sky.mov",
+    "in": 0.25,
+    "out": 5.15,
+    "speed": null,
+    "zoom": [1, 1.1],
+    "focusX": 0.5,
+    "focusY": 0.3,
+    "grade": {
+      "contrast": 1.14,
+      "saturation": 1.12,
+      "gamma": 0.92,
+      "brightness": -0.03
+    },
+    "topScrim": 0.5,
+    "hookEnd": 4.9
+  },
+  "sfx": { "whoosh": true, "cuts": [4.9, 8.48] },
+  "endCard": { "start": 67.4, "hold": 0.87 },
+  "cutListApproved": false
+}

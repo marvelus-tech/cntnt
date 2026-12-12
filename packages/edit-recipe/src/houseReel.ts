@@ -1,0 +1,226 @@
+import { z } from "zod";
+
+/** Partial re-render segments (reference §12). */
+export const HOUSE_RENDER_SECTIONS = ["hook", "body", "end"] as const;
+export type HouseRenderSection = (typeof HOUSE_RENDER_SECTIONS)[number];
+
+export const houseGradeSchema = z.object({
+  contrast: z.number().positive().default(1.08),
+  saturation: z.number().positive().default(1.1),
+  gamma: z.number().positive().default(0.97),
+  brightness: z.number().optional(),
+});
+
+export const houseBrandSchema = z.object({
+  name: z.string().min(1),
+  handle: z.string().min(1),
+  logo: z.string().optional(),
+  textColor: z.string().default("#EFEAD8"),
+  accent: z.string().default("#C8F55A"),
+  ink: z.string().default("#10110E"),
+  fontMain: z.string().default("Inter Black"),
+  fontContrast: z.string().default("Instrument Serif Italic"),
+});
+
+export const voiceSourceSchema = z.object({
+  id: z.string().min(1),
+  file: z.string().min(1),
+  gainDb: z.number().optional(),
+  quiet: z.tuple([z.number(), z.number()]).optional(),
+});
+
+export const clipSourceSchema = z.object({
+  id: z.string().min(1),
+  file: z.string().min(1),
+  kind: z.enum(["broll", "screen", "still", "hook"]).default("broll"),
+});
+
+export const phraseKindSchema = z.enum(["hook", "line", "laugh", "outro"]);
+
+export const phraseEdlSchema = z.object({
+  id: z.string().min(1),
+  src: z.string().min(1),
+  /** Source start (seconds). */
+  s: z.number().min(0),
+  /** Source end (seconds). */
+  e: z.number().positive(),
+  gapAfter: z.number().min(0).default(0),
+  text: z.string(),
+  words: z.tuple([z.number().int(), z.number().int()]).optional(),
+  kind: phraseKindSchema,
+  /** Creator approved this phrase for assembly (no auto-reorder). */
+  approved: z.boolean().default(false),
+});
+
+export const shotSchema = z.discriminatedUnion("type", [
+  z.object({
+    t0: z.number().min(0),
+    t1: z.number().positive(),
+    type: z.literal("hook"),
+    clip: z.string().optional(),
+  }),
+  z.object({
+    t0: z.number().min(0),
+    t1: z.number().positive(),
+    type: z.literal("vid"),
+    clip: z.string(),
+    ss: z.number().min(0).optional(),
+    z0: z.number().optional(),
+    z1: z.number().optional(),
+    scr: z.number().optional(),
+  }),
+  z.object({
+    t0: z.number().min(0),
+    t1: z.number().positive(),
+    type: z.literal("sr"),
+    ss: z.number().min(0).optional(),
+    speed: z.number().positive().optional(),
+    fy: z.number().optional(),
+  }),
+  z.object({
+    t0: z.number().min(0),
+    t1: z.number().positive(),
+    type: z.literal("card"),
+    still: z.string(),
+    focus: z.tuple([z.number(), z.number()]).optional(),
+    w0: z.number().optional(),
+    w1: z.number().optional(),
+    hl: z.array(z.tuple([z.string(), z.number()])).optional(),
+    pan: z.tuple([z.number(), z.number()]).optional(),
+  }),
+]);
+
+export const captionTokenSchema = z.object({
+  text: z.string(),
+  at: z.number(),
+  kind: z.enum(["B", "I", "accent"]).optional(),
+  size: z.number().optional(),
+  color: z.enum(["cream", "accent", "ink"]).optional(),
+});
+
+export const captionBlockSchema = z.object({
+  t0: z.number().min(0),
+  t1: z.number().positive(),
+  y: z.number().optional(),
+  box: z.boolean().optional(),
+  lines: z.array(z.array(captionTokenSchema)),
+});
+
+export const hookConfigSchema = z.object({
+  clip: z.string(),
+  in: z.number().min(0),
+  out: z.number().positive(),
+  speed: z.number().positive().nullable().optional(),
+  zoom: z.tuple([z.number(), z.number()]).optional(),
+  focusX: z.number().min(0).max(1).optional(),
+  focusY: z.number().min(0).max(1).optional(),
+  grade: houseGradeSchema.optional(),
+  topScrim: z.number().min(0).max(1).optional(),
+  hookEnd: z.number().positive().optional(),
+});
+
+export const houseReelProjectSchema = z
+  .object({
+    schemaVersion: z.literal("1.0.0"),
+    id: z.string().optional(),
+    styleFlavor: z.string().optional(),
+    styleFlavorSource: z
+      .enum(["xai-vision", "heuristic-placeholder", "user-brand-kit"])
+      .optional(),
+    brand: houseBrandSchema,
+    sources: z.object({
+      voice: z.array(voiceSourceSchema).min(1),
+      clips: z.array(clipSourceSchema).default([]),
+      stills: z
+        .array(
+          z.object({
+            id: z.string(),
+            file: z.string(),
+            boxes: z.record(z.array(z.tuple([z.number(), z.number(), z.number(), z.number()]))).optional(),
+          }),
+        )
+        .default([]),
+    }),
+    phrases: z.array(phraseEdlSchema).min(1),
+    shots: z.array(shotSchema).default([]),
+    captions: z.array(captionBlockSchema).default([]),
+    hook: hookConfigSchema.optional(),
+    sfx: z
+      .object({
+        whoosh: z.boolean().default(true),
+        cuts: z.array(z.number()).default([]),
+      })
+      .optional(),
+    endCard: z
+      .object({
+        start: z.number().min(0),
+        hold: z.number().positive(),
+      })
+      .optional(),
+    cutListApproved: z.boolean().default(false),
+  })
+  .superRefine((project, ctx) => {
+    for (const phrase of project.phrases) {
+      if (phrase.e <= phrase.s) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Phrase ${phrase.id} has invalid source range`,
+          path: ["phrases"],
+        });
+      }
+    }
+  });
+
+export type HouseReelProject = z.infer<typeof houseReelProjectSchema>;
+export type PhraseEdl = z.infer<typeof phraseEdlSchema>;
+export type HouseGrade = z.infer<typeof houseGradeSchema>;
+
+export const RENDER_PRESETS = ["default", "soshl-house"] as const;
+export type RenderPreset = (typeof RENDER_PRESETS)[number];
+
+/** Default B-roll grade from reference §5; hook uses stronger grade in hook.grade. */
+export const SOSHL_HOUSE_BROLL_GRADE: HouseGrade = {
+  contrast: 1.08,
+  saturation: 1.1,
+  gamma: 0.97,
+};
+
+export const SOSHL_HOUSE_HOOK_GRADE: HouseGrade = {
+  contrast: 1.14,
+  saturation: 1.12,
+  gamma: 0.92,
+  brightness: -0.03,
+};
+
+export function parseHouseReelProject(input: unknown): HouseReelProject {
+  return houseReelProjectSchema.parse(input);
+}
+
+export function safeParseHouseReelProject(input: unknown) {
+  return houseReelProjectSchema.safeParse(input);
+}
+
+/** Output timeline seconds for each phrase (reference §7.1). */
+export function phraseOutputSpans(
+  phrases: PhraseEdl[],
+): Array<{ id: string; outStart: number; outEnd: number }> {
+  let t = 0;
+  const spans: Array<{ id: string; outStart: number; outEnd: number }> = [];
+  for (const p of phrases) {
+    const dur = p.e - p.s;
+    const outStart = t;
+    const outEnd = t + dur;
+    spans.push({ id: p.id, outStart, outEnd });
+    t = outEnd + p.gapAfter;
+  }
+  return spans;
+}
+
+export function houseFfmpegEqFilter(grade: HouseGrade, extra?: string): string {
+  let filter = `eq=contrast=${grade.contrast}:saturation=${grade.saturation}:gamma=${grade.gamma}`;
+  if (grade.brightness != null) {
+    filter += `:brightness=${grade.brightness}`;
+  }
+  if (extra) filter += `,${extra}`;
+  return filter;
+}
