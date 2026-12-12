@@ -1,6 +1,6 @@
 import styles from "./StepStrip.module.css";
 
-const STEPS = ["Add sources", "Set angle", "Copy caption"] as const;
+const STEPS = ["Add media", "Set brief", "Export reel"] as const;
 
 interface StepStripProps {
   activeStep?: 1 | 2 | 3;

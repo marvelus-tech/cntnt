@@ -150,7 +150,7 @@ export function StudioComposerCard({
           </button>
         ) : (
           <Link className={styles.draftsLink} to="/runs">
-            Drafts
+            Your work
           </Link>
         )}
       </header>

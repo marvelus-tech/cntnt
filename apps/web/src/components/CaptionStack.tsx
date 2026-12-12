@@ -35,7 +35,7 @@ export function CaptionStack({
           <span className={styles.sparkle} aria-hidden>
             ✦
           </span>
-          <p className={styles.status}>Writing caption…</p>
+          <p className={styles.status}>Building your edit…</p>
         </div>
       </section>
     );
@@ -45,7 +45,7 @@ export function CaptionStack({
     return (
       <section className={rootClass} aria-labelledby="output-placeholder">
         <p id="output-placeholder" className={styles.empty}>
-          Your Instagram caption will appear here after you generate.
+          Captions and reel preview show here after you generate.
         </p>
       </section>
     );

@@ -277,8 +277,8 @@ export function GeneratePage() {
           <div>
             <h1 className={styles.title}>Studio</h1>
             <p className={styles.sub}>
-              Reel-first: add sources and your angle, preview the house style
-              draft, then export MP4 when you approve.
+              Add clips, stills, or audio, set your brief, preview the house-style
+              reel, and export MP4 when you approve.
             </p>
           </div>
           <StudioProgress

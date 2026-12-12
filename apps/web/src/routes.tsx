@@ -16,6 +16,7 @@ export const router = createBrowserRouter([
       { path: "generate", element: <GeneratePage /> },
       { path: "studio/video", element: <VideoStudioPage /> },
       { path: "runs", element: <RunsPage /> },
+      { path: "work", element: <Navigate to="/runs" replace /> },
       { path: "auth/callback", element: <AuthCallbackPage /> },
       { path: "*", element: <Navigate to="/" replace /> },
     ],

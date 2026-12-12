@@ -4,10 +4,10 @@ export type StudioStep = 1 | 2 | 3 | 4;
 export type ReelStepState = "locked" | "available" | "done";
 
 const STEPS: Array<{ n: StudioStep; label: string; optional?: boolean }> = [
-  { n: 1, label: "Sources" },
-  { n: 2, label: "Angle" },
-  { n: 3, label: "Caption" },
-  { n: 4, label: "Export Reel", optional: true },
+  { n: 1, label: "Media" },
+  { n: 2, label: "Brief" },
+  { n: 3, label: "Preview" },
+  { n: 4, label: "Export", optional: true },
 ];
 
 interface StudioProgressProps {
@@ -85,7 +85,7 @@ export function StudioProgress({
 
   return (
     <nav className={styles.wrap} aria-label="Studio workflow">
-      <p className={styles.label}>4 steps · Reel optional</p>
+      <p className={styles.label}>Media to postable reel</p>
       <ol className={styles.list}>
         {STEPS.map(({ n, label, optional }) => {
           const status = stepStatus(n);
@@ -123,7 +123,7 @@ export function StudioProgress({
                   aria-current={isActiveDesktop ? "step" : undefined}
                   title={
                     n === 4 && status === "locked"
-                      ? "Generate a caption first"
+                      ? "Generate your edit first"
                       : undefined
                   }
                 >

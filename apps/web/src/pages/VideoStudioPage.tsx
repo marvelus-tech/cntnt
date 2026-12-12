@@ -55,7 +55,7 @@ export function VideoStudioPage() {
             <h1 className={styles.title}>Fixture lab</h1>
             <p className={styles.sub}>
               QA golden recipes and Modal render wiring. For day-to-day work,
-              export a Reel from Studio after you generate a caption.
+              build and export reels from Studio.
             </p>
           </div>
           <Link className={styles.back} to="/generate">
