@@ -14,6 +14,7 @@ export default async function handler(
   const body = (req.body ?? {}) as {
     fileName?: string;
     mime?: string;
+    base64?: string;
     houseProjectId?: string;
   };
 
@@ -22,9 +23,19 @@ export default async function handler(
     return;
   }
 
+  let bytes: Uint8Array | undefined;
+  if (body.base64) {
+    try {
+      bytes = Uint8Array.from(Buffer.from(body.base64, "base64"));
+    } catch {
+      res.status(400).json({ error: "Invalid base64" });
+      return;
+    }
+  }
+
   try {
     const result = await analyzeStyleFlavor(
-      { fileName: body.fileName, mime: body.mime },
+      { fileName: body.fileName, mime: body.mime, bytes },
       { xaiApiKey: process.env.XAI_API_KEY },
     );
     res.status(200).json({

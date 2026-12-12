@@ -15,24 +15,77 @@ export interface VisionIngestInput {
   bytes?: Uint8Array;
 }
 
-/**
- * Analyze uploaded template stills/clips for default look when no brand kit exists.
- * Uses xAI vision when `xaiApiKey` is set; otherwise a clearly labeled heuristic.
- */
-export async function analyzeStyleFlavor(
+interface XaiFlavorJson {
+  styleFlavor?: string;
+  summary?: string;
+}
+
+const VISION_PROMPT =
+  'You analyze a short-form social reel reference still. Reply with JSON only: {"styleFlavor":"<kebab-case slug>","summary":"<one short plain sentence>"}. Prefer house reel cues: cream text, lime accent, dark ink, kinetic sans and serif mix.';
+
+async function xaiVisionStyleFlavor(
   input: VisionIngestInput,
-  options?: { xaiApiKey?: string },
+  xaiApiKey: string,
 ): Promise<StyleFlavorResult> {
-  if (options?.xaiApiKey) {
-    // Stub seam: wire to xAI images API in a follow-up; keep contract stable in phase 1.
-    return {
-      styleFlavor: "house-cream-lime-pending-vision",
-      source: "xai-vision",
-      notes:
-        "XAI_API_KEY present; vision analysis queued (phase-1 returns placeholder flavor until images API is wired).",
-    };
+  if (!input.bytes?.length) {
+    throw new Error("vision requires image bytes");
+  }
+  const b64 = Buffer.from(input.bytes).toString("base64");
+  const dataUrl = `data:${input.mime};base64,${b64}`;
+
+  const res = await fetch("https://api.x.ai/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${xaiApiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model: "grok-2-vision-1212",
+      temperature: 0.2,
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "image_url", image_url: { url: dataUrl, detail: "low" } },
+            { type: "text", text: VISION_PROMPT },
+          ],
+        },
+      ],
+      response_format: { type: "json_object" },
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`xAI vision ${res.status}`);
   }
 
+  const body = (await res.json()) as {
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+  const content = body.choices?.[0]?.message?.content;
+  if (!content) {
+    throw new Error("empty xAI vision response");
+  }
+
+  let parsed: XaiFlavorJson;
+  try {
+    parsed = JSON.parse(content) as XaiFlavorJson;
+  } catch {
+    throw new Error("xAI vision returned non-JSON");
+  }
+
+  const slug =
+    parsed.styleFlavor?.trim().replace(/\s+/g, "-").toLowerCase() ??
+    "soshl-house-default";
+
+  return {
+    styleFlavor: slug.slice(0, 64),
+    source: "xai-vision",
+    notes: parsed.summary?.trim() || "Vision-derived style flavor from reference still.",
+  };
+}
+
+function heuristicStyleFlavor(input: VisionIngestInput): StyleFlavorResult {
   const name = input.fileName.toLowerCase();
   let flavor = "soshl-house-default";
   if (name.includes("dark") || name.includes("night")) {
@@ -45,6 +98,29 @@ export async function analyzeStyleFlavor(
     styleFlavor: flavor,
     source: "heuristic-placeholder",
     notes:
-      "Heuristic from filename only (no XAI_API_KEY). Upload a brand kit or set XAI_API_KEY for vision ingest.",
+      "Heuristic from filename only (no XAI_API_KEY or image bytes). Upload a brand kit or set XAI_API_KEY for vision ingest.",
   };
+}
+
+/**
+ * Analyze uploaded template stills/clips for default look when no brand kit exists.
+ * Uses xAI vision when `xaiApiKey` and image bytes are set; otherwise a labeled heuristic.
+ */
+export async function analyzeStyleFlavor(
+  input: VisionIngestInput,
+  options?: { xaiApiKey?: string },
+): Promise<StyleFlavorResult> {
+  if (options?.xaiApiKey && input.mime.startsWith("image/") && input.bytes?.length) {
+    try {
+      return await xaiVisionStyleFlavor(input, options.xaiApiKey);
+    } catch {
+      const fallback = heuristicStyleFlavor(input);
+      return {
+        ...fallback,
+        notes: `${fallback.notes} (xAI vision failed; using heuristic.)`,
+      };
+    }
+  }
+
+  return heuristicStyleFlavor(input);
 }

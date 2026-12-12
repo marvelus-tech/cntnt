@@ -41,8 +41,20 @@ export default async function handler(
       ...job.recipe,
       renderSections,
     };
-    await updateMediaJob(id, { renderSections, recipe: recipeForRender }, process.env);
+    await updateMediaJob(
+      id,
+      { renderSections, recipe: recipeForRender },
+      process.env,
+    );
   }
+
+  const modalRecipe =
+    renderSections?.length && job.outputMp4Url
+      ? {
+          ...recipeForRender,
+          partialRenderBaseUrl: job.outputMp4Url,
+        }
+      : recipeForRender;
 
   await updateMediaJob(id, { status: "queued" }, process.env);
 
@@ -69,7 +81,7 @@ export default async function handler(
     await updateMediaJob(id, { status: "rendering" }, process.env);
     const triggered = await triggerModalRender(
       id,
-      JSON.stringify(recipeForRender),
+      JSON.stringify(modalRecipe),
       process.env,
     );
     if (!triggered.ok) {

@@ -21,6 +21,7 @@ import {
   type TranscribeResult,
   type TranscribeAudioReader,
 } from "./transcribe.js";
+import { analyzeStyleFlavor } from "./visionIngest.js";
 
 const AUDIO_EXT = /\.(m4a|wav|mp3|aac)$/i;
 const VIDEO_EXT = /\.(mov|mp4|m4v|webm|mkv)$/i;
@@ -164,6 +165,7 @@ export async function prepareHouseReel(
   input: PrepareHouseReelInput,
   options: PrepareHouseReelOptions = {},
 ): Promise<PrepareHouseReelResult> {
+  const explicitBrand = Boolean(input.brand);
   const brand: PrepareHouseBrand = input.brand ?? {
     name: "Soshl",
     handle: "@soshl",
@@ -299,11 +301,46 @@ export async function prepareHouseReel(
   const shots =
     clips.length > 0 ? pairShotsToPhrases(phrases, clips) : [];
 
+  let styleFlavor = "soshl-house-default";
+  let styleFlavorSource: HouseReelProject["styleFlavorSource"] = explicitBrand
+    ? "user-brand-kit"
+    : "heuristic-placeholder";
+  let styleFlavorNotes: string | undefined;
+
+  if (!explicitBrand) {
+    const reference = input.assets.find((asset) => {
+      const role = classifyAsset(asset);
+      return role === "still" || asset.mime.startsWith("image/");
+    });
+    if (reference) {
+      let refBytes: Uint8Array | undefined;
+      if (reference.base64) {
+        try {
+          refBytes = Uint8Array.from(Buffer.from(reference.base64, "base64"));
+        } catch {
+          refBytes = undefined;
+        }
+      }
+      const flavor = await analyzeStyleFlavor(
+        {
+          fileName: reference.name,
+          mime: reference.mime,
+          bytes: refBytes,
+        },
+        { xaiApiKey: options.xaiApiKey },
+      );
+      styleFlavor = flavor.styleFlavor;
+      styleFlavorSource = flavor.source;
+      styleFlavorNotes = flavor.notes;
+    }
+  }
+
   const houseProject = parseHouseReelProject({
     schemaVersion: "1.0.0",
     id: input.projectId ?? `house_${Date.now()}`,
-    styleFlavor: "soshl-house-default",
-    styleFlavorSource: "user-brand-kit",
+    styleFlavor,
+    styleFlavorSource,
+    styleFlavorNotes,
     brand: {
       name: brand.name,
       handle: brand.handle,

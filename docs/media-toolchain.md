@@ -20,7 +20,11 @@ House-style reels: see [reel-house-reference.md](./reel-house-reference.md).
 
 **Local transcribe stub:** Without `XAI_API_KEY`, or when prepare is called without inline audio bytes, transcription stays on the stub provider so CI and offline UI demos stay green.
 
-`renderPreset: "soshl-house"` applies B-roll eq in `render-core` and Modal stub mux. Partial re-render: POST `/api/media/jobs/:id/render` with `{ "renderSections": ["hook"] }` (concat documented; worker phase-1 may full-render slate).
+`renderPreset: "soshl-house"` applies B-roll eq in `render-core` and Modal stub mux.
+
+**Partial re-render (phase 4):** After a successful full export, POST `/api/media/jobs/:id/render` with `{ "renderSections": ["hook"] }` (or `body`, `end`). Segment time ranges come from `houseProject` hook/endCard and phrase spans via `resolveHouseSectionRanges`. Modal renders only the requested segments, reuses slices from the prior `outputMp4Url` when present, concat demuxes with `-c copy`, then remuxes audio. Studio exposes hook/body/end re-render buttons on the house review panel.
+
+**Vision flavor (phase 4):** On prepare, when the user did not pass an explicit brand kit, the first reference still runs `analyzeStyleFlavor` (xAI vision when `XAI_API_KEY` and image bytes are present). Results land on `houseProject.styleFlavor`, `styleFlavorSource`, and `styleFlavorNotes` for a one-line Studio summary.
 
 **Out of scope (phase 1):** full RNNoise `arnndn` production chain; pixel-perfect Pillow port.
 

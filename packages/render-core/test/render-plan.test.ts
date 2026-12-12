@@ -22,6 +22,19 @@ describe("buildRenderPlan", () => {
     assert.match(plan.audioFilter, /loudnorm/);
   });
 
+  it("includes section ranges for houseProject", () => {
+    const base = parseEditRecipe(
+      JSON.parse(readFileSync(join(fixtures, "soshl-house.json"), "utf8")),
+    );
+    const houseProject = JSON.parse(
+      readFileSync(join(fixtures, "house-reel-golden.json"), "utf8"),
+    );
+    const recipe = { ...base, houseProject, renderPreset: "soshl-house" as const };
+    const plan = buildRenderPlan("job_house_edl", recipe);
+    assert.ok(plan.sectionRanges);
+    assert.equal(plan.sectionRanges!.length, 3);
+  });
+
   it("adds house grade filters for soshl-house preset", () => {
     const base = parseEditRecipe(
       JSON.parse(readFileSync(join(fixtures, "karen-style.json"), "utf8")),

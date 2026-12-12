@@ -1,10 +1,10 @@
-import type { EditRecipe } from "@cntnt/edit-recipe";
+import type { EditRecipe, HouseRenderSection } from "@cntnt/edit-recipe";
 import {
   ReelComposition,
   recipeDurationInFrames,
 } from "@cntnt/remotion-templates";
 import { Player } from "@remotion/player";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMediaJob } from "../hooks/useMediaJob";
 import { HouseReelReview } from "./HouseReelReview";
@@ -33,7 +33,10 @@ export function ReelExportCard({
   onMovePhrase,
   reelReviewBusy,
 }: ReelExportCardProps) {
-  const { job, error, exporting, statusLabel, startExport } = useMediaJob();
+  const { job, error, exporting, statusLabel, startExport, partialRerender } =
+    useMediaJob();
+  const [partialSection, setPartialSection] =
+    useState<HouseRenderSection | null>(null);
 
   const durationInFrames = useMemo(
     () => (recipe ? recipeDurationInFrames(recipe) : 30),
@@ -162,12 +165,28 @@ export function ReelExportCard({
       ) : null}
 
       {recipe.houseProject ? (
-        <HouseReelReview
-          project={recipe.houseProject}
-          onToggleApproved={onTogglePhraseApproved}
-          onMovePhrase={onMovePhrase}
-          busy={analyzingReel || reelReviewBusy}
-        />
+        <>
+          <HouseReelReview
+            project={recipe.houseProject}
+            onToggleApproved={onTogglePhraseApproved}
+            onMovePhrase={onMovePhrase}
+            busy={analyzingReel || reelReviewBusy || exporting}
+            canPartialRerender={Boolean(job?.outputMp4Url || job?.status === "succeeded")}
+            partialRerenderBusy={exporting}
+            partialRerenderSection={partialSection}
+            onPartialRerender={(section) => {
+              setPartialSection(section);
+              void partialRerender([section]).finally(() =>
+                setPartialSection(null),
+              );
+            }}
+          />
+          {recipe.houseProject && !job?.outputMp4Url && job?.status !== "succeeded" ? (
+            <p className={styles.muted}>
+              Run a full export before section re-renders (hook, body, end).
+            </p>
+          ) : null}
+        </>
       ) : null}
 
       {(error || job?.error) && (
