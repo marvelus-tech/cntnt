@@ -7,13 +7,16 @@ import {
   inferComposerOutputMode,
   isAllowedSource,
   isDocumentSource,
+  isAudioSource,
   isImageSource,
   isVideoSource,
   MAX_SOURCE_FILES,
   maxIngestMb,
   SOURCE_ACCEPT,
 } from "../lib/studioSourceFiles";
+import { useVoiceoverRecorder } from "../hooks/useVoiceoverRecorder";
 import styles from "./StudioComposerCard.module.css";
+import { VoiceoverRecorderPanel } from "./VoiceoverRecorderPanel";
 
 interface StudioComposerCardProps {
   files: File[];
@@ -53,7 +56,7 @@ function Thumbnail({ file }: { file: File }) {
 
   return (
     <span className={styles.thumbDoc} aria-hidden>
-      {isDocumentSource(file) ? "DOC" : "FILE"}
+      {isDocumentSource(file) ? "DOC" : isAudioSource(file) ? "AUDIO" : "FILE"}
     </span>
   );
 }
@@ -84,7 +87,9 @@ export function StudioComposerCard({
     !docsReady &&
     files.every((f) => isImageSource(f) || isVideoSource(f));
 
-  function addFiles(list: FileList | null) {
+  const voiceover = useVoiceoverRecorder();
+
+  function addFiles(list: FileList | File[] | null) {
     if (!list?.length) return;
     let rejected = false;
     const next = [...files];
@@ -108,6 +113,38 @@ export function StudioComposerCard({
     }
     onFilesChange(next);
   }
+
+  function addRecordedVoiceover(file: File) {
+    addFiles([file]);
+    voiceover.discardTake();
+  }
+
+  function onMicClick() {
+    if (busy) return;
+    if (voiceover.phase === "recording") {
+      voiceover.stopRecording();
+      return;
+    }
+    if (
+      voiceover.phase === "idle" ||
+      voiceover.phase === "denied" ||
+      voiceover.phase === "unsupported"
+    ) {
+      void voiceover.startRecording();
+    }
+  }
+
+  const micDisabled =
+    busy ||
+    !voiceover.isSupported ||
+    voiceover.phase === "arming" ||
+    voiceover.phase === "review";
+
+  const micPressed = voiceover.phase === "recording";
+  const micLabel =
+    voiceover.phase === "recording"
+      ? "Stop voiceover recording"
+      : "Record voiceover";
 
   function removeFile(target: File) {
     onFilesChange(files.filter((f) => f !== target));
@@ -195,6 +232,13 @@ export function StudioComposerCard({
           onPickFiles={() => inputRef.current?.click()}
         />
 
+        <VoiceoverRecorderPanel
+          recorder={voiceover}
+          disabled={busy || files.length >= MAX_SOURCE_FILES}
+          onUseTake={addRecordedVoiceover}
+          onUploadAudio={() => inputRef.current?.click()}
+        />
+
         {files.length > 0 ? (
           <ul className={styles.thumbStrip} aria-label="Uploaded media">
             {files.map((file) => (
@@ -255,10 +299,16 @@ export function StudioComposerCard({
         <div className={styles.toolbarRight}>
           <button
             type="button"
-            className={styles.micBtn}
-            disabled
-            aria-label="Voice input (coming soon)"
-            title="Coming soon"
+            className={
+              micPressed
+                ? `${styles.micBtn} ${styles.micBtnActive}`
+                : styles.micBtn
+            }
+            disabled={micDisabled}
+            aria-label={micLabel}
+            aria-pressed={micPressed}
+            title={voiceover.isSupported ? micLabel : voiceover.unsupportedReason ?? undefined}
+            onClick={onMicClick}
           >
             <MicIcon />
           </button>
