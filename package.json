@@ -6,6 +6,7 @@
     "packages/*"
   ],
   "scripts": {
+    "postinstall": "node scripts/materialize-workspace-packages.mjs",
     "build": "npm run build -w @cntnt/edit-recipe && npm run build -w @cntnt/render-core && npm run build -w @cntnt/remotion-templates && npm run build -w @cntnt/pipeline && npm run build -w @cntnt/web",
     "dev": "npm run dev -w @cntnt/web",
     "lint": "npm run lint -w @cntnt/edit-recipe && npm run lint -w @cntnt/render-core && npm run lint -w @cntnt/remotion-templates && npm run lint -w @cntnt/pipeline && npm run lint -w @cntnt/web",
