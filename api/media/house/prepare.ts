@@ -5,11 +5,9 @@ import {
   parseHouseVoiceAssemblyReport,
   parseHouseVoiceAudioReports,
 } from "@cntnt/render-core";
-import {
-  persistHouseProjectEdits,
-  prepareHouseReel,
-  type HousePrepareAsset,
-} from "@cntnt/pipeline";
+import type { HousePrepareAsset } from "@cntnt/pipeline/reel/prepare";
+import { prepareHouseReel } from "@cntnt/pipeline/reel/prepare";
+import { persistHouseProjectEdits } from "@cntnt/pipeline/reel/patch";
 import { hasBlobToken } from "../../_lib/mediaJobs.js";
 import { updateRun } from "../../_lib/runHistory.js";
 import { resolvePrincipal } from "../../_lib/resolvePrincipal.js";

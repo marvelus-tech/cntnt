@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { analyzeStyleFlavor } from "@cntnt/pipeline";
+import { analyzeStyleFlavor } from "@cntnt/pipeline/reel/vision";
 
 export default async function handler(
   req: VercelRequest,
