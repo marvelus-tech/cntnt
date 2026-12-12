@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "npm run build && node scripts/materialize-workspace-packages.mjs",
+  "buildCommand": "npm run build && node scripts/materialize-workspace-packages.mjs && node scripts/bundle-vercel-api.mjs",
   "devCommand": "npm run dev -w @cntnt/web",
   "installCommand": "npm ci",
   "outputDirectory": "apps/web/dist",
@@ -11,8 +11,8 @@
     }
   },
   "functions": {
-    "api/**/*.ts": {
-      "includeFiles": "{packages/**,node_modules/@cntnt/**,packages/render-core/filters/**,node_modules/pdf-parse/**,node_modules/pdfjs-dist/**,node_modules/@napi-rs/canvas/**,node_modules/mammoth/**}"
+    "api/**/*.js": {
+      "includeFiles": "{packages/render-core/filters/**,node_modules/pdf-parse/**,node_modules/pdfjs-dist/**,node_modules/@napi-rs/canvas/**,node_modules/mammoth/**}"
     }
   },
   "rewrites": [
