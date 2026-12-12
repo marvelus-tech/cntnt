@@ -155,6 +155,7 @@ function useFaqJsonLd() {
 export function HomePage() {
   const location = useLocation();
   const [heroSrc, setHeroSrc] = useState<string | null>(null);
+  const [heroVariant, setHeroVariant] = useState<HeroPoolId | null>(null);
   const prefersReducedMotion = usePrefersReducedMotion();
   const phoneBeatIndex = usePhoneBeatIndex(
     PHONE_BEATS.length,
@@ -172,6 +173,7 @@ export function HomePage() {
     const variant =
       HERO_IMAGE_POOL[Math.floor(Math.random() * HERO_IMAGE_POOL.length)] ??
       HERO_IMAGE_POOL[0];
+    setHeroVariant(variant);
     setHeroSrc(heroSrcFor(variant));
   }, []);
 
@@ -190,7 +192,11 @@ export function HomePage() {
 
   return (
     <>
-      <section className={styles.hero} aria-labelledby="home-headline">
+      <section
+        className={styles.hero}
+        data-hero={heroVariant ?? undefined}
+        aria-labelledby="home-headline"
+      >
         <div className={styles.heroBackdrop}>
           {heroSrc ? (
             <img
@@ -225,7 +231,22 @@ export function HomePage() {
           </div>
 
           <div className={styles.heroStage} aria-hidden="true">
-            <div className={styles.phoneFrame}>
+            <div className={styles.heroPhoneScene}>
+              <div className={styles.phoneFrame}>
+                <div className={styles.phoneScreen}>
+                  {heroSrc ? (
+                    <img
+                      className={styles.heroPhoneScenePhoto}
+                      src={heroSrc}
+                      alt=""
+                      width={1280}
+                      height={720}
+                      decoding="async"
+                    />
+                  ) : (
+                    <div className={styles.heroPhoneScenePlaceholder} />
+                  )}
+                </div>
               <div className={styles.phoneInner}>
                 <div className={styles.phoneTopBar}>
                   {phoneBeat.liveRecording ? (
@@ -293,6 +314,7 @@ export function HomePage() {
                   <p className={styles.glassMeta}>{phoneBeat.meta}</p>
                 </div>
               </div>
+            </div>
             </div>
           </div>
         </div>
