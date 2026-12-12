@@ -43,6 +43,9 @@ describe("prepareHouseReel orchestration", () => {
     assert.match(result.ingest[0]!.extractPlan?.extractCommand ?? "", /48000/);
     assert.equal(result.stubPipeline, false);
     assert.equal(result.recipe.audio.preset, "soshl_house_voice_v2");
+    assert.ok(result.houseProject.captions.length >= 1);
+    assert.ok(result.houseProject.endCard);
+    assert.ok(result.houseProject.captions[0]!.lines[0]![0]);
   });
 
   it("honors SOSHL_HOUSE_AUDIO_PRESET=v1 rollback", async () => {

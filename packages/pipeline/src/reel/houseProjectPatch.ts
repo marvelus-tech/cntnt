@@ -16,6 +16,7 @@ export interface HouseProjectPersistInput {
   phraseOrder?: string[];
   cutListApproved?: boolean;
   whooshEnabled?: boolean;
+  endCard?: HouseReelProject["endCard"];
 }
 
 export interface HouseProjectPersistResult {
@@ -62,6 +63,7 @@ export function persistHouseProjectEdits(
     ...base,
     phrases,
     whooshEnabled,
+    endCard: input.endCard ?? base.endCard,
     sfx: {
       whoosh: whooshEnabled,
       cuts: houseWhooshCutTimes(phrases),

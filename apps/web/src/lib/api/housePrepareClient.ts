@@ -80,6 +80,7 @@ export async function persistHouseProjectViaApi(
     phraseOrder?: string[];
     cutListApproved?: boolean;
     whooshEnabled?: boolean;
+    endCard?: { start: number; hold: number };
   },
 ): Promise<HousePrepareResponse> {
   const res = await fetch("/api/media/house/prepare", {

@@ -52,6 +52,14 @@ export {
   type OutputStoryboard,
 } from "./reel/storyboardTimeline.js";
 export {
+  buildCaptionPlan,
+  refineEndCard,
+  cleanWordsByTake,
+  outputTimelineDurationSec,
+  END_HOLD_SEC,
+  type BuildCaptionPlanInput,
+} from "./reel/buildCaptionPlan.js";
+export {
   buildPhrasesFromEnergyTranscript,
   buildPhrasesFromTranscript,
   cleanTranscriptWords,

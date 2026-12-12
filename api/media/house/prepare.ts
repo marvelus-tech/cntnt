@@ -32,6 +32,7 @@ interface PrepareBody {
   /** Modal `house_voice_assemble_web` report (stages 4–5 master bed). */
   audioAssembly?: unknown;
   whooshEnabled?: boolean;
+  endCard?: { start: number; hold: number };
 }
 
 export default async function handler(
@@ -73,6 +74,7 @@ export default async function handler(
         phraseOrder: body.phraseOrder,
         cutListApproved: body.cutListApproved,
         whooshEnabled: body.whooshEnabled,
+        endCard: body.endCard,
       });
       const updated = await updateRun(
         principal.userId,
