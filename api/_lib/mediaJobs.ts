@@ -2,7 +2,7 @@ import type {
   EditRecipe,
   HouseExportTier,
   HouseRenderSection,
-} from "../../packages/edit-recipe/dist/index.js";
+} from "@cntnt/edit-recipe";
 import { get, put } from "@vercel/blob";
 
 export type MediaJobStatus =
