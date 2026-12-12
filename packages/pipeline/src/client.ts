@@ -22,4 +22,5 @@ export {
   type HouseProjectPersistInput,
   type HouseProjectPersistResult,
 } from "./reel/houseProjectPatch.js";
+export { mergeHouseProjectIntoRecipe } from "./reel/mergeHouseRecipe.js";
 export type { CutListRow } from "./reel/cutList.js";

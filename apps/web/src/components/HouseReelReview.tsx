@@ -22,6 +22,7 @@ interface HouseReelReviewProps {
   partialRerenderSection?: HouseRenderSection | null;
   onPartialRerender?: (section: HouseRenderSection) => void;
   onWhooshEnabledChange?: (enabled: boolean) => void;
+  onEndCardChange?: (patch: { hold: number }) => void;
 }
 
 const SECTION_LABELS: Record<HouseRenderSection, string> = {
@@ -41,6 +42,7 @@ export function HouseReelReview({
   partialRerenderSection = null,
   onPartialRerender,
   onWhooshEnabledChange,
+  onEndCardChange,
 }: HouseReelReviewProps) {
   const rows = useMemo(() => cutListRows(project.phrases), [project.phrases]);
   const [activePhraseId, setActivePhraseId] = useState<string | null>(null);
@@ -207,6 +209,21 @@ export function HouseReelReview({
           </div>
         </div>
       </div>
+
+      <KineticCaptionPanel
+        project={project}
+        rows={rows}
+        activePhraseId={activePhraseId}
+        onPhraseHover={setActivePhraseId}
+        busy={busy}
+      />
+
+      <EndCardPanel
+        project={project}
+        durationSec={timeline.durationSec}
+        busy={busy}
+        onEndCardChange={onEndCardChange}
+      />
 
       <p className={styles.captionHint}>
         Hover a cut-list phrase to highlight its storyboard shots on the output
@@ -414,6 +431,166 @@ function MotionShotHeader({ shot }: { shot: HouseShot }) {
       </span>
       {asset ? <code className={styles.shotAsset}>{asset}</code> : null}
     </div>
+  );
+}
+
+function KineticCaptionPanel({
+  project,
+  rows,
+  activePhraseId,
+  onPhraseHover,
+  busy,
+}: {
+  project: HouseReelProject;
+  rows: ReturnType<typeof cutListRows>;
+  activePhraseId: string | null;
+  onPhraseHover: (id: string | null) => void;
+  busy: boolean;
+}) {
+  const captions = project.captions;
+  if (captions.length === 0) {
+    return (
+      <section className={styles.captionPanel} aria-labelledby="kinetic-caps-h">
+        <h4 id="kinetic-caps-h" className={styles.sub}>
+          Kinetic captions
+        </h4>
+        <p className={styles.placeholder}>
+          Caption tokens appear after Analyze reel builds the house plan.
+        </p>
+      </section>
+    );
+  }
+
+  return (
+    <section className={styles.captionPanel} aria-labelledby="kinetic-caps-h">
+      <h4 id="kinetic-caps-h" className={styles.sub}>
+        Kinetic captions
+      </h4>
+      <p className={styles.captionMeta}>
+        Word-by-word tokens synced to output time. Punch words use your accent
+        color ({project.brand.accent}).
+      </p>
+      <ul className={styles.captionList}>
+        {rows.map((row, index) => {
+          const block = captions[index];
+          if (!block) return null;
+          const tokens = block.lines.flat();
+          const active = activePhraseId === row.id;
+          return (
+            <li
+              key={row.id}
+              className={[
+                styles.captionRow,
+                active ? styles.captionRowActive : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
+              onMouseEnter={() => onPhraseHover(row.id)}
+              onMouseLeave={() => {
+                if (activePhraseId === row.id) onPhraseHover(null);
+              }}
+            >
+              <div className={styles.captionRowHead}>
+                <span className={styles.phraseId}>{row.id}</span>
+                <span className={styles.captionTiming}>
+                  {block.t0.toFixed(2)}s to {block.t1.toFixed(2)}s
+                  {block.y != null ? ` · y ${block.y}` : null}
+                  {block.box ? " · boxed" : ""}
+                </span>
+              </div>
+              <p className={styles.captionPreview} aria-hidden={busy}>
+                {tokens.map((token, i) => (
+                  <span
+                    key={`${row.id}-${i}-${token.text}`}
+                    className={[
+                      styles.captionToken,
+                      token.kind === "accent" ? styles.tokenAccent : "",
+                      token.kind === "I" ? styles.tokenSerif : "",
+                      token.kind === "B" ? styles.tokenSans : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                    title={`${token.at.toFixed(2)}s`}
+                  >
+                    {token.text}
+                  </span>
+                ))}
+              </p>
+              <details className={styles.tokenDetails}>
+                <summary>Token times</summary>
+                <table className={styles.tokenTable}>
+                  <thead>
+                    <tr>
+                      <th scope="col">Text</th>
+                      <th scope="col">At</th>
+                      <th scope="col">Kind</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {tokens.map((token, i) => (
+                      <tr key={`${row.id}-tok-${i}`}>
+                        <td>{token.text}</td>
+                        <td>{token.at.toFixed(2)}s</td>
+                        <td>{token.kind ?? "B"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </details>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function EndCardPanel({
+  project,
+  durationSec,
+  busy,
+  onEndCardChange,
+}: {
+  project: HouseReelProject;
+  durationSec: number;
+  busy: boolean;
+  onEndCardChange?: (patch: { hold: number }) => void;
+}) {
+  const end = project.endCard;
+  const hold = end?.hold ?? 1.1;
+  const start = end?.start ?? Math.max(durationSec - hold, 0);
+
+  return (
+    <section className={styles.endCardPanel} aria-labelledby="end-card-h">
+      <h4 id="end-card-h" className={styles.sub}>
+        End card
+      </h4>
+      <div className={styles.endCardLockup}>
+        <p className={styles.endCardBrand}>{project.brand.name}</p>
+        <p className={styles.endCardHandle}>{project.brand.handle}</p>
+      </div>
+      <p className={styles.endCardMeta}>
+        Locks up at {start.toFixed(2)}s for {hold.toFixed(2)}s (through{" "}
+        {(start + hold).toFixed(2)}s).
+      </p>
+      {onEndCardChange ? (
+        <label className={styles.holdField}>
+          <span>Hold length (seconds)</span>
+          <input
+            type="range"
+            min={0.5}
+            max={2.5}
+            step={0.05}
+            value={hold}
+            disabled={busy}
+            onChange={(e) =>
+              onEndCardChange({ hold: Number.parseFloat(e.target.value) })
+            }
+          />
+          <span className={styles.holdValue}>{hold.toFixed(2)}s</span>
+        </label>
+      ) : null}
+    </section>
   );
 }
 

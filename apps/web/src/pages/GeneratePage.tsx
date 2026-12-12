@@ -1,6 +1,7 @@
 import type { EditRecipe } from "@cntnt/edit-recipe";
 import { houseWhooshCutTimes, parseEditRecipe } from "@cntnt/edit-recipe";
 import {
+  mergeHouseProjectIntoRecipe,
   movePhraseInOrder,
   type GenerateResult,
   type PlatformOutput,
@@ -207,7 +208,12 @@ export function GeneratePage() {
   );
 
   const queuePersistHouseProject = useCallback(
-    (recipe: EditRecipe) => {
+    (
+      recipe: EditRecipe,
+      extra?: {
+        endCard?: NonNullable<EditRecipe["houseProject"]>["endCard"];
+      },
+    ) => {
       const runId = result?.runId;
       if (!runId || runId.startsWith("local_")) return;
       if (persistTimerRef.current) {
@@ -220,6 +226,7 @@ export function GeneratePage() {
             const saved = await persistHouseProjectViaApi(runId, recipe, {
               phrases: recipe.houseProject?.phrases,
               whooshEnabled: recipe.houseProject?.whooshEnabled,
+              endCard: extra?.endCard ?? recipe.houseProject?.endCard,
             });
             mergeRecipe(saved.recipe);
           } catch (e) {
@@ -271,6 +278,25 @@ export function GeneratePage() {
       });
       mergeRecipe(next);
       queuePersistHouseProject(next);
+    },
+    [mergeRecipe, queuePersistHouseProject, result?.recipe],
+  );
+
+  const onEndCardChange = useCallback(
+    (patch: { hold: number }) => {
+      const recipe = result?.recipe;
+      const project = recipe?.houseProject;
+      if (!recipe || !project) return;
+      const start =
+        project.endCard?.start ??
+        Math.max((recipe.durationSec ?? 0) - patch.hold, 0);
+      const houseProject = {
+        ...project,
+        endCard: { start, hold: patch.hold },
+      };
+      const next = mergeHouseProjectIntoRecipe(recipe, houseProject);
+      mergeRecipe(next);
+      queuePersistHouseProject(next, { endCard: houseProject.endCard });
     },
     [mergeRecipe, queuePersistHouseProject, result?.recipe],
   );
@@ -523,6 +549,7 @@ export function GeneratePage() {
               onTogglePhraseApproved={onTogglePhraseApproved}
               onMovePhrase={onMovePhrase}
               onWhooshEnabledChange={onWhooshEnabledChange}
+              onEndCardChange={onEndCardChange}
               reelReviewBusy={persistingReel}
             />
           </section>

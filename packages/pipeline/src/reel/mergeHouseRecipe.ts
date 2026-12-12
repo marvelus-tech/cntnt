@@ -1,4 +1,5 @@
 import {
+  houseBrandColors,
   houseGradeHints,
   parseEditRecipe,
   phraseOutputSpans,
@@ -14,16 +15,98 @@ function durationFromPhrases(phrases: PhraseEdl[]): number {
   return Math.ceil(last.outEnd + 1.1);
 }
 
+function kineticWordsFromCaptionBlock(
+  block: HouseReelProject["captions"][number],
+): Array<{ text: string; kind: "sans" | "serif" | "punch" }> {
+  const flat = block.lines.flat();
+  return flat.map((token) => {
+    if (token.kind === "accent") {
+      return { text: token.text, kind: "punch" as const };
+    }
+    if (token.kind === "I") {
+      return { text: token.text, kind: "serif" as const };
+    }
+    return { text: token.text, kind: "sans" as const };
+  });
+}
+
+function syncHouseTextLayers(
+  recipe: EditRecipe,
+  houseProject: HouseReelProject,
+  durationSec: number,
+): EditRecipe["textLayers"] {
+  const brand = houseProject.brand;
+  let layers = [...recipe.textLayers];
+
+  const hookCaption = houseProject.captions[0];
+  if (hookCaption) {
+    const hookIdx = layers.findIndex(
+      (l) => l.composition === "HouseKineticCaption",
+    );
+    const hookLayer = {
+      id: "hook-kinetic",
+      composition: "HouseKineticCaption" as const,
+      zIndex: 10,
+      startSec: Math.max(0, hookCaption.t0),
+      endSec: Math.min(durationSec, hookCaption.t1),
+      behindSubject: false,
+      props: {
+        words: kineticWordsFromCaptionBlock(hookCaption),
+        color: brand.textColor ?? houseBrandColors.text,
+        accentColor: brand.accent ?? houseBrandColors.accent,
+        baseFontSize: hookCaption.lines[0]?.[0]?.size ?? 140,
+        appearSec: 0.16,
+      },
+    };
+    if (hookIdx >= 0) {
+      layers[hookIdx] = { ...layers[hookIdx]!, ...hookLayer };
+    } else {
+      layers = [hookLayer, ...layers];
+    }
+  }
+
+  const end = houseProject.endCard;
+  if (end) {
+    const endIdx = layers.findIndex((l) => l.composition === "EndCard");
+    const endLayer = {
+      id: "end-card",
+      composition: "EndCard" as const,
+      zIndex: 20,
+      startSec: end.start,
+      endSec: Math.min(durationSec, end.start + end.hold),
+      behindSubject: false,
+      props: {
+        brandName: brand.name,
+        handle: brand.handle,
+        logo: brand.logo,
+        textColor: brand.textColor ?? houseBrandColors.text,
+        accentColor: brand.accent ?? houseBrandColors.accent,
+        inkColor: brand.ink ?? houseBrandColors.ink,
+      },
+    };
+    if (endIdx >= 0) {
+      layers[endIdx] = { ...layers[endIdx]!, ...endLayer };
+    } else {
+      layers.push(endLayer);
+    }
+  }
+
+  return layers;
+}
+
 export function mergeHouseProjectIntoRecipe(
   recipe: EditRecipe,
   houseProject: HouseReelProject,
 ): EditRecipe {
   const minDuration = durationFromPhrases(houseProject.phrases);
+  const durationSec = Math.max(recipe.durationSec, minDuration);
+  const textLayers = syncHouseTextLayers(recipe, houseProject, durationSec);
   return parseEditRecipe({
     ...recipe,
     renderPreset: "soshl-house",
     houseProject,
-    durationSec: Math.max(recipe.durationSec, minDuration),
+    durationSec,
+    textLayers,
     visual:
       recipe.visual?.preset === "soshl-house"
         ? recipe.visual

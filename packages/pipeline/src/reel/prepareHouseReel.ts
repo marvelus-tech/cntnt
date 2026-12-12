@@ -39,6 +39,11 @@ import {
   type TranscribeAudioReader,
 } from "./transcribe.js";
 import { analyzeStyleFlavor } from "./visionIngest.js";
+import {
+  buildCaptionPlan,
+  cleanWordsByTake,
+  refineEndCard,
+} from "./buildCaptionPlan.js";
 
 const AUDIO_EXT = /\.(m4a|wav|mp3|aac)$/i;
 const VIDEO_EXT = /\.(mov|mp4|m4v|webm|mkv)$/i;
@@ -399,6 +404,14 @@ export async function prepareHouseReel(
     }
   }
 
+  const wordsByTake = cleanWordsByTake(transcribe);
+  const captions = buildCaptionPlan({
+    phrases,
+    shots: storyboard.shots,
+    wordsByTake,
+  });
+  const endCard = refineEndCard(phrases, storyboard.endCard);
+
   let houseProject = parseHouseReelProject({
     schemaVersion: "1.0.0",
     id: input.projectId ?? `house_${Date.now()}`,
@@ -431,8 +444,8 @@ export async function prepareHouseReel(
     phrases,
     shots: storyboard.shots,
     hook: storyboard.hook,
-    endCard: storyboard.endCard,
-    captions: [],
+    endCard,
+    captions,
     whooshEnabled: true,
     sfx: { whoosh: true, cuts: houseWhooshCutTimes(phrases) },
     cutListApproved: false,
