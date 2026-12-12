@@ -10,8 +10,8 @@ import {
 } from "../src/index.js";
 
 const stylePack: StylePack = {
-  id: "marvelus-instagram-default",
-  name: "Marvelus default",
+  id: "soshl-house-default",
+  name: "Soshl house",
   locale: "en-AU",
   voice: {
     tone: ["direct", "warm"],
@@ -20,6 +20,10 @@ const stylePack: StylePack = {
   },
   platformRules: {
     instagram: { maxCaptionChars: 2200, hashtagPolicy: "minimal", emojiOk: true },
+  },
+  video: {
+    visualPreset: "soshl-house",
+    defaultBrand: { name: "Soshl", handle: "@soshl" },
   },
   banned: ["game-changer", "unlock"],
 };
@@ -72,5 +76,10 @@ describe("generate (stub)", () => {
     assert.ok(!result.outputs[0]!.caption.includes("STUB"));
     assert.ok(result.recipe);
     assert.equal(result.recipe?.exportPreset, "instagram_reel_1080x1920");
+    assert.equal(result.recipe?.visual?.preset, "soshl-house");
+    assert.ok(
+      result.recipe?.textLayers.some((l) => l.composition === "HouseKineticCaption"),
+    );
+    assert.ok(result.recipe?.textLayers.some((l) => l.composition === "EndCard"));
   });
 });

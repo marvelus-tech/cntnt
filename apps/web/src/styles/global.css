@@ -1,4 +1,11 @@
 :root {
+  /*
+   * Reel house preset: soshl-house (default editorial look for 9:16 exports).
+   * Remotion templates mirror these in packages/remotion-templates/src/tokens.ts.
+   */
+  --reel-house-cream: #efead8;
+  --reel-house-accent: #c8f55a;
+  --reel-house-ink: #10110e;
   --bg: #f2f0eb;
   --bg-elevated: #faf9f7;
   --ink: #121110;
@@ -12,8 +19,9 @@
   --radius-md: 16px;
   --radius-lg: 999px;
   --radius: var(--radius-md);
-  --font-display: "Fraunces", "Georgia", serif;
-  --font-sans: "DM Sans", system-ui, sans-serif;
+  --font-display: "Instrument Serif", "Fraunces", "Georgia", serif;
+  --font-sans: "Inter", "DM Sans", system-ui, sans-serif;
+  --font-reel-contrast: "Instrument Serif", "Georgia", serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
   --shadow-float: 0 2px 8px rgb(0 0 0 / 4%), 0 24px 48px rgb(0 0 0 / 6%);
   --shadow: var(--shadow-float);

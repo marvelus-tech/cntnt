@@ -7,6 +7,7 @@ import { parseEditRecipe } from "../src/schema.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const fixtures = [
+  "soshl-house.json",
   "karen-style.json",
   "typewriter-warm.json",
   "bottom-caption.json",

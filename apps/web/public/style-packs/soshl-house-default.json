@@ -1,0 +1,49 @@
+{
+  "id": "soshl-house-default",
+  "name": "Soshl house (default reel)",
+  "locale": "en-AU",
+  "voice": {
+    "tone": ["direct", "warm", "credible"],
+    "pov": "we",
+    "sentenceLength": "mixed"
+  },
+  "platformRules": {
+    "instagram": {
+      "maxCaptionChars": 2200,
+      "hashtagPolicy": "minimal",
+      "emojiOk": true
+    }
+  },
+  "video": {
+    "visualPreset": "soshl-house",
+    "hookTypography": {
+      "font": "Inter Black",
+      "fontSize": 96,
+      "color": "#EFEAD8",
+      "tiltDeg": -3,
+      "safeMargin": 48
+    },
+    "caption": {
+      "position": "bottom",
+      "highlightColor": "#C8F55A"
+    },
+    "audioPreset": "reel_hook_v1",
+    "maxDurationSec": 90,
+    "defaultBrand": {
+      "name": "Soshl",
+      "handle": "@soshl"
+    }
+  },
+  "banned": [
+    "game-changer",
+    "unlock your potential",
+    "dive deep",
+    "in today's fast-paced world"
+  ],
+  "examples": [
+    {
+      "platform": "instagram",
+      "caption": "Your footage, your words, one polished reel. Upload sources, approve the draft, export when it feels right."
+    }
+  ]
+}

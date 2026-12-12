@@ -12,12 +12,12 @@ export type HookTypographyProps = {
 export function HookTypography({
   text,
   tiltDeg = 0,
-  color = "#F5F0E6",
+  color = "#EFEAD8",
   fontSize = 88,
 }: HookTypographyProps) {
   const style: CSSProperties = {
     fontFamily: HOOK_FONT_FAMILY,
-    fontWeight: 800,
+    fontWeight: 900,
     fontSize,
     color,
     transform: `rotate(${tiltDeg}deg)`,
