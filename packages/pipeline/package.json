@@ -6,43 +6,63 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "require": "./dist/index.js",
+      "default": "./dist/index.js"
     },
     "./types": {
       "types": "./dist/types.d.ts",
-      "import": "./dist/types.js"
+      "import": "./dist/types.js",
+      "require": "./dist/types.js",
+      "default": "./dist/types.js"
     },
     "./recipe": {
       "types": "./dist/recipe.d.ts",
-      "import": "./dist/recipe.js"
+      "import": "./dist/recipe.js",
+      "require": "./dist/recipe.js",
+      "default": "./dist/recipe.js"
     },
     "./ingest": {
       "types": "./dist/ingest.d.ts",
-      "import": "./dist/ingest.js"
+      "import": "./dist/ingest.js",
+      "require": "./dist/ingest.js",
+      "default": "./dist/ingest.js"
     },
     "./chunk": {
       "types": "./dist/chunk.d.ts",
-      "import": "./dist/chunk.js"
+      "import": "./dist/chunk.js",
+      "require": "./dist/chunk.js",
+      "default": "./dist/chunk.js"
     },
     "./embed": {
       "types": "./dist/embed.d.ts",
-      "import": "./dist/embed.js"
+      "import": "./dist/embed.js",
+      "require": "./dist/embed.js",
+      "default": "./dist/embed.js"
     },
     "./generate": {
       "types": "./dist/generate.d.ts",
-      "import": "./dist/generate.js"
+      "import": "./dist/generate.js",
+      "require": "./dist/generate.js",
+      "default": "./dist/generate.js"
     },
     "./reel/prepare": {
       "types": "./dist/reel/prepareHouseReel.d.ts",
-      "import": "./dist/reel/prepareHouseReel.js"
+      "import": "./dist/reel/prepareHouseReel.js",
+      "require": "./dist/reel/prepareHouseReel.js",
+      "default": "./dist/reel/prepareHouseReel.js"
     },
     "./reel/patch": {
       "types": "./dist/reel/houseProjectPatch.d.ts",
-      "import": "./dist/reel/houseProjectPatch.js"
+      "import": "./dist/reel/houseProjectPatch.js",
+      "require": "./dist/reel/houseProjectPatch.js",
+      "default": "./dist/reel/houseProjectPatch.js"
     },
     "./reel/vision": {
       "types": "./dist/reel/visionIngest.d.ts",
-      "import": "./dist/reel/visionIngest.js"
+      "import": "./dist/reel/visionIngest.js",
+      "require": "./dist/reel/visionIngest.js",
+      "default": "./dist/reel/visionIngest.js"
     }
   },
   "scripts": {
