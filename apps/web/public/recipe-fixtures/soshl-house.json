@@ -1,0 +1,69 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "fixture-soshl-house",
+  "title": "Soshl house default reel",
+  "exportPreset": "instagram_reel_1080x1920",
+  "fps": 30,
+  "durationSec": 12,
+  "width": 1080,
+  "height": 1920,
+  "stylePackId": "soshl-house-default",
+  "visual": {
+    "preset": "soshl-house",
+    "grade": {
+      "contrast": 1.08,
+      "saturation": 1.1,
+      "gamma": 0.97
+    }
+  },
+  "textLayers": [
+    {
+      "id": "hook-kinetic",
+      "composition": "HouseKineticCaption",
+      "zIndex": 10,
+      "startSec": 0,
+      "endSec": 4.5,
+      "props": {
+        "words": [
+          { "text": "your", "kind": "serif" },
+          { "text": "words", "kind": "sans" },
+          { "text": "here", "kind": "punch" }
+        ],
+        "color": "#EFEAD8",
+        "accentColor": "#C8F55A",
+        "baseFontSize": 128,
+        "appearSec": 0.16
+      }
+    },
+    {
+      "id": "line-support",
+      "composition": "BottomCaption",
+      "zIndex": 12,
+      "startSec": 1.2,
+      "endSec": 9,
+      "props": {
+        "text": "Punch line from your voice track lands word by word.",
+        "highlightWord": "word",
+        "highlightColor": "#C8F55A",
+        "color": "#EFEAD8"
+      }
+    },
+    {
+      "id": "end-card",
+      "composition": "EndCard",
+      "zIndex": 20,
+      "startSec": 10,
+      "endSec": 12,
+      "props": {
+        "brandName": "Soshl",
+        "handle": "@soshl",
+        "textColor": "#EFEAD8",
+        "accentColor": "#C8F55A",
+        "inkColor": "#10110E"
+      }
+    }
+  ],
+  "audio": {
+    "preset": "reel_hook_v1"
+  }
+}

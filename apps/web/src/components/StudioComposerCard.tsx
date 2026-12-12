@@ -234,7 +234,15 @@ export function StudioComposerCard({
           </button>
         </div>
 
-        <div className={styles.segment} role="group" aria-label="Export format">
+        <div className={styles.segmentWrap}>
+          <span className={styles.segmentLabel} id={`${promptId}-export-format`}>
+            Export format
+          </span>
+          <div
+            className={styles.segment}
+            role="group"
+            aria-labelledby={`${promptId}-export-format`}
+          >
           <button
             type="button"
             className={styles.segmentBtn}
@@ -253,8 +261,9 @@ export function StudioComposerCard({
             disabled={busy}
           >
             <VideoIcon />
-            Video
+            Reel
           </button>
+          </div>
         </div>
 
         <div className={styles.toolbarRight}>
@@ -272,11 +281,15 @@ export function StudioComposerCard({
             className={styles.submitBtn}
             onClick={onComposerSubmit}
             disabled={submitDisabled}
-            aria-label={busy ? "Generating caption" : "Generate caption"}
+            aria-label={busy ? "Working" : mediaMode === "video" ? "Make reel" : "Make caption"}
           >
-            <span className={styles.submitArrow} aria-hidden>
-              ↑
-            </span>
+            {mediaMode === "video" ? (
+              <span className={styles.submitLabel}>Make reel</span>
+            ) : (
+              <span className={styles.submitArrow} aria-hidden>
+                ↑
+              </span>
+            )}
           </button>
         </div>
       </div>

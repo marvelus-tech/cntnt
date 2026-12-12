@@ -1,10 +1,14 @@
 import { z } from "zod";
+import { HOUSE_VISUAL_PRESET } from "./houseDefaults.js";
 
 export const EXPORT_PRESETS = ["instagram_reel_1080x1920"] as const;
+export const VISUAL_PRESETS = [HOUSE_VISUAL_PRESET, "legacy"] as const;
 export const COMPOSITION_IDS = [
   "HookTypography",
   "TypewriterLine",
   "BottomCaption",
+  "HouseKineticCaption",
+  "EndCard",
 ] as const;
 export const AUDIO_PRESETS = ["reel_hook_v1", "podcast_v1"] as const;
 export const MASK_MODES = ["rembg_keyframes", "none"] as const;
@@ -26,8 +30,42 @@ const typewriterProps = z.object({
 const bottomCaptionProps = z.object({
   text: z.string().min(1).max(300),
   highlightWord: z.string().max(40).optional(),
-  highlightColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default("#FFE566"),
-  color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default("#FFFFFF"),
+  highlightColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default("#C8F55A"),
+  color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default("#EFEAD8"),
+});
+
+const kineticWordProps = z.object({
+  text: z.string().min(1).max(40),
+  kind: z.enum(["sans", "serif", "punch"]).default("sans"),
+});
+
+const houseKineticProps = z.object({
+  words: z.array(kineticWordProps).min(1).max(32),
+  color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default("#EFEAD8"),
+  accentColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default("#C8F55A"),
+  baseFontSize: z.number().min(48).max(260).default(120),
+  appearSec: z.number().min(0.08).max(0.4).default(0.16),
+});
+
+const endCardProps = z.object({
+  brandName: z.string().min(1).max(80),
+  handle: z.string().min(1).max(40),
+  logoUrl: z.string().url().optional(),
+  textColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default("#EFEAD8"),
+  accentColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default("#C8F55A"),
+  inkColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default("#10110E"),
+});
+
+export const gradeHintsSchema = z.object({
+  contrast: z.number().min(0.5).max(2).default(1.08),
+  saturation: z.number().min(0).max(2).default(1.1),
+  gamma: z.number().min(0.5).max(2).default(0.97),
+  brightness: z.number().min(-0.2).max(0.2).optional(),
+});
+
+export const visualStyleSchema = z.object({
+  preset: z.enum(VISUAL_PRESETS).default(HOUSE_VISUAL_PRESET),
+  grade: gradeHintsSchema.optional(),
 });
 
 const textLayerBase = z.object({
@@ -50,6 +88,14 @@ export const textLayerSchema = z.discriminatedUnion("composition", [
   textLayerBase.extend({
     composition: z.literal("BottomCaption"),
     props: bottomCaptionProps,
+  }),
+  textLayerBase.extend({
+    composition: z.literal("HouseKineticCaption"),
+    props: houseKineticProps,
+  }),
+  textLayerBase.extend({
+    composition: z.literal("EndCard"),
+    props: endCardProps,
   }),
 ]);
 
@@ -77,6 +123,7 @@ export const editRecipeSchema = z
     width: z.literal(1080),
     height: z.literal(1920),
     stylePackId: z.string().optional(),
+    visual: visualStyleSchema.optional(),
     videoSource: z
       .object({
         url: z.string().url(),

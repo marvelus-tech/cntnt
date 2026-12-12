@@ -11,8 +11,8 @@ export type BottomCaptionProps = {
 export function BottomCaption({
   text,
   highlightWord,
-  highlightColor = "#FFE566",
-  color = "#FFFFFF",
+  highlightColor = "#C8F55A",
+  color = "#EFEAD8",
 }: BottomCaptionProps) {
   const parts = highlightWord
     ? splitHighlight(text, highlightWord)

@@ -1,8 +1,12 @@
 import type { EditRecipe, TextLayer } from "@cntnt/edit-recipe";
+import { HOUSE_VISUAL_PRESET } from "@cntnt/edit-recipe";
 import { AbsoluteFill, Sequence, useVideoConfig } from "remotion";
 import { BottomCaption } from "./BottomCaption.js";
+import { EndCard } from "./EndCard.js";
 import { HookTypography } from "./HookTypography.js";
+import { HouseKineticCaption } from "./HouseKineticCaption.js";
 import { TypewriterLine } from "./TypewriterLine.js";
+import { houseColors } from "./tokens.js";
 
 export type ReelCompositionProps = {
   recipe: EditRecipe;
@@ -22,6 +26,10 @@ function LayerView({ layer }: { layer: TextLayer }) {
     inner = (
       <TypewriterLine {...layer.props} layerStartSec={layer.startSec} />
     );
+  } else if (layer.composition === "HouseKineticCaption") {
+    inner = <HouseKineticCaption {...layer.props} />;
+  } else if (layer.composition === "EndCard") {
+    inner = <EndCard {...layer.props} />;
   } else {
     inner = <BottomCaption {...layer.props} />;
   }
@@ -33,14 +41,46 @@ function LayerView({ layer }: { layer: TextLayer }) {
   );
 }
 
+function HouseFinishOverlay() {
+  return (
+    <>
+      <AbsoluteFill
+        style={{
+          background:
+            "linear-gradient(180deg, rgb(16 17 14 / 55%) 0%, transparent 32%)",
+          pointerEvents: "none",
+        }}
+      />
+      <AbsoluteFill
+        style={{
+          background:
+            "radial-gradient(ellipse 90% 85% at 50% 45%, transparent 30%, rgb(0 0 0 / 48%) 100%)",
+          pointerEvents: "none",
+        }}
+      />
+      <AbsoluteFill
+        style={{
+          opacity: 0.12,
+          backgroundImage:
+            "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E\")",
+          mixBlendMode: "overlay",
+          pointerEvents: "none",
+        }}
+      />
+    </>
+  );
+}
+
 export function ReelComposition({ recipe, showMaskPreview = true }: ReelCompositionProps) {
   const sorted = [...recipe.textLayers].sort((a, b) => a.zIndex - b.zIndex);
   const behind = sorted.filter((l) => l.behindSubject);
   const front = sorted.filter((l) => !l.behindSubject);
   const hasMask = Boolean(recipe.maskTrack) && showMaskPreview;
+  const visualPreset = recipe.visual?.preset ?? HOUSE_VISUAL_PRESET;
+  const useHouseFinish = visualPreset === HOUSE_VISUAL_PRESET;
 
   return (
-    <AbsoluteFill style={{ backgroundColor: "#121212" }}>
+    <AbsoluteFill style={{ backgroundColor: houseColors.ink }}>
       {recipe.videoSource ? (
         <AbsoluteFill
           style={{
@@ -71,6 +111,7 @@ export function ReelComposition({ recipe, showMaskPreview = true }: ReelComposit
       {front.map((layer) => (
         <LayerView key={layer.id} layer={layer} />
       ))}
+      {useHouseFinish ? <HouseFinishOverlay /> : null}
     </AbsoluteFill>
   );
 }
