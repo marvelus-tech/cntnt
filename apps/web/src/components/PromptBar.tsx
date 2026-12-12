@@ -48,7 +48,7 @@ export function PromptBar({
         aria-label={busy ? "Writing caption" : "Generate caption"}
       >
         <span className={styles.arrow} aria-hidden>
-          →
+          ↑
         </span>
       </button>
     </div>
