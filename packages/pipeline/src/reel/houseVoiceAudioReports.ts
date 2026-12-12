@@ -18,11 +18,22 @@ export function applyHouseVoiceAudioReports(
         return {
           ...v,
           audioProcess: {
-            stage1: row.stage1,
-            stage2: row.stage2,
-            stage3: row.stage3,
-            outroBandErrorDb: row.outroBandErrorDb,
-            notes: row.notes,
+            ...v.audioProcess,
+            stage1: row.stage1 ?? v.audioProcess?.stage1,
+            stage2: row.stage2 ?? v.audioProcess?.stage2,
+            stage3: row.stage3 ?? v.audioProcess?.stage3,
+            stage4: row.stage4 ?? v.audioProcess?.stage4,
+            stage5: row.stage5 ?? v.audioProcess?.stage5,
+            stage6: row.stage6 ?? v.audioProcess?.stage6,
+            outroBandErrorDb: row.outroBandErrorDb ?? v.audioProcess?.outroBandErrorDb,
+            whooshCount: row.whooshCount ?? v.audioProcess?.whooshCount,
+            masterIntegratedLufs:
+              row.masterIntegratedLufs ?? v.audioProcess?.masterIntegratedLufs,
+            masterTruePeakDb:
+              row.masterTruePeakDb ?? v.audioProcess?.masterTruePeakDb,
+            ebur128PeakDb: row.ebur128PeakDb ?? v.audioProcess?.ebur128PeakDb,
+            ebur128Ok: row.ebur128Ok ?? v.audioProcess?.ebur128Ok,
+            notes: row.notes ?? v.audioProcess?.notes,
           },
         };
       }),

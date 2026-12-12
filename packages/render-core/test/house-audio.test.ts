@@ -7,9 +7,11 @@ import { getAudioFilterGraph } from "../src/audio.js";
 import {
   HOUSE_VOICE_STAGE3_COMPRESSOR_FILTER,
   HOUSE_VOICE_V2_MASTER_FILTER,
+  buildHouseVoiceMasterTwoPassFilter,
   buildHouseVoiceStage1Filter,
   houseAudioStages23Enabled,
   houseAudioStages45Enabled,
+  houseAudioStages6Enabled,
   parseHouseVoiceAssemblyReport,
   parseHouseVoiceAudioReports,
   resolveHouseAudioPreset,
@@ -48,7 +50,7 @@ describe("house audio v2 filters", () => {
       join(filtersDir, "soshl_house_voice_v2.ffgraph"),
       "utf8",
     ).trim();
-    assert.equal(file, HOUSE_VOICE_V2_MASTER_FILTER);
+    assert.equal(file.trim(), HOUSE_VOICE_V2_MASTER_FILTER);
   });
 
   it("stage3 compressor string matches reference §8.3", () => {
@@ -66,6 +68,28 @@ describe("house audio v2 filters", () => {
       houseAudioStages23Enabled({ HOUSE_AUDIO_STAGES_23: "0" }),
       false,
     );
+  });
+
+  it("buildHouseVoiceMasterTwoPassFilter includes measured keys", () => {
+    const af = buildHouseVoiceMasterTwoPassFilter({
+      measured_I: "-20",
+      measured_TP: "-3",
+      measured_LRA: "5",
+      measured_thresh: "-30",
+      offset: "0",
+    });
+    assert.match(af, /linear=true/);
+    assert.match(af, /measured_I=-20/);
+    assert.match(af, /alimiter=/);
+  });
+
+  it("houseAudioStages6Enabled respects v1 rollback", () => {
+    assert.equal(houseAudioStages6Enabled({}), true);
+    assert.equal(
+      houseAudioStages6Enabled({ SOSHL_HOUSE_AUDIO_PRESET: "v1" }),
+      false,
+    );
+    assert.equal(houseAudioStages6Enabled({ HOUSE_AUDIO_STAGES_6: "0" }), false);
   });
 
   it("houseAudioStages45Enabled respects v1 rollback", () => {
