@@ -70,3 +70,40 @@
   flex: 1;
   width: 100%;
 }
+
+.shellHome {
+  --bg: #0070ff;
+}
+
+.headerHome {
+  position: absolute;
+  z-index: 10;
+  left: 0;
+  right: 0;
+  background: transparent;
+}
+
+.wordmarkHome {
+  font-family: var(--font-sans);
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-transform: lowercase;
+  color: #ffffff;
+}
+
+.wordmarkHome:hover {
+  color: rgb(255 255 255 / 78%);
+}
+
+.linkHome {
+  color: rgb(255 255 255 / 78%);
+}
+
+.linkHome:hover {
+  color: #ffffff;
+}
+
+.signedInHome {
+  color: #ffffff;
+}
