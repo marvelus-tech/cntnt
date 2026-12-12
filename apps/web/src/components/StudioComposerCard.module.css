@@ -35,13 +35,6 @@
   gap: 0.5rem;
 }
 
-.sectionHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
 .sectionTitle {
   margin: 0;
   font-family: var(--font-display);
@@ -49,26 +42,6 @@
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--ink);
-}
-
-.sectionAction {
-  padding: 0.35rem 0.65rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg-elevated);
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.sectionAction:hover:not(:disabled) {
-  background: #fff;
-}
-
-.sectionAction:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
 }
 
 .sectionHint {
@@ -224,13 +197,64 @@ button.draftsLink:hover {
   color: var(--danger);
 }
 
+.dropTypeList {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.65rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dropTypeItem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 3.5rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ink-muted);
+}
+
+.dropTypeItem svg {
+  color: var(--ink);
+  opacity: 0.72;
+}
+
+.dropUploadAffordance {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  margin-top: 0.15rem;
+  padding: 0.55rem 1rem;
+  border-radius: var(--radius-sm);
+  background: var(--composer-btn);
+  color: var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.dropUploadIcon {
+  flex-shrink: 0;
+}
+
+.dropUploadLabel {
+  line-height: 1.2;
+}
+
 .dropHint {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.35rem;
-  min-height: 8.5rem;
+  gap: 0.45rem;
+  min-height: 10.5rem;
   padding: 1.35rem 1.25rem;
   border-radius: var(--radius-md);
   text-align: center;
@@ -263,6 +287,13 @@ button.draftsLink:hover {
   background: #fff;
   border-color: rgb(18 17 16 / 28%);
   box-shadow: 0 2px 12px rgb(18 17 16 / 6%);
+}
+
+.dropHint:hover .dropUploadAffordance,
+.dropHint:focus-visible .dropUploadAffordance,
+.dropHintActive .dropUploadAffordance {
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgb(18 17 16 / 10%);
 }
 
 .toolbar {
