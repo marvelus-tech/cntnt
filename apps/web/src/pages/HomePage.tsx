@@ -85,15 +85,15 @@ export function HomePage() {
         <div className={styles.heroInner}>
           <div className={styles.heroCopy}>
             <h1 id="home-headline" className={styles.heroTitle}>
-              Not another blank caption.
+              Drop your media. Get a postable social video.
             </h1>
             <p className={styles.heroLead}>
-              Shoot your take once. Storyboard, voice, and Reels export in one
-              workspace built for short video.
+              Bring clips, stills, voiceover, or soundtrack, plus a short brief.
+              Soshl edits and captions a reel you can preview and export.
             </p>
             <div className={styles.heroActions}>
               <Link className={styles.heroCta} to="/generate">
-                Start creating
+                Open workspace
               </Link>
             </div>
           </div>
@@ -115,9 +115,9 @@ export function HomePage() {
                 </div>
                 <div className={styles.phoneGlass}>
                   <p className={styles.glassKicker}>Scene 2 · Hook</p>
-                  <p className={styles.glassTitle}>Caption draft ready</p>
+                  <p className={styles.glassTitle}>Styled reel ready</p>
                   <p className={styles.glassMeta}>
-                    Voice match on · Export to Reels when you are done
+                    Captions on · Export when you are happy
                   </p>
                 </div>
               </div>
@@ -126,8 +126,8 @@ export function HomePage() {
 
           <aside className={styles.heroAside}>
             <p className={styles.asideLead}>
-              Drop a clip or a doc. Soshl turns it into on-brand copy and a shot
-              list you can actually film today.
+              Drop launch-week b-roll and a voice track. Walk away with a
+              captioned reel that still sounds like you, not a template farm.
             </p>
             <div className={styles.asideThumb}>
               {heroSrc ? (

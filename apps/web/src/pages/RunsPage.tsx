@@ -36,7 +36,7 @@ export function RunsPage() {
         error?: string;
       };
       if (res.status === 401) {
-        setError("Sign in to see your recent runs.");
+        setError("Sign in to see saved Studio runs and API keys.");
         setRuns([]);
         return;
       }
@@ -114,10 +114,11 @@ export function RunsPage() {
     <section className={styles.page} aria-labelledby="runs-heading">
       <header className={styles.head}>
         <h1 id="runs-heading" className={styles.title}>
-          Recent runs
+          Your work
         </h1>
         <p className={styles.sub}>
-          Signed-in captions you generated on this account.
+          Saved Studio runs on your account. Open one to continue in Studio, or
+          manage API keys for automation below.
         </p>
       </header>
       {loading ? <p className={styles.muted}>Loading…</p> : null}
@@ -131,9 +132,9 @@ export function RunsPage() {
       ) : null}
       {!loading && !error && runs.length === 0 ? (
         <p className={styles.muted}>
-          No runs yet.{" "}
+          No saved runs yet.{" "}
           <Link className={styles.link} to="/generate">
-            Generate a caption
+            Open Studio
           </Link>
         </p>
       ) : null}

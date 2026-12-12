@@ -32,7 +32,7 @@ export function ReelExportCard({ recipe, locked, className }: ReelExportCardProp
         <h2 id="reel-locked-heading" className={styles.title}>
           Export Reel
         </h2>
-        <p className={styles.muted}>Generate a caption first</p>
+        <p className={styles.muted}>Generate your edit first</p>
       </section>
     );
   }
