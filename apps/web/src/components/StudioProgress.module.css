@@ -3,6 +3,22 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 0.75rem;
+  width: 100%;
+}
+
+@media (min-width: 900px) {
+  .wrap {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem 2rem;
+  }
+
+  .list {
+    flex: 1;
+    justify-content: flex-end;
+  }
 }
 
 .label {

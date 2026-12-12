@@ -474,14 +474,15 @@ export function GeneratePage() {
           </div>
         ) : null}
 
-        <header className={styles.top}>
-          <div>
-            <h1 className={styles.title}>Studio</h1>
-            <p className={styles.sub}>
-              Add clips, stills, or audio, set your brief, preview the house-style
-              reel, and export MP4 when you approve.
-            </p>
-          </div>
+        <header className={styles.pageHead}>
+          <h1 className={styles.title}>Studio</h1>
+          <p className={styles.sub}>
+            Add clips, stills, or audio, set your brief, preview the house-style
+            reel, and export MP4 when you approve.
+          </p>
+        </header>
+
+        <div className={styles.stepperBand} aria-label="Workflow progress">
           <StudioProgress
             activeStep={activeStep}
             reelState={reelState}
@@ -491,13 +492,13 @@ export function GeneratePage() {
             canAdvanceFromStep1={files.length > 0}
             hasResult={Boolean(result)}
           />
-        </header>
+        </div>
 
         <StudioCoachMark />
 
         <div className={styles.workspace}>
           <section
-            className={`${styles.columnSources} ${mobileStep !== 1 ? styles.hideMobile : ""}`}
+            className={`${styles.panelCompose} ${styles.columnSources} ${mobileStep !== 1 ? styles.hideMobile : ""}`}
           >
             <h2 id="sources-heading" className="sr-only">
               Sources
@@ -522,7 +523,7 @@ export function GeneratePage() {
           </section>
 
           <section
-            className={`${styles.columnOutput} ${mobileStep === 1 ? styles.hideMobile : ""}`}
+            className={`${styles.panelPreview} ${styles.columnOutput} ${mobileStep === 1 ? styles.hideMobile : ""}`}
           >
             <div
               className={`${styles.floatCard} ${styles.angleCard} ${mobileStep === 2 ? styles.angleShowMobile : styles.angleHideMobile}`}

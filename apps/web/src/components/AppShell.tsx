@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import styles from "./AppShell.module.css";
+import { ProfileMenu } from "./ProfileMenu";
 import { SiteFooter } from "./SiteFooter";
 
 interface SessionState {
@@ -60,8 +61,6 @@ interface AccountNavProps {
 function AccountNav({ variant, session, onSignOut }: AccountNavProps) {
   const isHome = variant === "home";
   const linkClass = isHome ? styles.linkHome : styles.navLink;
-  const signedInClass = isHome ? styles.signedInHome : styles.signedIn;
-  const signOutClass = isHome ? styles.linkHome : styles.signOut;
 
   if (session.loading) {
     return <span className={linkClass}>…</span>;
@@ -73,12 +72,11 @@ function AccountNav({ variant, session, onSignOut }: AccountNavProps) {
         <Link className={linkClass} to="/runs">
           Your work
         </Link>
-        <span className={signedInClass} title={session.email}>
-          {session.email}
-        </span>
-        <button type="button" className={signOutClass} onClick={onSignOut}>
-          Sign out
-        </button>
+        <ProfileMenu
+          email={session.email}
+          onSignOut={onSignOut}
+          variant={variant}
+        />
       </>
     );
   }
@@ -121,9 +119,6 @@ export function AppShell() {
             Soshl
           </Link>
           <nav className={styles.nav} aria-label="Account">
-            <a className={styles.navLink} href="/#faq">
-              FAQ
-            </a>
             <AccountNav
               variant="default"
               session={session}
