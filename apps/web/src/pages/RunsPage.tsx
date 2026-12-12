@@ -59,12 +59,17 @@ export function RunsPage() {
       }
       setRuns(data.runs ?? []);
     } catch (e) {
-      const message =
-        e instanceof ApiResponseError
-          ? e.message
-          : e instanceof Error
-            ? e.message
-            : "Could not load your work";
+      let message = "Couldn't load past work. Try again.";
+      if (e instanceof ApiResponseError) {
+        message =
+          e.status === 404 || e.status === 502 || e.status === 503
+            ? "Couldn't load past work. Try again."
+            : e.message;
+      } else if (e instanceof Error && e.message) {
+        message = e.message.includes("Couldn't complete the request")
+          ? "Couldn't load past work. Try again."
+          : e.message;
+      }
       setError(message);
       setRuns([]);
     } finally {
@@ -249,9 +254,12 @@ export function RunsPage() {
         </h2>
         {loading ? <p className={styles.muted}>Loading your projects…</p> : null}
         {error ? (
-          <p className={styles.error} role="alert">
-            {error}
-          </p>
+          <div className={styles.error} role="alert">
+            <p>{error}</p>
+            <button type="button" className={styles.keyBtn} onClick={() => void load()}>
+              Retry
+            </button>
+          </div>
         ) : null}
         {!loading && !error && runs.length === 0 ? (
           <div className={styles.empty}>

@@ -16,6 +16,10 @@
     }
   },
   "rewrites": [
+    {
+      "source": "/api/runs",
+      "destination": "/api/runs/_index"
+    },
     { "source": "/api/(.*)", "destination": "/api/$1" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]

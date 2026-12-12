@@ -2,6 +2,18 @@ import type { VercelRequest } from "@vercel/node";
 
 const RUNS_API_PREFIX = "/api/runs";
 
+/**
+ * Bare `/api/runs` does not match `api/runs/[[...path]]` on Vercel (optional catch-all
+ * needs ≥1 segment). vercel.json rewrites the list URL to this sentinel segment.
+ */
+export const RUNS_LIST_PATH_SEGMENT = "_index";
+
+export function isRunsListSegments(segments: string[]): boolean {
+  return (
+    segments.length === 0 || segments[0] === RUNS_LIST_PATH_SEGMENT
+  );
+}
+
 export function runsPathSegmentsFromUrl(url: string): string[] {
   try {
     const pathname = new URL(url, "http://n").pathname.replace(/\/+$/, "");
