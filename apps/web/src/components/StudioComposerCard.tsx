@@ -3,6 +3,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   hasDocumentSources,
+  hasReelMediaSources,
+  inferComposerOutputMode,
   isAllowedSource,
   isDocumentSource,
   isImageSource,
@@ -13,18 +15,15 @@ import {
 } from "../lib/studioSourceFiles";
 import styles from "./StudioComposerCard.module.css";
 
-export type ComposerMediaMode = "image" | "video";
-
 interface StudioComposerCardProps {
   files: File[];
   onFilesChange: (files: File[]) => void;
   brief: string;
   onBriefChange: (value: string) => void;
   onSubmit: () => void;
+  onAnalyzeReel?: () => void;
   busy: boolean;
   placeholder?: string;
-  mediaMode: ComposerMediaMode;
-  onMediaModeChange: (mode: ComposerMediaMode) => void;
   onDraftsAction?: () => void;
   hasDraft?: boolean;
 }
@@ -65,15 +64,18 @@ export function StudioComposerCard({
   brief,
   onBriefChange,
   onSubmit,
+  onAnalyzeReel,
   busy,
   placeholder = "Describe the angle, audience, or what to make from your sources.",
-  mediaMode,
-  onMediaModeChange,
   onDraftsAction,
   hasDraft,
 }: StudioComposerCardProps) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const promptId = useId();
+  const mediaSectionId = useId();
+  const briefLabelId = useId();
+  const briefFieldId = useId();
+  const outputMode = inferComposerOutputMode(files);
+  const reelMediaReady = hasReelMediaSources(files);
   const [statusHint, setStatusHint] = useState<string | null>(null);
   const maxMb = maxIngestMb();
   const docsReady = hasDocumentSources(files);
@@ -113,9 +115,15 @@ export function StudioComposerCard({
 
   function onComposerSubmit() {
     if (busy) return;
+    if (outputMode === "video" && reelMediaReady && !docsReady) {
+      if (onAnalyzeReel) {
+        onAnalyzeReel();
+        return;
+      }
+    }
     if (files.length > 0 && !docsReady) {
       setStatusHint(
-        "Caption generation still needs at least one text document. Add .txt, .md, .pdf, or .docx; your images and video are saved for later.",
+        "Caption generation needs a text document (.txt, .md, .pdf, or .docx), or add video or audio and use Make reel.",
       );
       return;
     }
@@ -130,10 +138,13 @@ export function StudioComposerCard({
     }
   }
 
-  const submitDisabled = busy || !docsReady;
+  const canSubmitReel =
+    outputMode === "video" && reelMediaReady && Boolean(onAnalyzeReel);
+  const submitDisabled = busy || (!docsReady && !canSubmitReel);
+  const submitIsReelCta = outputMode === "video" && (docsReady || canSubmitReel);
 
   return (
-    <article className={styles.card} aria-labelledby={`${promptId}-label`}>
+    <article className={styles.card}>
       <header className={styles.header}>
         <button
           type="button"
@@ -155,61 +166,89 @@ export function StudioComposerCard({
         )}
       </header>
 
-      {files.length > 0 ? (
-        <ul className={styles.thumbStrip} aria-label="Uploaded sources">
-          {files.map((file) => (
-            <li key={`${file.name}-${file.size}-${file.lastModified}`}>
-              <div className={styles.thumb}>
-                <Thumbnail file={file} />
-                <button
-                  type="button"
-                  className={styles.thumbRemove}
-                  onClick={() => removeFile(file)}
-                  disabled={busy}
-                  aria-label={`Remove ${file.name}`}
-                >
-                  ×
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-
-      <label id={`${promptId}-label`} className="sr-only" htmlFor={promptId}>
-        Creative brief
-      </label>
-      <textarea
-        id={promptId}
-        className={styles.prompt}
-        value={brief}
-        onChange={(e) => onBriefChange(e.target.value)}
-        onKeyDown={onPromptKeyDown}
-        placeholder={placeholder}
-        disabled={busy}
-        rows={4}
-        aria-busy={busy}
-      />
-
-      {onlyMedia ? (
-        <p className={styles.inlineHint} role="status">
-          {mediaMode === "video"
-            ? "Add a text document to generate a caption, or switch to the reel column and use Analyze reel on your uploads."
-            : "Add a text document (.txt, .md, .pdf, or .docx) to generate a caption."}
+      <section
+        className={`${styles.section} ${styles.mediaSection}`}
+        aria-labelledby={mediaSectionId}
+      >
+        <div className={styles.sectionHead}>
+          <h2 className={styles.sectionTitle} id={mediaSectionId}>
+            Media
+          </h2>
+          <button
+            type="button"
+            className={styles.sectionAction}
+            onClick={() => inputRef.current?.click()}
+            disabled={busy}
+          >
+            Add files
+          </button>
+        </div>
+        <p className={styles.sectionHint}>
+          Your assets for this reel: clips, stills, voiceover audio, and reference
+          documents.
         </p>
-      ) : null}
 
-      {statusHint ? (
-        <p className={styles.statusHint} role="status">
-          {statusHint}
-        </p>
-      ) : null}
+        <ComposerDropZone
+          busy={busy}
+          onDropFiles={addFiles}
+          onPickFiles={() => inputRef.current?.click()}
+        />
 
-      <ComposerDropZone
-        busy={busy}
-        onDropFiles={addFiles}
-        onPickFiles={() => inputRef.current?.click()}
-      />
+        {files.length > 0 ? (
+          <ul className={styles.thumbStrip} aria-label="Uploaded media">
+            {files.map((file) => (
+              <li key={`${file.name}-${file.size}-${file.lastModified}`}>
+                <div className={styles.thumb}>
+                  <Thumbnail file={file} />
+                  <button
+                    type="button"
+                    className={styles.thumbRemove}
+                    onClick={() => removeFile(file)}
+                    disabled={busy}
+                    aria-label={`Remove ${file.name}`}
+                  >
+                    ×
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </section>
+
+      <section
+        className={`${styles.section} ${styles.briefSection}`}
+        aria-labelledby={briefLabelId}
+      >
+        <label className={styles.sectionTitle} id={briefLabelId} htmlFor={briefFieldId}>
+          Brief
+        </label>
+        <textarea
+          id={briefFieldId}
+          className={styles.briefInput}
+          value={brief}
+          onChange={(e) => onBriefChange(e.target.value)}
+          onKeyDown={onPromptKeyDown}
+          placeholder={placeholder}
+          disabled={busy}
+          rows={4}
+          aria-busy={busy}
+        />
+
+        {onlyMedia ? (
+          <p className={styles.inlineHint} role="status">
+            {outputMode === "video"
+              ? "Add a text document to generate a caption, or open Preview and use Analyze reel on your uploads."
+              : "Add a text document (.txt, .md, .pdf, or .docx) to generate a caption."}
+          </p>
+        ) : null}
+
+        {statusHint ? (
+          <p className={styles.statusHint} role="status">
+            {statusHint}
+          </p>
+        ) : null}
+      </section>
 
       <div className={styles.toolbar}>
         <div className={styles.toolbarLeft}>
@@ -235,38 +274,6 @@ export function StudioComposerCard({
           </button>
         </div>
 
-        <div className={styles.segmentWrap}>
-          <span className={styles.segmentLabel} id={`${promptId}-export-format`}>
-            Export format
-          </span>
-          <div
-            className={styles.segment}
-            role="group"
-            aria-labelledby={`${promptId}-export-format`}
-          >
-          <button
-            type="button"
-            className={styles.segmentBtn}
-            aria-pressed={mediaMode === "image"}
-            onClick={() => onMediaModeChange("image")}
-            disabled={busy}
-          >
-            <ImageIcon />
-            Image
-          </button>
-          <button
-            type="button"
-            className={styles.segmentBtn}
-            aria-pressed={mediaMode === "video"}
-            onClick={() => onMediaModeChange("video")}
-            disabled={busy}
-          >
-            <VideoIcon />
-            Reel
-          </button>
-          </div>
-        </div>
-
         <div className={styles.toolbarRight}>
           <button
             type="button"
@@ -279,12 +286,22 @@ export function StudioComposerCard({
           </button>
           <button
             type="button"
-            className={styles.submitBtn}
+            className={
+              submitIsReelCta
+                ? `${styles.submitBtn} ${styles.submitBtnReel}`
+                : `${styles.submitBtn} ${styles.submitBtnIcon}`
+            }
             onClick={onComposerSubmit}
             disabled={submitDisabled}
-            aria-label={busy ? "Working" : mediaMode === "video" ? "Make reel" : "Make caption"}
+            aria-label={
+              busy
+                ? "Working"
+                : submitIsReelCta
+                  ? "Make reel"
+                  : "Make caption"
+            }
           >
-            {mediaMode === "video" ? (
+            {submitIsReelCta ? (
               <span className={styles.submitLabel}>Make reel</span>
             ) : (
               <span className={styles.submitArrow} aria-hidden>
@@ -345,39 +362,14 @@ function ComposerDropZone({
       }}
       role="button"
       tabIndex={0}
-      aria-label="Drop files or click to add sources"
+      aria-label="Add media: clips, stills, audio, or documents"
     >
-      Drop images, video, or documents (max {MAX_SOURCE_FILES} files)
+      <span className={styles.dropTitle}>Drop media here</span>
+      <span className={styles.dropDetail}>
+        Clips, stills, and audio (MP3, M4A, WAV). Up to {MAX_SOURCE_FILES} files.
+        Documents add brief context.
+      </span>
     </div>
-  );
-}
-
-function ImageIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <rect x="4" y="5" width="16" height="14" rx="2" stroke="currentColor" strokeWidth="1.5" />
-      <circle cx="9" cy="10" r="1.5" fill="currentColor" />
-      <path
-        d="M6 17l4.5-4.5 3 3L18 11"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-function VideoIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <rect x="3" y="6" width="13" height="12" rx="2" stroke="currentColor" strokeWidth="1.5" />
-      <path
-        d="M16 10l5-3v10l-5-3v-4z"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-      />
-    </svg>
   );
 }
 

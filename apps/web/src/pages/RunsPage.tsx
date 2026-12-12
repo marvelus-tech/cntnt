@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { useAppSession } from "../hooks/useAppSession";
+import { ApiResponseError, fetchJson } from "../lib/fetchJson";
 import {
   posterStyleFromRunId,
   runCardBlurb,
@@ -25,7 +27,12 @@ interface ApiKeyItem {
 const SIGN_IN_HREF = "/sign-in";
 
 export function RunsPage() {
-  const [auth, setAuth] = useState<"loading" | "in" | "out">("loading");
+  const { session } = useAppSession();
+  const auth: "loading" | "in" | "out" = session.loading
+    ? "loading"
+    : session.authenticated
+      ? "in"
+      : "out";
   const [runs, setRuns] = useState<RunListItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -34,38 +41,32 @@ export function RunsPage() {
   const [newKeySecret, setNewKeySecret] = useState<string | null>(null);
   const navigate = useNavigate();
 
-  useEffect(() => {
-    void (async () => {
-      try {
-        const res = await fetch("/api/auth/session", { credentials: "include" });
-        const data = (await res.json()) as { authenticated?: boolean };
-        setAuth(data.authenticated ? "in" : "out");
-      } catch {
-        setAuth("out");
-      }
-    })();
-  }, []);
-
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/runs", { credentials: "include" });
-      const data = (await res.json()) as {
+      const { response, data } = await fetchJson<{
         runs?: RunListItem[];
         error?: string;
-      };
-      if (res.status === 401) {
-        setAuth("out");
+      }>("/api/runs", { credentials: "include" });
+
+      if (response.status === 401) {
         setRuns([]);
         return;
       }
-      if (!res.ok) {
+      if (!response.ok) {
         throw new Error(data.error ?? "Could not load your work");
       }
       setRuns(data.runs ?? []);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load your work");
+      const message =
+        e instanceof ApiResponseError
+          ? e.message
+          : e instanceof Error
+            ? e.message
+            : "Could not load your work";
+      setError(message);
+      setRuns([]);
     } finally {
       setLoading(false);
     }
@@ -74,22 +75,27 @@ export function RunsPage() {
   const loadKeys = useCallback(async () => {
     setKeysError(null);
     try {
-      const res = await fetch("/api/auth/keys", { credentials: "include" });
-      const data = (await res.json()) as {
+      const { response, data } = await fetchJson<{
         keys?: ApiKeyItem[];
         error?: string;
         hint?: string;
-      };
-      if (res.status === 401) return;
-      if (res.status === 503) {
+      }>("/api/auth/keys", { credentials: "include" });
+      if (response.status === 401) return;
+      if (response.status === 503) {
         setKeys([]);
         setKeysError(data.hint ?? data.error ?? "API keys unavailable");
         return;
       }
-      if (!res.ok) throw new Error(data.error ?? "Could not load keys");
+      if (!response.ok) throw new Error(data.error ?? "Could not load keys");
       setKeys((data.keys ?? []).filter((k) => !k.revokedAt));
     } catch (e) {
-      setKeysError(e instanceof Error ? e.message : "Could not load keys");
+      const message =
+        e instanceof ApiResponseError
+          ? e.message
+          : e instanceof Error
+            ? e.message
+            : "Could not load keys";
+      setKeysError(message);
     }
   }, []);
 
@@ -101,19 +107,27 @@ export function RunsPage() {
 
   async function createKey() {
     setNewKeySecret(null);
-    const res = await fetch("/api/auth/keys", {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: "agent" }),
-    });
-    const data = (await res.json()) as { secret?: string; error?: string };
-    if (!res.ok) {
-      setKeysError(data.error ?? "Could not create key");
-      return;
+    try {
+      const { response, data } = await fetchJson<{ secret?: string; error?: string }>(
+        "/api/auth/keys",
+        {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: "agent" }),
+        },
+      );
+      if (!response.ok) {
+        setKeysError(data.error ?? "Could not create key");
+        return;
+      }
+      setNewKeySecret(data.secret ?? null);
+      void loadKeys();
+    } catch (e) {
+      setKeysError(
+        e instanceof Error ? e.message : "Could not create key",
+      );
     }
-    setNewKeySecret(data.secret ?? null);
-    void loadKeys();
   }
 
   async function revokeKey(keyId: string) {
@@ -125,10 +139,16 @@ export function RunsPage() {
   }
 
   async function openRun(runId: string) {
-    const res = await fetch(`/api/runs/${runId}`, { credentials: "include" });
-    const data = (await res.json()) as { run?: { runId: string } };
-    if (!res.ok) return;
-    navigate(`/generate?runId=${encodeURIComponent(data.run?.runId ?? runId)}`);
+    try {
+      const { response, data } = await fetchJson<{ run?: { runId: string } }>(
+        `/api/runs/${encodeURIComponent(runId)}`,
+        { credentials: "include" },
+      );
+      if (!response.ok) return;
+      navigate(`/generate?runId=${encodeURIComponent(data.run?.runId ?? runId)}`);
+    } catch {
+      return;
+    }
   }
 
   function formatWhen(iso: string): string {

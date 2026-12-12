@@ -1,85 +1,52 @@
-import { useCallback, useEffect, useState } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
+import { useAppSession } from "../hooks/useAppSession";
 import styles from "./AppShell.module.css";
+import { ProfileMenu } from "./ProfileMenu";
 import { SiteFooter } from "./SiteFooter";
-
-interface SessionState {
-  email?: string;
-  loading: boolean;
-}
-
-async function fetchSession(): Promise<Pick<SessionState, "email">> {
-  const res = await fetch("/api/auth/session", { credentials: "include" });
-  const data = (await res.json()) as {
-    authenticated?: boolean;
-    email?: string;
-  };
-  const email =
-    res.ok && data.authenticated && data.email ? data.email : undefined;
-  return { email };
-}
-
-function useAppSession() {
-  const [session, setSession] = useState<SessionState>({ loading: true });
-
-  const reload = useCallback(async () => {
-    setSession({ loading: true });
-    try {
-      const { email } = await fetchSession();
-      setSession({ loading: false, email });
-    } catch {
-      setSession({ loading: false });
-    }
-  }, []);
-
-  useEffect(() => {
-    void reload();
-  }, [reload]);
-
-  const signOut = useCallback(async () => {
-    await fetch("/api/auth/session", {
-      method: "DELETE",
-      credentials: "include",
-    });
-    setSession({ loading: false, email: undefined });
-    window.location.assign("/");
-  }, []);
-
-  return { session, signOut };
-}
 
 type NavVariant = "home" | "default";
 
 interface AccountNavProps {
   variant: NavVariant;
-  session: SessionState;
+  email?: string;
+  loading: boolean;
+  authenticated: boolean;
   onSignOut: () => void;
 }
 
 /** Single auth-aware block: never show Your work and Sign in together. */
-function AccountNav({ variant, session, onSignOut }: AccountNavProps) {
+function AccountNav({
+  variant,
+  email,
+  loading,
+  authenticated,
+  onSignOut,
+}: AccountNavProps) {
   const isHome = variant === "home";
   const linkClass = isHome ? styles.linkHome : styles.navLink;
-  const signedInClass = isHome ? styles.signedInHome : styles.signedIn;
-  const signOutClass = isHome ? styles.linkHome : styles.signOut;
 
-  if (session.loading) {
+  if (loading) {
     return <span className={linkClass}>…</span>;
   }
 
-  if (session.email) {
+  if (authenticated && email) {
     return (
       <>
         <Link className={linkClass} to="/runs">
           Your work
         </Link>
-        <span className={signedInClass} title={session.email}>
-          {session.email}
-        </span>
-        <button type="button" className={signOutClass} onClick={onSignOut}>
-          Sign out
-        </button>
+        <ProfileMenu email={email} onSignOut={onSignOut} variant={variant} />
       </>
+    );
+  }
+
+  if (authenticated) {
+    return (
+      <ProfileMenu
+        email="Signed in"
+        onSignOut={onSignOut}
+        variant={variant}
+      />
     );
   }
 
@@ -110,7 +77,9 @@ export function AppShell() {
           <nav className={styles.navHomeEnd} aria-label="Account">
             <AccountNav
               variant="home"
-              session={session}
+              email={session.email}
+              loading={session.loading}
+              authenticated={session.authenticated}
               onSignOut={handleSignOut}
             />
           </nav>
@@ -121,12 +90,11 @@ export function AppShell() {
             Soshl
           </Link>
           <nav className={styles.nav} aria-label="Account">
-            <a className={styles.navLink} href="/#faq">
-              FAQ
-            </a>
             <AccountNav
               variant="default"
-              session={session}
+              email={session.email}
+              loading={session.loading}
+              authenticated={session.authenticated}
               onSignOut={handleSignOut}
             />
           </nav>

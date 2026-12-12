@@ -7,7 +7,7 @@ import {
   type PlatformOutput,
   type StylePack,
 } from "@cntnt/pipeline";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { CaptionStack } from "../components/CaptionStack";
 import { DropboxConnect } from "../components/DropboxConnect";
@@ -20,13 +20,12 @@ import {
 } from "../components/StudioProgress";
 import { StudioCanvas } from "../components/StudioCanvas";
 import { StudioCoachMark } from "../components/StudioCoachMark";
-import {
-  StudioComposerCard,
-  type ComposerMediaMode,
-} from "../components/StudioComposerCard";
+import { useStudioCoach } from "../hooks/useStudioCoach";
+import { StudioComposerCard } from "../components/StudioComposerCard";
 import {
   hasDocumentSources,
   hasReelMediaSources,
+  inferComposerOutputMode,
 } from "../lib/studioSourceFiles";
 import { generateViaApi } from "../lib/api/generateClient";
 import {
@@ -61,6 +60,7 @@ function computeActiveStep(
 }
 
 export function GeneratePage() {
+  const { coachVisible, dismiss: dismissCoach } = useStudioCoach();
   const [searchParams, setSearchParams] = useSearchParams();
   const [files, setFiles] = useState<File[]>([]);
   const [brief, setBrief] = useState("");
@@ -76,7 +76,6 @@ export function GeneratePage() {
   const [draftBanner, setDraftBanner] = useState<{
     savedAt: string;
   } | null>(null);
-  const [mediaMode, setMediaMode] = useState<ComposerMediaMode>("video");
   const [preparingReel, setPreparingReel] = useState(false);
   const [persistingReel, setPersistingReel] = useState(false);
   const copyFocusRef = useRef<(() => void) | null>(null);
@@ -93,6 +92,8 @@ export function GeneratePage() {
 
   const activeStep = computeActiveStep(files, brief, busy, result);
   const reelState: ReelStepState = result?.recipe ? "available" : "locked";
+  const outputMode = useMemo(() => inferComposerOutputMode(files), [files]);
+  const reelMediaReady = outputMode === "video" && hasReelMediaSources(files);
 
   useEffect(() => {
     const t = window.setInterval(() => {
@@ -368,11 +369,7 @@ export function GeneratePage() {
           setVariantIndex(0);
         }
         window.setTimeout(() => copyFocusRef.current?.(), 100);
-        if (
-          mediaMode === "video" &&
-          hasReelMediaSources(files) &&
-          out.recipe
-        ) {
+        if (reelMediaReady && out.recipe) {
           await runAnalyzeReel({ runId: out.runId, recipe: out.recipe });
         } else if (out.recipe) {
           document.getElementById("reel")?.scrollIntoView({ behavior: "smooth" });
@@ -386,7 +383,7 @@ export function GeneratePage() {
         setRegenerating(false);
       }
     },
-    [brief, files, loadStylePack, mediaMode, runAnalyzeReel],
+    [brief, files, loadStylePack, reelMediaReady, runAnalyzeReel],
   );
 
   async function onGenerate() {
@@ -456,32 +453,48 @@ export function GeneratePage() {
   return (
     <StudioCanvas>
       <div className={styles.studio}>
-        {draftBanner ? (
-          <div className={styles.draftBanner} role="status">
-            <span>
-              Resume draft from{" "}
-              {new Date(draftBanner.savedAt).toLocaleString("en-AU", {
-                dateStyle: "medium",
-                timeStyle: "short",
-              })}
-            </span>
-            <button type="button" className={styles.draftBtn} onClick={resumeDraft}>
-              Resume draft
-            </button>
-            <button type="button" className={styles.draftDismiss} onClick={dismissDraft}>
-              Dismiss
-            </button>
-          </div>
-        ) : null}
+        <div className={styles.ephemeralStack}>
+          {draftBanner ? (
+            <div
+              className={styles.draftBanner}
+              role="status"
+              aria-live="polite"
+            >
+              <span className={styles.draftIcon} aria-hidden>
+                ↺
+              </span>
+              <p className={styles.draftText}>
+                Saved draft ·{" "}
+                {new Date(draftBanner.savedAt).toLocaleString("en-AU", {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                })}
+              </p>
+              <button type="button" className={styles.draftBtn} onClick={resumeDraft}>
+                Resume
+              </button>
+              <button
+                type="button"
+                className={styles.draftDismiss}
+                onClick={dismissDraft}
+                aria-label="Dismiss draft banner"
+              >
+                ×
+              </button>
+            </div>
+          ) : null}
+        </div>
 
-        <header className={styles.top}>
-          <div>
-            <h1 className={styles.title}>Studio</h1>
-            <p className={styles.sub}>
-              Add clips, stills, or audio, set your brief, preview the house-style
-              reel, and export MP4 when you approve.
-            </p>
-          </div>
+        <header className={styles.pageHead}>
+          <h1 className={styles.title}>Studio</h1>
+          <p className={styles.sub}>
+            {coachVisible
+              ? "Turn your media into a house-style reel."
+              : "Add clips, stills, or audio, set your brief, preview the edit, and export MP4 when you approve."}
+          </p>
+        </header>
+
+        <div className={styles.stepperBand} aria-label="Workflow progress">
           <StudioProgress
             activeStep={activeStep}
             reelState={reelState}
@@ -490,14 +503,17 @@ export function GeneratePage() {
             onDesktopStepSelect={goToStep}
             canAdvanceFromStep1={files.length > 0}
             hasResult={Boolean(result)}
+            hideEyebrow={coachVisible}
           />
-        </header>
+        </div>
 
-        <StudioCoachMark />
+        {coachVisible ? (
+          <StudioCoachMark onDismiss={dismissCoach} />
+        ) : null}
 
         <div className={styles.workspace}>
           <section
-            className={`${styles.columnSources} ${mobileStep !== 1 ? styles.hideMobile : ""}`}
+            className={`${styles.panelCompose} ${styles.columnSources} ${mobileStep !== 1 ? styles.hideMobile : ""}`}
           >
             <h2 id="sources-heading" className="sr-only">
               Sources
@@ -508,10 +524,9 @@ export function GeneratePage() {
               brief={brief}
               onBriefChange={setBrief}
               onSubmit={() => void onGenerate()}
+              onAnalyzeReel={() => void runAnalyzeReel()}
               busy={busy || regenerating}
               placeholder={`e.g. ${BRIEF_EXAMPLES[exampleIdx]}`}
-              mediaMode={mediaMode}
-              onMediaModeChange={setMediaMode}
               hasDraft={Boolean(draftBanner)}
               onDraftsAction={resumeDraft}
             />
@@ -522,8 +537,13 @@ export function GeneratePage() {
           </section>
 
           <section
-            className={`${styles.columnOutput} ${mobileStep === 1 ? styles.hideMobile : ""}`}
+            className={`${styles.panelPreview} ${styles.columnOutput} ${mobileStep === 1 ? styles.hideMobile : ""}`}
+            aria-labelledby="studio-preview-heading"
           >
+            <h2 className={styles.previewHeading} id="studio-preview-heading">
+              Preview
+            </h2>
+            <div className={styles.previewBody}>
             <div
               className={`${styles.floatCard} ${styles.angleCard} ${mobileStep === 2 ? styles.angleShowMobile : styles.angleHideMobile}`}
             >
@@ -558,16 +578,10 @@ export function GeneratePage() {
             />
 
             <ReelExportCard
-              locked={
-                mediaMode === "video" && hasReelMediaSources(files)
-                  ? false
-                  : !result?.recipe
-              }
+              locked={reelMediaReady ? false : !result?.recipe}
               recipe={displayResult?.recipe ?? result?.recipe}
-              className={reelMobileClass}
-              canAnalyzeReel={
-                mediaMode === "video" && hasReelMediaSources(files)
-              }
+              className={`${reelMobileClass ?? ""} ${activeStep < 4 ? styles.exportSubordinate : ""}`.trim()}
+              canAnalyzeReel={reelMediaReady}
               analyzingReel={preparingReel}
               onAnalyzeReel={() => void runAnalyzeReel()}
               onTogglePhraseApproved={onTogglePhraseApproved}
@@ -577,6 +591,7 @@ export function GeneratePage() {
               onExportTierChange={onExportTierChange}
               reelReviewBusy={persistingReel}
             />
+            </div>
           </section>
         </div>
 

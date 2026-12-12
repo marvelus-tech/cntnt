@@ -1,46 +1,47 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { parseSessionCookie } from "../_lib/authSession.js";
 import { getRun, listRuns } from "../_lib/runHistory.js";
-
-function runIdFromQuery(
-  query: VercelRequest["query"],
-): string | undefined {
-  const raw = query.path;
-  if (raw == null || (Array.isArray(raw) && raw.length === 0)) {
-    return undefined;
-  }
-  if (typeof raw === "string") return raw;
-  return raw[0];
-}
+import {
+  runIdFromSegments,
+  runsPathSegments,
+} from "../_lib/runRoutes.js";
 
 export default async function handler(
   req: VercelRequest,
   res: VercelResponse,
 ): Promise<void> {
-  if (req.method !== "GET") {
-    res.setHeader("Allow", "GET");
-    res.status(405).json({ error: "Method not allowed" });
-    return;
-  }
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
 
-  const session = parseSessionCookie(req, process.env);
-  if (!session) {
-    res.status(401).json({ error: "Sign in required" });
-    return;
-  }
+  try {
+    if (req.method !== "GET") {
+      res.setHeader("Allow", "GET");
+      res.status(405).json({ error: "Method not allowed" });
+      return;
+    }
 
-  const runId = runIdFromQuery(req.query);
-  if (!runId) {
-    const runs = await listRuns(session.userId, process.env);
-    res.status(200).json({ runs });
-    return;
-  }
+    const session = parseSessionCookie(req, process.env);
+    if (!session) {
+      res.status(401).json({ error: "Sign in required" });
+      return;
+    }
 
-  const run = await getRun(session.userId, runId, process.env);
-  if (!run) {
-    res.status(404).json({ error: "Run not found" });
-    return;
-  }
+    const segments = runsPathSegments(req.query, req.url);
+    const runId = runIdFromSegments(segments);
+    if (!runId) {
+      const runs = await listRuns(session.userId, process.env);
+      res.status(200).json({ runs });
+      return;
+    }
 
-  res.status(200).json({ run });
+    const run = await getRun(session.userId, runId, process.env);
+    if (!run) {
+      res.status(404).json({ error: "Run not found" });
+      return;
+    }
+
+    res.status(200).json({ run });
+  } catch (error) {
+    console.error("GET /api/runs failed", error);
+    res.status(500).json({ error: "Could not load your work" });
+  }
 }
