@@ -4,11 +4,16 @@ export {
   HOUSE_AUDIO_PRESETS,
   HOUSE_RNNOISE_MODEL_FILES,
   HOUSE_VOICE_STAGE1_WINDOWS,
+  HOUSE_VOICE_STAGE3_COMPRESSOR_FILTER,
+  HOUSE_VOICE_STAGE3_TARGET_LUFS,
   HOUSE_VOICE_V2_MASTER_FILTER,
   buildHouseVoiceStage1Filter,
+  houseAudioStages23Enabled,
   houseVoiceTakeVariant,
+  parseHouseVoiceAudioReports,
   resolveHouseAudioPreset,
   type HouseAudioPreset,
+  type HouseVoiceAudioProcessReport,
   type HouseVoiceTakeVariant,
 } from "./houseAudio.js";
 export {

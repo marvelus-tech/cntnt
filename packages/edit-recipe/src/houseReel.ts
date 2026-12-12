@@ -22,6 +22,14 @@ export const houseBrandSchema = z.object({
   fontContrast: z.string().default("Instrument Serif Italic"),
 });
 
+export const houseVoiceAudioProcessSchema = z.object({
+  stage1: z.boolean().optional(),
+  stage2: z.boolean().optional(),
+  stage3: z.boolean().optional(),
+  outroBandErrorDb: z.number().optional(),
+  notes: z.array(z.string()).optional(),
+});
+
 export const voiceSourceSchema = z.object({
   id: z.string().min(1),
   file: z.string().min(1),
@@ -30,6 +38,8 @@ export const voiceSourceSchema = z.object({
   /** 48 kHz mono WAV after ingest (blob URL or worker path). */
   extractWavUrl: z.string().url().optional(),
   extractStatus: z.enum(["planned", "ready", "queued", "stub"]).optional(),
+  /** Stages 1–3 processing report when Modal scipy pipeline ran. */
+  audioProcess: houseVoiceAudioProcessSchema.optional(),
 });
 
 export const clipSourceSchema = z.object({

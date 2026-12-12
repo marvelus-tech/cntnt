@@ -29,6 +29,7 @@ export {
   type TranscribeResult,
   type TranscribeWord,
 } from "./reel/transcribe.js";
+export { applyHouseVoiceAudioReports } from "./reel/houseVoiceAudioReports.js";
 export {
   prepareHouseReel,
   mergeHouseProjectIntoRecipe,

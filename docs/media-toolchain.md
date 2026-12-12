@@ -28,7 +28,9 @@ House-style reels: see [reel-house-reference.md](./reel-house-reference.md).
 
 **House audio v2 (phase 5):** New prepares default to `audio.preset: soshl_house_voice_v2`. Stage 1 (reference §8.1) runs on **48 kHz mono extract** when `ffmpeg` exposes `arnndn` and RNNoise weights are on disk (`CNTNT_RNNOISE_MODELS_DIR`, default `/opt/cntnt/rnnoise-models` on Modal). Main vs outro take chains differ (`bd.rnnn` only vs `bd` + `sh.rnnn`). Final mux uses `loudnorm` + `alimiter` from `soshl_house_voice_v2.ffgraph`. Roll back with `SOSHL_HOUSE_AUDIO_PRESET=v1` (Vercel env or Modal secret).
 
-**Out of scope (phase 1):** scipy tone-match / phrase assembly stages §8.2–8.4; pixel-perfect Pillow port.
+**House audio stages 2–3 (phase 6):** Modal `process_house_voice_stages23` / HTTP `house_voice_stages23_web` run scipy LTAS tone match (main room cut + air rolloff; outro matched to main §8.2) then de-ess, **-20 LUFS** leveling, and ffmpeg `acompressor` §8.3 (`apps/render-worker/house_audio_dsp.py`). Disable with `HOUSE_AUDIO_STAGES_23=0` or v1 preset. Pass reports into `POST /api/media/house/prepare` as `audioReports` to store on `houseProject.sources.voice[].audioProcess`. Extract response includes `stages23Available`.
+
+**Out of scope (phase 6):** phrase assembly / room tone bed (reference §8.4+); pixel-perfect Pillow port.
 
 Vercel **cannot** run FFmpeg or long Remotion renders (timeout, no native FFmpeg). All MP4 export goes through Modal.
 
