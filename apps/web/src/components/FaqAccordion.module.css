@@ -104,16 +104,11 @@
 .panelInner {
   overflow: hidden;
   min-height: 0;
-  display: grid;
-  gap: 1.75rem;
   padding-bottom: 1.75rem;
 }
 
 @media (min-width: 900px) {
   .panelInner {
-    grid-template-columns: 1fr minmax(0, 1.05fr);
-    align-items: start;
-    gap: 2.5rem;
     padding-bottom: 2.25rem;
   }
 }
@@ -130,18 +125,6 @@
 
 .copy p:last-child {
   margin-bottom: 0;
-}
-
-.figure {
-  margin: 0;
-}
-
-.image {
-  display: block;
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  object-fit: cover;
-  border-radius: 28px;
 }
 
 .ctaRow {
