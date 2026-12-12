@@ -12,6 +12,7 @@ export interface CutListRow {
   kind: PhraseEdl["kind"];
   text: string;
   approved: boolean;
+  cutHint?: string;
 }
 
 export interface BuildCutListOptions {
@@ -42,6 +43,7 @@ export function buildCutListFromPhrases(
     kind: p.kind,
     text: p.text,
     approved: p.approved,
+    cutHint: p.cutHint,
   }));
 }
 

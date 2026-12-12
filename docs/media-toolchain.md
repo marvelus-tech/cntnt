@@ -16,6 +16,8 @@ Short-form vertical video for Soshl: structured **EditRecipe** JSON, in-browser 
 
 House-style reels: see [reel-house-reference.md](./reel-house-reference.md).
 
+**House cut intelligence (phase 9):** `prepareHouseReel` builds phrases with **energy-primary** source in/out when 48 kHz mono WAV is available (`computeEnergyRegionsAdaptive`: 20 ms RMS, merged gaps, min length). Whisper words label display text and caption timing only; vo_pipeline-style filler/stammer rules and 0.35 s phrase splits apply. Each phrase may carry `cutHint` for Studio. Phrase order is never auto-reordered.
+
 **Prepare flow (phase 3):** Studio sends upload **names, mime types, and base64 bytes** for audio/video on `POST /api/media/house/prepare`. The pipeline probes media, runs **48 kHz mono extract** when `ffmpeg` is available (local dev or Modal `extract_audio_48k`), stores `extractWavUrl` on voice rows when Blob is configured, transcribes with **xAI** (`XAI_API_KEY`, multipart upload) when bytes are present, else a **deterministic stub** (no key or `vercel dev` without uploads). Naive **shot pairing** fills `houseProject.shots` when multiple clips are uploaded. Phrase approve/reorder edits persist via `POST /api/media/house/prepare` with `persistOnly: true` into the run recipe through `updateRun` (same route as prepare to stay within Vercel Hobby serverless function limits).
 
 **Local transcribe stub:** Without `XAI_API_KEY`, or when prepare is called without inline audio bytes, transcription stays on the stub provider so CI and offline UI demos stay green.

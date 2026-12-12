@@ -25,7 +25,12 @@ import { buildCutListFromPhrases, type CutListRow } from "./cutList.js";
 import { planAudioExtract, probeMediaMetadata, type MediaIngestPlan, type MediaProbeResult } from "./mediaIngest.js";
 import { mergeHouseProjectIntoRecipe } from "./mergeHouseRecipe.js";
 import { pairShotsToPhrases } from "./pairShots.js";
-import { buildPhrasesFromTranscript } from "./phrasesFromTranscript.js";
+import { computeEnergyRegionsAdaptive } from "./energyRegions.js";
+import {
+  buildPhrasesFromEnergyTranscript,
+  buildPhrasesFromTranscript,
+} from "./phrasesFromTranscript.js";
+import { decodeMonoWavToFloat32 } from "./wavSamples.js";
 import {
   createTranscribeProvider,
   transcribeVoiceTake,
@@ -326,10 +331,22 @@ export async function prepareHouseReel(
       provider,
     );
     transcribe.push(result);
-    const takePhrases = buildPhrasesFromTranscript(result.words, {
-      takeId: v.id,
-      hookPhraseCount: v.id === "main" ? 3 : 0,
-    });
+    const wavBytes = audioBytesByPath.get(wavPath);
+    const mono = wavBytes ? decodeMonoWavToFloat32(wavBytes) : undefined;
+    const regions = mono
+      ? computeEnergyRegionsAdaptive(mono.samples, mono.sampleRate)
+      : undefined;
+    const energyRegions =
+      regions && regions.length > 0 ? regions : undefined;
+    const takePhrases = energyRegions
+      ? buildPhrasesFromEnergyTranscript(result.words, energyRegions, {
+          takeId: v.id,
+          hookPhraseCount: v.id === "main" ? 3 : 0,
+        })
+      : buildPhrasesFromTranscript(result.words, {
+          takeId: v.id,
+          hookPhraseCount: v.id === "main" ? 3 : 0,
+        });
     if (v.id === "outro") {
       for (const p of takePhrases) {
         phrases.push({ ...p, kind: "outro" });

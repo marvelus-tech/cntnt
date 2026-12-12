@@ -87,6 +87,8 @@ export const phraseEdlSchema = z.object({
   kind: phraseKindSchema,
   /** Creator approved this phrase for assembly (no auto-reorder). */
   approved: z.boolean().default(false),
+  /** Studio hint for how this cut was proposed (energy, fillers, gaps). */
+  cutHint: z.string().max(160).optional(),
 });
 
 export const shotSchema = z.discriminatedUnion("type", [
