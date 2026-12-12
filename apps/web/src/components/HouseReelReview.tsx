@@ -6,9 +6,17 @@ import styles from "./HouseReelReview.module.css";
 interface HouseReelReviewProps {
   project: HouseReelProject;
   className?: string;
+  /** When set, phrase approval toggles call back (Studio can persist on run). */
+  onToggleApproved?: (phraseId: string, approved: boolean) => void;
+  busy?: boolean;
 }
 
-export function HouseReelReview({ project, className }: HouseReelReviewProps) {
+export function HouseReelReview({
+  project,
+  className,
+  onToggleApproved,
+  busy = false,
+}: HouseReelReviewProps) {
   const rows = useMemo(() => cutListRows(project.phrases), [project.phrases]);
 
   return (
@@ -54,7 +62,25 @@ export function HouseReelReview({ project, className }: HouseReelReviewProps) {
                         {row.outputStart.toFixed(2)}–{row.outputEnd.toFixed(2)}
                       </td>
                       <td>{row.kind}</td>
-                      <td>{row.approved ? "✓" : "—"}</td>
+                      <td>
+                        {onToggleApproved ? (
+                          <button
+                            type="button"
+                            className={styles.approveBtn}
+                            disabled={busy}
+                            aria-pressed={row.approved}
+                            onClick={() =>
+                              onToggleApproved(row.id, !row.approved)
+                            }
+                          >
+                            {row.approved ? "Approved" : "Approve"}
+                          </button>
+                        ) : row.approved ? (
+                          "Yes"
+                        ) : (
+                          "No"
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

@@ -1,5 +1,5 @@
-import type { HouseReelProject } from "@cntnt/edit-recipe";
-import { parseHouseReelProject } from "@cntnt/edit-recipe";
+import type { EditRecipe } from "@cntnt/edit-recipe";
+import { parseEditRecipe } from "@cntnt/edit-recipe";
 import type { GenerateResult, PlatformOutput, StylePack } from "@cntnt/pipeline";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -18,14 +18,17 @@ import {
   StudioComposerCard,
   type ComposerMediaMode,
 } from "../components/StudioComposerCard";
-import { hasDocumentSources } from "../lib/studioSourceFiles";
+import {
+  hasDocumentSources,
+  hasReelMediaSources,
+} from "../lib/studioSourceFiles";
 import { generateViaApi } from "../lib/api/generateClient";
+import { prepareHouseReelViaApi } from "../lib/api/housePrepareClient";
 import {
   clearStudioDraft,
   loadStudioDraft,
   saveStudioDraft,
 } from "../lib/studioDraft";
-import { HouseReelReview } from "../components/HouseReelReview";
 import styles from "./GeneratePage.module.css";
 
 const BRIEF_EXAMPLES = [
@@ -65,7 +68,7 @@ export function GeneratePage() {
     savedAt: string;
   } | null>(null);
   const [mediaMode, setMediaMode] = useState<ComposerMediaMode>("video");
-  const [houseDemo, setHouseDemo] = useState<HouseReelProject | null>(null);
+  const [preparingReel, setPreparingReel] = useState(false);
   const copyFocusRef = useRef<(() => void) | null>(null);
   const runLoadedRef = useRef(false);
 
@@ -86,20 +89,6 @@ export function GeneratePage() {
     }, 8000);
     return () => window.clearInterval(t);
   }, []);
-
-  useEffect(() => {
-    if (mediaMode !== "video") return;
-    void (async () => {
-      try {
-        const res = await fetch("/house-fixtures/demo-edl.json");
-        if (!res.ok) return;
-        const json = (await res.json()) as unknown;
-        setHouseDemo(parseHouseReelProject(json));
-      } catch {
-        /* optional demo */
-      }
-    })();
-  }, [mediaMode]);
 
   useEffect(() => {
     const stepParam = searchParams.get("step");
@@ -164,6 +153,67 @@ export function GeneratePage() {
     return () => window.clearTimeout(t);
   }, [brief, files, stylePack, result]);
 
+  const mergeRecipe = useCallback((nextRecipe: EditRecipe) => {
+    setResult((prev) =>
+      prev
+        ? { ...prev, recipe: nextRecipe }
+        : {
+            runId: `local_${Date.now()}`,
+            model: "house-prepare",
+            outputs: [],
+            retrievalIds: [],
+            stub: true,
+            recipe: nextRecipe,
+          },
+    );
+  }, []);
+
+  const runAnalyzeReel = useCallback(
+    async (opts?: { runId?: string; recipe?: EditRecipe }) => {
+      if (!hasReelMediaSources(files)) {
+        setError("Upload video or audio to analyze the reel");
+        return;
+      }
+      setPreparingReel(true);
+      setError(null);
+      try {
+        const prepared = await prepareHouseReelViaApi(files, {
+          runId: opts?.runId ?? result?.runId,
+          recipe: opts?.recipe ?? result?.recipe,
+          brief,
+        });
+        mergeRecipe(prepared.recipe);
+        setMobileStep(4);
+        document.getElementById("reel")?.scrollIntoView({ behavior: "smooth" });
+      } catch (e) {
+        setError(
+          e instanceof Error ? e.message : "Reel analysis failed. Try again.",
+        );
+      } finally {
+        setPreparingReel(false);
+      }
+    },
+    [brief, files, mergeRecipe, result?.recipe, result?.runId],
+  );
+
+  const onTogglePhraseApproved = useCallback(
+    (phraseId: string, approved: boolean) => {
+      const recipe = result?.recipe;
+      const project = recipe?.houseProject;
+      if (!recipe || !project) return;
+      const phrases = project.phrases.map((p) =>
+        p.id === phraseId ? { ...p, approved } : p,
+      );
+      mergeRecipe(
+        parseEditRecipe({
+          ...recipe,
+          houseProject: { ...project, phrases },
+        }),
+      );
+    },
+    [mergeRecipe, result?.recipe],
+  );
+
   const runGenerate = useCallback(
     async (isRegenerate: boolean) => {
       setError(null);
@@ -191,7 +241,13 @@ export function GeneratePage() {
           setVariantIndex(0);
         }
         window.setTimeout(() => copyFocusRef.current?.(), 100);
-        if (out.recipe) {
+        if (
+          mediaMode === "video" &&
+          hasReelMediaSources(files) &&
+          out.recipe
+        ) {
+          await runAnalyzeReel({ runId: out.runId, recipe: out.recipe });
+        } else if (out.recipe) {
           document.getElementById("reel")?.scrollIntoView({ behavior: "smooth" });
         }
       } catch (e) {
@@ -203,7 +259,7 @@ export function GeneratePage() {
         setRegenerating(false);
       }
     },
-    [brief, files, loadStylePack],
+    [brief, files, loadStylePack, mediaMode, runAnalyzeReel],
   );
 
   async function onGenerate() {
@@ -374,20 +430,20 @@ export function GeneratePage() {
               }
             />
 
-            {mediaMode === "video" &&
-            (displayResult?.recipe?.houseProject ?? houseDemo) ? (
-              <HouseReelReview
-                project={
-                  (displayResult?.recipe?.houseProject ?? houseDemo)!
-                }
-                className={mobileStep === 1 ? styles.hideMobile : undefined}
-              />
-            ) : null}
-
             <ReelExportCard
-              locked={!result?.recipe}
+              locked={
+                mediaMode === "video" && hasReelMediaSources(files)
+                  ? false
+                  : !result?.recipe
+              }
               recipe={displayResult?.recipe ?? result?.recipe}
               className={reelMobileClass}
+              canAnalyzeReel={
+                mediaMode === "video" && hasReelMediaSources(files)
+              }
+              analyzingReel={preparingReel}
+              onAnalyzeReel={() => void runAnalyzeReel()}
+              onTogglePhraseApproved={onTogglePhraseApproved}
             />
           </section>
         </div>
