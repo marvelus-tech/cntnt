@@ -81,11 +81,12 @@ export async function persistHouseProjectViaApi(
     cutListApproved?: boolean;
   },
 ): Promise<HousePrepareResponse> {
-  const res = await fetch("/api/media/house/project", {
+  const res = await fetch("/api/media/house/prepare", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "include",
     body: JSON.stringify({
+      persistOnly: true,
       runId,
       recipe,
       ...patch,
