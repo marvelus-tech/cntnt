@@ -8,4 +8,4 @@ dist/
 coverage/
 .turbo
 *.tsbuildinfo
-api/**/*.ts.off
+api/**/*.bundle.js
