@@ -29,6 +29,15 @@ const SIGN_IN_HREF = "/sign-in";
 /** List URL hits the catch-all segment; bare `/api/runs` is not routed on Vercel. */
 const RUNS_LIST_API = "/api/runs/_index";
 
+/** Never surface deploy/SQL hints from the API on a user-facing page. */
+function userFacingKeysError(message: string | undefined): string {
+  if (!message?.trim()) return "API keys are temporarily unavailable.";
+  if (/postgres|001_agent_api|vercel postgres/i.test(message)) {
+    return "API keys are temporarily unavailable.";
+  }
+  return message;
+}
+
 export function RunsPage() {
   const { session } = useAppSession();
   const auth: "loading" | "in" | "out" = session.loading
@@ -41,6 +50,8 @@ export function RunsPage() {
   const [loading, setLoading] = useState(true);
   const [keys, setKeys] = useState<ApiKeyItem[]>([]);
   const [keysError, setKeysError] = useState<string | null>(null);
+  /** Hide the keys panel until Postgres-backed keys are available (no infra empty state). */
+  const [keysPanelReady, setKeysPanelReady] = useState(false);
   const [newKeySecret, setNewKeySecret] = useState<string | null>(null);
   const navigate = useNavigate();
 
@@ -91,19 +102,21 @@ export function RunsPage() {
       if (response.status === 401) return;
       if (response.status === 503) {
         setKeys([]);
-        setKeysError(data.hint ?? data.error ?? "API keys unavailable");
+        setKeysPanelReady(false);
         return;
       }
       if (!response.ok) throw new Error(data.error ?? "Could not load keys");
+      setKeysPanelReady(true);
       setKeys((data.keys ?? []).filter((k) => !k.revokedAt));
     } catch (e) {
-      const message =
+      const raw =
         e instanceof ApiResponseError
           ? e.message
           : e instanceof Error
             ? e.message
             : "Could not load keys";
-      setKeysError(message);
+      setKeysPanelReady(false);
+      setKeysError(userFacingKeysError(raw));
     }
   }, []);
 
@@ -126,14 +139,21 @@ export function RunsPage() {
         },
       );
       if (!response.ok) {
-        setKeysError(data.error ?? "Could not create key");
+        if (response.status === 503) {
+          setKeysPanelReady(false);
+          setKeysError(null);
+          return;
+        }
+        setKeysError(userFacingKeysError(data.error ?? "Could not create key"));
         return;
       }
       setNewKeySecret(data.secret ?? null);
       void loadKeys();
     } catch (e) {
       setKeysError(
-        e instanceof Error ? e.message : "Could not create key",
+        userFacingKeysError(
+          e instanceof Error ? e.message : "Could not create key",
+        ),
       );
     }
   }
@@ -312,41 +332,45 @@ export function RunsPage() {
         </ul>
       </section>
 
-      <details className={styles.keys}>
-        <summary className={styles.keysSummary}>Agent API keys</summary>
-        <p className={styles.muted}>
-          Bearer keys for POST /api/generate. Platform holds model keys; you use
-          Soshl API keys (soshl_ prefix).
-        </p>
-        {keysError ? (
-          <p className={styles.muted}>{keysError}</p>
-        ) : (
-          <button type="button" className={styles.keyBtn} onClick={() => void createKey()}>
-            Create key
-          </button>
-        )}
-        {newKeySecret ? (
-          <p className={styles.secret} role="status">
-            Copy now: <code>{newKeySecret}</code>
+      {keysPanelReady ? (
+        <details className={styles.keys}>
+          <summary className={styles.keysSummary}>Agent API keys</summary>
+          <p className={styles.muted}>
+            Bearer keys for POST /api/generate. Platform holds model keys; you use
+            Soshl API keys (soshl_ prefix).
           </p>
-        ) : null}
-        <ul className={styles.keyList}>
-          {keys.map((k) => (
-            <li key={k.id} className={styles.keyRow}>
-              <span>
-                {k.name} · …{k.keyPrefix}
-              </span>
-              <button
-                type="button"
-                className={styles.revoke}
-                onClick={() => void revokeKey(k.id)}
-              >
-                Revoke
-              </button>
-            </li>
-          ))}
-        </ul>
-      </details>
+          {keysError ? (
+            <p className={styles.muted} role="alert">
+              {keysError}
+            </p>
+          ) : (
+            <button type="button" className={styles.keyBtn} onClick={() => void createKey()}>
+              Create key
+            </button>
+          )}
+          {newKeySecret ? (
+            <p className={styles.secret} role="status">
+              Copy now: <code>{newKeySecret}</code>
+            </p>
+          ) : null}
+          <ul className={styles.keyList}>
+            {keys.map((k) => (
+              <li key={k.id} className={styles.keyRow}>
+                <span>
+                  {k.name} · …{k.keyPrefix}
+                </span>
+                <button
+                  type="button"
+                  className={styles.revoke}
+                  onClick={() => void revokeKey(k.id)}
+                >
+                  Revoke
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
     </section>
   );
 }
