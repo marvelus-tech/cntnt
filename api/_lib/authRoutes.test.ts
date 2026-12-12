@@ -1,8 +1,10 @@
-import { describe, it } from "node:test";
+import { describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
+import type { VercelRequest, VercelResponse } from "@vercel/node";
 import {
   authPathSegments,
   authPathSegmentsFromUrl,
+  handleMagicLink,
 } from "./authRoutes.js";
 
 describe("authPathSegmentsFromUrl", () => {
@@ -38,5 +40,107 @@ describe("authPathSegments", () => {
       authPathSegments({}, "/api/auth/magic-link"),
       ["magic-link"],
     );
+  });
+});
+
+function mockRes(): VercelResponse & {
+  statusCode: number;
+  jsonBody: unknown;
+} {
+  const state = { statusCode: 0, jsonBody: undefined as unknown };
+  return {
+    get statusCode() {
+      return state.statusCode;
+    },
+    get jsonBody() {
+      return state.jsonBody;
+    },
+    status(code: number) {
+      state.statusCode = code;
+      return this as VercelResponse;
+    },
+    json(data: unknown) {
+      state.jsonBody = data;
+      return this as VercelResponse;
+    },
+    setHeader: () => this as VercelResponse,
+  } as VercelResponse & { statusCode: number; jsonBody: unknown };
+}
+
+describe("handleMagicLink POST", () => {
+  const saved = {
+    NODE_ENV: process.env.NODE_ENV,
+    AUTH_EMAIL_API_KEY: process.env.AUTH_EMAIL_API_KEY,
+    AUTH_EMAIL_FROM: process.env.AUTH_EMAIL_FROM,
+    AUTH_SESSION_SECRET: process.env.AUTH_SESSION_SECRET,
+    APP_URL: process.env.APP_URL,
+  };
+
+  function restoreEnv() {
+    for (const [key, val] of Object.entries(saved)) {
+      if (val === undefined) delete process.env[key];
+      else process.env[key] = val;
+    }
+  }
+
+  it("returns 501 in production when email env is missing", async () => {
+    process.env.NODE_ENV = "production";
+    delete process.env.AUTH_EMAIL_API_KEY;
+    delete process.env.AUTH_EMAIL_FROM;
+    const res = mockRes();
+    await handleMagicLink(
+      { method: "POST", body: { email: "a@example.com" } } as VercelRequest,
+      res,
+    );
+    restoreEnv();
+    assert.equal(res.statusCode, 501);
+    assert.equal(
+      (res.jsonBody as { error?: string }).error,
+      "Email provider not configured",
+    );
+  });
+
+  it("returns stub preview in non-production without email key", async () => {
+    process.env.NODE_ENV = "test";
+    delete process.env.AUTH_EMAIL_API_KEY;
+    const res = mockRes();
+    await handleMagicLink(
+      { method: "POST", body: { email: "a@example.com" } } as VercelRequest,
+      res,
+    );
+    restoreEnv();
+    assert.equal(res.statusCode, 200);
+    const body = res.jsonBody as { stub?: boolean; previewLink?: string };
+    assert.equal(body.stub, true);
+    assert.match(body.previewLink ?? "", /\/api\/auth\/callback\?token=/);
+  });
+
+  it("emails in production and omits previewLink", async () => {
+    const fetchMock = mock.fn(async () =>
+      new Response(JSON.stringify({ id: "1" }), { status: 200 }),
+    );
+    mock.method(globalThis, "fetch", fetchMock);
+
+    process.env.NODE_ENV = "production";
+    process.env.AUTH_EMAIL_API_KEY = "re_test";
+    process.env.AUTH_EMAIL_FROM = "hello@test.dev";
+    process.env.APP_URL = "https://cntnt.vercel.app";
+    process.env.AUTH_SESSION_SECRET =
+      "test-secret-test-secret-test-secret!!";
+
+    const res = mockRes();
+    await handleMagicLink(
+      { method: "POST", body: { email: "a@example.com" } } as VercelRequest,
+      res,
+    );
+
+    mock.restoreAll();
+    restoreEnv();
+
+    assert.equal(res.statusCode, 200);
+    const body = res.jsonBody as { ok?: boolean; previewLink?: string };
+    assert.equal(body.ok, true);
+    assert.equal(body.previewLink, undefined);
+    assert.equal(fetchMock.mock.callCount(), 1);
   });
 });

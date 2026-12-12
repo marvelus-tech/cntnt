@@ -55,7 +55,7 @@ Routes (Vercel serverless):
 4. Set HttpOnly, Secure, SameSite=Lax session cookie; redirect to `/generate`.
 5. Add rate limiting per IP / email on `magic-link`.
 
-In **development**, `POST /api/auth/magic-link` returns `previewLink` in JSON when `AUTH_EMAIL_API_KEY` is unset (non-production).
+In **development**, `POST /api/auth/magic-link` returns `previewLink` in JSON when `AUTH_EMAIL_API_KEY` is unset (non-production). In **production**, configured `AUTH_EMAIL_API_KEY` + `AUTH_EMAIL_FROM` send the link via [Resend](https://resend.com) REST API (`api/_lib/magicLinkEmail.ts`).
 
 ## xAI Grok
 

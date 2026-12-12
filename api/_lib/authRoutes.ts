@@ -12,6 +12,7 @@ import {
   listApiKeys,
   revokeApiKey,
 } from "./apiKeys.js";
+import { sendMagicLinkViaResend } from "./magicLinkEmail.js";
 import { hasPostgres } from "./postgres.js";
 import { upsertUser } from "./users.js";
 
@@ -89,10 +90,38 @@ export async function handleMagicLink(
     `stub_${Buffer.from(email).toString("base64url").slice(0, 24)}`;
   const link = `${appUrl}/api/auth/callback?token=${encodeURIComponent(token)}`;
 
-  if (process.env.NODE_ENV === "production" && !process.env.AUTH_EMAIL_API_KEY) {
+  const isProd = process.env.NODE_ENV === "production";
+  const emailApiKey = process.env.AUTH_EMAIL_API_KEY?.trim() ?? "";
+  const emailFrom = process.env.AUTH_EMAIL_FROM?.trim() ?? "";
+
+  if (isProd && (!emailApiKey || !emailFrom)) {
     res.status(501).json({
       error: "Email provider not configured",
       hint: "Set AUTH_EMAIL_API_KEY and AUTH_EMAIL_FROM",
+    });
+    return;
+  }
+
+  if (emailApiKey && emailFrom) {
+    const sent = await sendMagicLinkViaResend({
+      to: email.trim().toLowerCase(),
+      link,
+      from: emailFrom,
+      apiKey: emailApiKey,
+    });
+    if (!sent.ok) {
+      res.status(502).json({ error: "Could not send sign-in email" });
+      return;
+    }
+    if (isProd) {
+      res.status(200).json({ ok: true });
+      return;
+    }
+    res.status(200).json({
+      ok: true,
+      stub: true,
+      message: "Magic link sent (dev preview below)",
+      previewLink: link,
     });
     return;
   }

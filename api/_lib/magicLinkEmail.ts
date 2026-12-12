@@ -1,0 +1,38 @@
+/** Resend REST API — no SDK dep. See https://resend.com/docs/api-reference/emails/send-email */
+
+const RESEND_API = "https://api.resend.com/emails";
+
+export type ResendSendResult = { ok: true } | { ok: false; status: number };
+
+export async function sendMagicLinkViaResend(
+  params: {
+    to: string;
+    link: string;
+    from: string;
+    apiKey: string;
+    fetchFn?: typeof fetch;
+  },
+): Promise<ResendSendResult> {
+  const fetchFn = params.fetchFn ?? fetch;
+  const safeLink = params.link.replace(/"/g, "&quot;");
+  const res = await fetchFn(RESEND_API, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${params.apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from: params.from,
+      to: [params.to],
+      subject: "Your Soshl sign-in link",
+      html: [
+        "<p>Click the link below to sign in to Soshl. It expires in 20 minutes.</p>",
+        `<p><a href="${safeLink}">Sign in</a></p>`,
+        `<p style="color:#666;font-size:14px">If you did not request this, you can ignore this email.</p>`,
+      ].join(""),
+      text: `Sign in to Soshl (expires in 20 minutes):\n\n${params.link}\n`,
+    }),
+  });
+  if (res.ok) return { ok: true };
+  return { ok: false, status: res.status };
+}
