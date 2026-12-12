@@ -16,6 +16,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMediaJob } from "../hooks/useMediaJob";
 import { HouseReelReview } from "./HouseReelReview";
+import { StudioStepChip } from "./StudioStepChip";
+import type { StepChipStatus } from "./studioStepUtils";
 import styles from "./ReelExportCard.module.css";
 
 interface ReelExportCardProps {
@@ -31,6 +33,7 @@ interface ReelExportCardProps {
   onEndCardChange?: (patch: { hold: number }) => void;
   onExportTierChange?: (tier: HouseExportTier) => void;
   reelReviewBusy?: boolean;
+  exportStepStatus?: StepChipStatus;
 }
 
 export function ReelExportCard({
@@ -46,6 +49,7 @@ export function ReelExportCard({
   onEndCardChange,
   onExportTierChange,
   reelReviewBusy,
+  exportStepStatus = "active",
 }: ReelExportCardProps) {
   const { job, error, exporting, statusLabel, startExport, partialRerender } =
     useMediaJob();
@@ -92,7 +96,13 @@ export function ReelExportCard({
         aria-labelledby="reel-analyze-heading"
       >
         <h2 id="reel-analyze-heading" className={styles.title}>
-          House reel draft
+          <StudioStepChip
+            step={4}
+            label="Export"
+            status={exportStepStatus}
+            mono
+          />
+          <span className={styles.titleSub}>House reel draft</span>
         </h2>
         <p className={styles.muted}>
           Run analysis on your uploads to build a proposed cut list before export.
@@ -129,7 +139,12 @@ export function ReelExportCard({
       <header className={styles.head}>
         <div>
           <h2 id="reel-heading" className={styles.title}>
-            Reel export
+            <StudioStepChip
+              step={4}
+              label="Export"
+              status={exportStepStatus}
+              mono
+            />
           </h2>
           <p className={styles.muted}>
             Draft preview uses Remotion in the browser. Use the contact sheet

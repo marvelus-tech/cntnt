@@ -15,6 +15,10 @@ import {
   SOURCE_ACCEPT,
 } from "../lib/studioSourceFiles";
 import { useVoiceoverRecorder } from "../hooks/useVoiceoverRecorder";
+import { StudioStepChip } from "./StudioStepChip";
+import type { ReelStepState, StudioStep } from "./StudioProgress";
+import { getStepChipStatus } from "./studioStepUtils";
+import chrome from "./studioChrome.module.css";
 import styles from "./StudioComposerCard.module.css";
 import { VoiceoverRecorderPanel } from "./VoiceoverRecorderPanel";
 
@@ -29,6 +33,8 @@ interface StudioComposerCardProps {
   placeholder?: string;
   onDraftsAction?: () => void;
   hasDraft?: boolean;
+  activeStep: StudioStep;
+  reelState: ReelStepState;
 }
 
 function Thumbnail({ file }: { file: File }) {
@@ -72,6 +78,8 @@ export function StudioComposerCard({
   placeholder = "Describe the angle, audience, or what to make from your sources.",
   onDraftsAction,
   hasDraft,
+  activeStep,
+  reelState,
 }: StudioComposerCardProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const mediaSectionId = useId();
@@ -191,11 +199,11 @@ export function StudioComposerCard({
     <article className={styles.card}>
       <header className={styles.header}>
         {hasDraft && onDraftsAction ? (
-          <button type="button" className={styles.draftsLink} onClick={onDraftsAction}>
+          <button type="button" className={chrome.labelNav} onClick={onDraftsAction}>
             Drafts
           </button>
         ) : (
-          <Link className={styles.draftsLink} to="/runs">
+          <Link className={chrome.labelNav} to="/runs">
             Your work
           </Link>
         )}
@@ -207,12 +215,17 @@ export function StudioComposerCard({
       >
         <div className={styles.sectionHead}>
           <h2 className={styles.sectionTitle} id={mediaSectionId}>
-            Media
+            <StudioStepChip
+              step={1}
+              label="Media"
+              status={getStepChipStatus(1, activeStep, reelState)}
+              mono
+            />
           </h2>
           {files.length > 0 ? (
             <button
               type="button"
-              className={styles.clearMediaBtn}
+              className={chrome.sectionUtility}
               onClick={clearAllMedia}
               disabled={busy}
               aria-label="Clear all uploaded media"
@@ -266,7 +279,12 @@ export function StudioComposerCard({
         aria-labelledby={briefLabelId}
       >
         <label className={styles.sectionTitle} id={briefLabelId} htmlFor={briefFieldId}>
-          Brief
+          <StudioStepChip
+            step={2}
+            label="Brief"
+            status={getStepChipStatus(2, activeStep, reelState)}
+            mono
+          />
         </label>
         <textarea
           id={briefFieldId}

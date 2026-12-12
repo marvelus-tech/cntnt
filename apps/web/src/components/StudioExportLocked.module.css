@@ -1,0 +1,10 @@
+.wrap {
+  padding: 0.85rem 0.25rem 0.15rem;
+}
+
+.hint {
+  margin: 0.35rem 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--ink-muted);
+}
