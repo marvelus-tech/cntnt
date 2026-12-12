@@ -1,0 +1,226 @@
+import type { VercelRequest, VercelResponse } from "@vercel/node";
+import {
+  clearSessionCookie,
+  createMagicLinkToken,
+  parseSessionCookie,
+  setSessionCookie,
+  userIdFromEmail,
+  verifyMagicLinkToken,
+} from "./authSession.js";
+import {
+  createApiKey,
+  listApiKeys,
+  revokeApiKey,
+} from "./apiKeys.js";
+import { hasPostgres } from "./postgres.js";
+import { upsertUser } from "./users.js";
+
+export function authPathSegments(
+  query: VercelRequest["query"],
+): string[] {
+  const raw = query.path;
+  if (raw == null) return [];
+  if (typeof raw === "string") return raw ? [raw] : [];
+  return raw.filter(Boolean);
+}
+
+export async function handleMagicLink(
+  req: VercelRequest,
+  res: VercelResponse,
+): Promise<void> {
+  if (req.method === "GET") {
+    res.status(200).json({
+      ok: true,
+      stub: true,
+      message:
+        "Magic-link sender not configured. POST JSON { email } after setting AUTH_* env vars. See DEPLOY.md.",
+    });
+    return;
+  }
+
+  if (req.method !== "POST") {
+    res.setHeader("Allow", "GET, POST");
+    res.status(405).json({ error: "Method not allowed" });
+    return;
+  }
+
+  const email =
+    typeof req.body === "object" && req.body && "email" in req.body
+      ? String((req.body as { email?: string }).email ?? "")
+      : "";
+
+  if (!email || !email.includes("@")) {
+    res.status(400).json({ error: "Valid email required" });
+    return;
+  }
+
+  const appUrl = (process.env.APP_URL ?? "http://localhost:5173").replace(
+    /\/$/,
+    "",
+  );
+  const signed = process.env.AUTH_SESSION_SECRET
+    ? createMagicLinkToken(email, process.env)
+    : null;
+  const token =
+    signed ??
+    `stub_${Buffer.from(email).toString("base64url").slice(0, 24)}`;
+  const link = `${appUrl}/api/auth/callback?token=${encodeURIComponent(token)}`;
+
+  if (process.env.NODE_ENV === "production" && !process.env.AUTH_EMAIL_API_KEY) {
+    res.status(501).json({
+      error: "Email provider not configured",
+      hint: "Set AUTH_EMAIL_API_KEY and AUTH_EMAIL_FROM",
+    });
+    return;
+  }
+
+  res.status(200).json({
+    ok: true,
+    stub: true,
+    message: "Magic link generated (not emailed in dev scaffold)",
+    previewLink: link,
+  });
+}
+
+export async function handleAuthCallback(
+  req: VercelRequest,
+  res: VercelResponse,
+): Promise<void> {
+  if (req.method !== "GET") {
+    res.setHeader("Allow", "GET");
+    res.status(405).json({ error: "Method not allowed" });
+    return;
+  }
+
+  const token = typeof req.query.token === "string" ? req.query.token : "";
+  if (!token) {
+    res.status(400).json({ error: "Missing token" });
+    return;
+  }
+
+  const sessionSecret = process.env.AUTH_SESSION_SECRET;
+  if (!sessionSecret) {
+    res.status(501).json({
+      stub: true,
+      error: "AUTH_SESSION_SECRET not set",
+      hint: "Configure session signing per DEPLOY.md",
+    });
+    return;
+  }
+
+  const payload = verifyMagicLinkToken(token, process.env);
+  if (!payload) {
+    res.status(400).json({ error: "Invalid or expired link" });
+    return;
+  }
+
+  const userId = userIdFromEmail(payload.email);
+  await upsertUser(userId, payload.email, process.env);
+
+  if (!setSessionCookie(res, payload.email, process.env)) {
+    res.status(500).json({ error: "Could not create session" });
+    return;
+  }
+
+  const appUrl = (process.env.APP_URL ?? "http://localhost:5173").replace(
+    /\/$/,
+    "",
+  );
+  const wantsJson =
+    typeof req.query.json === "string" && req.query.json === "1";
+  if (wantsJson) {
+    res.status(200).json({ ok: true, email: payload.email });
+    return;
+  }
+
+  res.redirect(302, `${appUrl}/generate`);
+}
+
+export async function handleSession(
+  req: VercelRequest,
+  res: VercelResponse,
+): Promise<void> {
+  if (req.method === "GET") {
+    const session = parseSessionCookie(req, process.env);
+    if (!session) {
+      res.status(200).json({ authenticated: false });
+      return;
+    }
+    res.status(200).json({
+      authenticated: true,
+      email: session.email,
+      userId: session.userId,
+    });
+    return;
+  }
+
+  if (req.method === "DELETE") {
+    clearSessionCookie(res);
+    res.status(200).json({ ok: true });
+    return;
+  }
+
+  res.setHeader("Allow", "GET, DELETE");
+  res.status(405).json({ error: "Method not allowed" });
+}
+
+export async function handleApiKeys(
+  req: VercelRequest,
+  res: VercelResponse,
+  segments: string[],
+): Promise<void> {
+  const session = parseSessionCookie(req, process.env);
+  if (!session) {
+    res.status(401).json({ error: "Sign in required" });
+    return;
+  }
+
+  if (!hasPostgres(process.env)) {
+    res.status(503).json({
+      error: "API keys require POSTGRES_URL",
+      hint: "Add Vercel Postgres and run scripts/postgres/001_agent_api.sql",
+    });
+    return;
+  }
+
+  const keyId = segments[1];
+
+  if (!keyId && req.method === "GET") {
+    const keys = await listApiKeys(session.userId, process.env);
+    res.status(200).json({ keys });
+    return;
+  }
+
+  if (!keyId && req.method === "POST") {
+    const name =
+      typeof req.body === "object" && req.body && "name" in req.body
+        ? String((req.body as { name?: string }).name ?? "")
+        : "default";
+    await upsertUser(session.userId, session.email, process.env);
+    const created = await createApiKey(session.userId, name, process.env);
+    if (!created) {
+      res.status(500).json({ error: "Could not create key" });
+      return;
+    }
+    res.status(201).json({
+      id: created.id,
+      secret: created.secret,
+      keyPrefix: created.keyPrefix,
+      message: "Copy the secret now; it is shown only once.",
+    });
+    return;
+  }
+
+  if (keyId && req.method === "DELETE") {
+    const revoked = await revokeApiKey(session.userId, keyId, process.env);
+    if (!revoked) {
+      res.status(404).json({ error: "Key not found" });
+      return;
+    }
+    res.status(200).json({ ok: true });
+    return;
+  }
+
+  res.setHeader("Allow", "GET, POST, DELETE");
+  res.status(405).json({ error: "Method not allowed" });
+}

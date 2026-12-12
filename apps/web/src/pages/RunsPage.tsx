@@ -9,10 +9,21 @@ interface RunListItem {
   captionPreview: string;
 }
 
+interface ApiKeyItem {
+  id: string;
+  name: string;
+  keyPrefix: string;
+  createdAt: string;
+  revokedAt: string | null;
+}
+
 export function RunsPage() {
   const [runs, setRuns] = useState<RunListItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [keys, setKeys] = useState<ApiKeyItem[]>([]);
+  const [keysError, setKeysError] = useState<string | null>(null);
+  const [newKeySecret, setNewKeySecret] = useState<string | null>(null);
   const navigate = useNavigate();
 
   const load = useCallback(async () => {
@@ -40,9 +51,57 @@ export function RunsPage() {
     }
   }, []);
 
+  const loadKeys = useCallback(async () => {
+    setKeysError(null);
+    try {
+      const res = await fetch("/api/auth/keys", { credentials: "include" });
+      const data = (await res.json()) as {
+        keys?: ApiKeyItem[];
+        error?: string;
+        hint?: string;
+      };
+      if (res.status === 401) return;
+      if (res.status === 503) {
+        setKeys([]);
+        setKeysError(data.hint ?? data.error ?? "API keys unavailable");
+        return;
+      }
+      if (!res.ok) throw new Error(data.error ?? "Could not load keys");
+      setKeys((data.keys ?? []).filter((k) => !k.revokedAt));
+    } catch (e) {
+      setKeysError(e instanceof Error ? e.message : "Could not load keys");
+    }
+  }, []);
+
   useEffect(() => {
     void load();
-  }, [load]);
+    void loadKeys();
+  }, [load, loadKeys]);
+
+  async function createKey() {
+    setNewKeySecret(null);
+    const res = await fetch("/api/auth/keys", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "agent" }),
+    });
+    const data = (await res.json()) as { secret?: string; error?: string };
+    if (!res.ok) {
+      setKeysError(data.error ?? "Could not create key");
+      return;
+    }
+    setNewKeySecret(data.secret ?? null);
+    void loadKeys();
+  }
+
+  async function revokeKey(keyId: string) {
+    await fetch(`/api/auth/keys/${encodeURIComponent(keyId)}`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+    void loadKeys();
+  }
 
   async function openRun(runId: string) {
     const res = await fetch(`/api/runs/${runId}`, { credentials: "include" });
@@ -78,6 +137,44 @@ export function RunsPage() {
           </Link>
         </p>
       ) : null}
+      <section className={styles.keys} aria-labelledby="api-keys-heading">
+        <h2 id="api-keys-heading" className={styles.keysTitle}>
+          Agent API keys
+        </h2>
+        <p className={styles.muted}>
+          Bearer keys for POST /api/generate (see docs/agent-api.md). Platform
+          holds model keys; you only use cntnt keys.
+        </p>
+        {keysError ? (
+          <p className={styles.muted}>{keysError}</p>
+        ) : (
+          <button type="button" className={styles.keyBtn} onClick={() => void createKey()}>
+            Create key
+          </button>
+        )}
+        {newKeySecret ? (
+          <p className={styles.secret} role="status">
+            Copy now: <code>{newKeySecret}</code>
+          </p>
+        ) : null}
+        <ul className={styles.keyList}>
+          {keys.map((k) => (
+            <li key={k.id} className={styles.keyRow}>
+              <span>
+                {k.name} · …{k.keyPrefix}
+              </span>
+              <button
+                type="button"
+                className={styles.revoke}
+                onClick={() => void revokeKey(k.id)}
+              >
+                Revoke
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+
       <ul className={styles.list}>
         {runs.map((run) => (
           <li key={run.runId}>

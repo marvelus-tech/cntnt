@@ -9,8 +9,9 @@ import {
   type InstagramOutput,
   type StylePack,
 } from "@cntnt/pipeline";
-import { parseSessionCookie } from "./_lib/authSession.js";
 import { appendRun } from "./_lib/runHistory.js";
+import { isApiKeyPrincipal, resolvePrincipal } from "./_lib/resolvePrincipal.js";
+import { logUsageEvent } from "./_lib/usage.js";
 
 interface GenerateBody {
   mode?: "caption" | "recipe";
@@ -33,6 +34,23 @@ export default async function handler(
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
     res.status(405).json({ error: "Method not allowed" });
+    return;
+  }
+
+  const principal = await resolvePrincipal(req, process.env);
+  if (!principal) {
+    const bearer = req.headers.authorization?.startsWith("Bearer cntnt_");
+    if (bearer && !process.env.POSTGRES_URL?.trim()) {
+      res.status(503).json({
+        error: "API key auth requires POSTGRES_URL",
+        hint: "Configure Vercel Postgres or sign in with the web app",
+      });
+      return;
+    }
+    res.status(401).json({
+      error: "Sign in required",
+      hint: "Use session cookie or Authorization: Bearer cntnt_…",
+    });
     return;
   }
 
@@ -85,25 +103,34 @@ export default async function handler(
   const chunks = ingested.flatMap((doc) => chunkDocument(doc));
   const embedded = await embedChunks(chunks);
 
-  const result = await generateInstagramCaption(
-    {
-      projectId: `api_${Date.now()}`,
-      stylePack: body.stylePack,
-      brief: body.brief ?? {},
-      chunks: embedded,
-      documentNames,
-    },
-    {
-      xaiApiKey: process.env.XAI_API_KEY,
-      durationSec: body.stylePack.video?.maxDurationSec ?? 12,
-    },
-  );
+  let result;
+  try {
+    result = await generateInstagramCaption(
+      {
+        projectId: `api_${Date.now()}`,
+        stylePack: body.stylePack,
+        brief: body.brief ?? {},
+        chunks: embedded,
+        documentNames,
+      },
+      {
+        xaiApiKey: process.env.XAI_API_KEY,
+        durationSec: body.stylePack.video?.maxDurationSec ?? 12,
+      },
+    );
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "Generation failed";
+    res.status(502).json({
+      error: msg.includes("xAI") ? `${msg}. Check keys at console.x.ai` : msg,
+    });
+    return;
+  }
 
   const modes = body.modes ?? ["caption", "recipe"];
   const caption = result.outputs[0] as InstagramOutput | undefined;
+  const source = isApiKeyPrincipal(principal) ? "api" : "web";
 
-  const session = parseSessionCookie(req, process.env);
-  if (session && caption) {
+  if (caption) {
     const briefPreview = [
       body.brief?.angle,
       body.brief?.audience,
@@ -113,7 +140,7 @@ export default async function handler(
       .join(" ")
       .slice(0, 120);
     await appendRun(
-      session,
+      { userId: principal.userId, email: principal.email },
       {
         runId: result.runId,
         createdAt: new Date().toISOString(),
@@ -123,6 +150,20 @@ export default async function handler(
         recipe: result.recipe,
         model: result.model,
         stub: result.stub,
+      },
+      process.env,
+    );
+
+    await logUsageEvent(
+      {
+        userId: principal.userId,
+        runId: result.runId,
+        model: result.model,
+        inputTokens: result.usage?.inputTokens ?? 0,
+        outputTokens: result.usage?.outputTokens ?? 0,
+        latencyMs: result.usage?.latencyMs,
+        stub: result.stub,
+        source,
       },
       process.env,
     );
@@ -138,5 +179,6 @@ export default async function handler(
     stub: result.stub,
     retrievalIds: result.retrievalIds,
     retrievalSnippets: result.retrievalSnippets ?? [],
+    usage: result.usage ?? { inputTokens: 0, outputTokens: 0 },
   });
 }
