@@ -37,6 +37,14 @@ export {
   type PhraseEdl,
   type HouseGrade,
   type RenderPreset,
+  CONTACT_SHEET_TILE_WIDTH,
+  CONTACT_SHEET_TILE_HEIGHT,
+  CONTACT_SHEET_COLUMNS_PER_ROW,
+  contactSheetSchema,
+  draftPreviewSchema,
+  type ContactSheet,
+  type ContactSheetTile,
+  type DraftPreview,
 } from "./houseReel.js";
 export {
   HOUSE_DEFAULT_QUIET_STRETCHES,

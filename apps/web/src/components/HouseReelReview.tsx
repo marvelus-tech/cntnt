@@ -5,7 +5,7 @@ import type {
 } from "@cntnt/edit-recipe";
 import { HOUSE_RENDER_SECTIONS, houseWhooshEnabled } from "@cntnt/edit-recipe";
 import { phraseOutputSpans } from "@cntnt/edit-recipe";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import styles from "./HouseReelReview.module.css";
 
 type HouseShot = HouseReelProject["shots"][number];
@@ -23,6 +23,9 @@ interface HouseReelReviewProps {
   onPartialRerender?: (section: HouseRenderSection) => void;
   onWhooshEnabledChange?: (enabled: boolean) => void;
   onEndCardChange?: (patch: { hold: number }) => void;
+  /** Output seconds synced to the Remotion draft player. */
+  previewTimeSec?: number | null;
+  onPreviewTimeSec?: (timeSec: number, phraseId?: string) => void;
 }
 
 const SECTION_LABELS: Record<HouseRenderSection, string> = {
@@ -43,6 +46,8 @@ export function HouseReelReview({
   onPartialRerender,
   onWhooshEnabledChange,
   onEndCardChange,
+  previewTimeSec = null,
+  onPreviewTimeSec,
 }: HouseReelReviewProps) {
   const rows = useMemo(() => cutListRows(project.phrases), [project.phrases]);
   const [activePhraseId, setActivePhraseId] = useState<string | null>(null);
@@ -227,13 +232,23 @@ export function HouseReelReview({
 
       <p className={styles.captionHint}>
         Hover a cut-list phrase to highlight its storyboard shots on the output
-        timeline.
+        timeline. Click a contact sheet tile to scrub the draft player.
       </p>
+
+      <ContactSheetPanel
+        project={project}
+        previewTimeSec={previewTimeSec}
+        onPreviewTimeSec={onPreviewTimeSec}
+        onPhraseFocus={setActivePhraseId}
+        busy={busy}
+      />
 
       <MotionStoryboard
         project={project}
         timeline={timeline}
         activePhraseId={activePhraseId}
+        previewTimeSec={previewTimeSec}
+        onPreviewTimeSec={onPreviewTimeSec}
         canPartialRerender={canPartialRerender}
         partialRerenderBusy={partialRerenderBusy}
         partialRerenderSection={partialRerenderSection}
@@ -278,27 +293,161 @@ function MotionSegment({
   seg,
   durationSec,
   activePhraseId,
+  previewTimeSec,
+  onScrub,
 }: {
   seg: HouseShot & { label: string };
   durationSec: number;
   activePhraseId: string | null;
+  previewTimeSec?: number | null;
+  onScrub?: (timeSec: number) => void;
 }) {
   const widthPct = Math.max(((seg.t1 - seg.t0) / durationSec) * 100, 1.5);
   const active = shotMatchesPhrase(seg, activePhraseId);
+  const playheadInside =
+    previewTimeSec != null &&
+    previewTimeSec >= seg.t0 - 0.02 &&
+    previewTimeSec < seg.t1 + 0.02;
+  const clickable = Boolean(onScrub);
   return (
     <div
       className={[
         styles.timelineSeg,
         styles[`seg_${seg.type}`],
         active ? styles.timelineSegActive : "",
+        playheadInside ? styles.timelineSegPlayhead : "",
+        clickable ? styles.timelineSegClickable : "",
       ]
         .filter(Boolean)
         .join(" ")}
       style={{ width: `${widthPct}%` }}
       title={`${seg.label} ${seg.t0.toFixed(2)}s to ${seg.t1.toFixed(2)}s`}
+      role={clickable ? "button" : undefined}
+      tabIndex={clickable ? 0 : undefined}
+      onClick={
+        clickable
+          ? () => onScrub?.(seg.t0 + (seg.t1 - seg.t0) * 0.15)
+          : undefined
+      }
+      onKeyDown={
+        clickable
+          ? (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onScrub?.(seg.t0);
+              }
+            }
+          : undefined
+      }
     >
       <span className={styles.segLabel}>{seg.label}</span>
     </div>
+  );
+}
+
+function ContactSheetPanel({
+  project,
+  previewTimeSec,
+  onPreviewTimeSec,
+  onPhraseFocus,
+  busy,
+}: {
+  project: HouseReelProject;
+  previewTimeSec: number | null;
+  onPreviewTimeSec?: (timeSec: number, phraseId?: string) => void;
+  onPhraseFocus: (id: string | null) => void;
+  busy: boolean;
+}) {
+  const sheet = project.contactSheet;
+  const preview = project.draftPreview;
+
+  if (!sheet?.tiles.length) {
+    return (
+      <section className={styles.sheetPanel} aria-labelledby="contact-sheet-h">
+        <h4 id="contact-sheet-h" className={styles.sub}>
+          Draft contact sheet
+        </h4>
+        <p className={styles.placeholder}>
+          Key frames appear after Analyze reel builds the house plan.
+        </p>
+      </section>
+    );
+  }
+
+  return (
+    <section className={styles.sheetPanel} aria-labelledby="contact-sheet-h">
+      <div className={styles.sheetHead}>
+        <h4 id="contact-sheet-h" className={styles.sub}>
+          Draft contact sheet
+        </h4>
+        <p className={styles.sheetMeta}>
+          {sheet.tiles.length} frames at {sheet.tileWidth}×{sheet.tileHeight},{" "}
+          {sheet.columnsPerRow} per row (reference §12).{" "}
+          {preview?.engine === "remotion" ? (
+            <>Scrub with the player above; PNG sheet exports in a later render pass.</>
+          ) : null}
+        </p>
+      </div>
+      {previewTimeSec != null ? (
+        <p className={styles.playheadMeta} aria-live="polite">
+          Playhead {previewTimeSec.toFixed(2)}s
+          {preview ? ` of ${preview.durationSec.toFixed(1)}s` : ""}
+        </p>
+      ) : null}
+      <div
+        className={styles.sheetGrid}
+        style={
+          {
+            "--sheet-cols": sheet.columnsPerRow,
+          } as CSSProperties
+        }
+      >
+        {sheet.tiles.map((tile, index) => {
+          const selected =
+            previewTimeSec != null &&
+            Math.abs(previewTimeSec - tile.timeSec) < 0.12;
+          return (
+            <button
+              key={`${tile.timeSec}-${tile.kind}-${index}`}
+              type="button"
+              className={[
+                styles.sheetTile,
+                styles[`sheetKind_${tile.kind}`],
+                selected ? styles.sheetTileActive : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
+              disabled={busy || !onPreviewTimeSec}
+              onClick={() => {
+                onPreviewTimeSec?.(tile.timeSec, tile.phraseId);
+                if (tile.phraseId) onPhraseFocus(tile.phraseId);
+              }}
+            >
+              {tile.frameUrl ? (
+                <img
+                  className={styles.sheetThumb}
+                  src={tile.frameUrl}
+                  alt=""
+                  loading="lazy"
+                />
+              ) : (
+                <span className={styles.sheetPlaceholder} aria-hidden />
+              )}
+              <span className={styles.sheetTime}>{tile.timeSec.toFixed(2)}s</span>
+              <span className={styles.sheetLabel}>{tile.label}</span>
+            </button>
+          );
+        })}
+      </div>
+      {preview?.modalJob ? (
+        <details className={styles.previewJobDisclosure}>
+          <summary>Low-res export job spec (Modal, planned)</summary>
+          <pre className={styles.previewJobJson}>
+            {JSON.stringify(preview.modalJob, null, 2)}
+          </pre>
+        </details>
+      ) : null}
+    </section>
   );
 }
 
@@ -306,6 +455,8 @@ function MotionStoryboard({
   project,
   timeline,
   activePhraseId,
+  previewTimeSec,
+  onPreviewTimeSec,
   canPartialRerender,
   partialRerenderBusy,
   partialRerenderSection,
@@ -315,6 +466,8 @@ function MotionStoryboard({
   project: HouseReelProject;
   timeline: ReturnType<typeof storyboardTimeline>;
   activePhraseId: string | null;
+  previewTimeSec?: number | null;
+  onPreviewTimeSec?: (timeSec: number) => void;
   canPartialRerender: boolean;
   partialRerenderBusy: boolean;
   partialRerenderSection: HouseRenderSection | null;
@@ -337,6 +490,8 @@ function MotionStoryboard({
                 seg={seg}
                 durationSec={timeline.durationSec}
                 activePhraseId={activePhraseId}
+                previewTimeSec={previewTimeSec}
+                onScrub={onPreviewTimeSec}
               />
             ))}
           </div>

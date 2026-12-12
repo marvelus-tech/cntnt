@@ -36,6 +36,8 @@ House-style reels: see [reel-house-reference.md](./reel-house-reference.md).
 
 **House audio stage 6 (phase 8):** After stages 4–5 inside `house_voice_assemble_web`, Modal runs two-pass `loudnorm` at **I=-14, TP=-1.0, LRA=11** with `measured_*` on the second pass plus `alimiter` (`house_audio_master.py`). Optional `ebur128=peak=true` check is stored on the report (`ebur128PeakDb`, `ebur128Ok`). Disable with `HOUSE_AUDIO_STAGES_6=0` or v1 preset. The assemble response includes `audioReports` (main row with `stage6` and loudness fields) for `POST /api/media/house/prepare`. Mux still uses single-pass `soshl_house_voice_v2.ffgraph` when stage 6 did not run on the worker.
 
+**Draft preview + contact sheet (phase 12):** `prepareHouseReel` and phrase/end-card persist attach `houseProject.contactSheet` (output-time samples: hook, shot cuts, caption punches, whoosh cuts, end card; tiles sized 270×480, 8 per row per reference §12) and `houseProject.draftPreview` (`engine: remotion` for in-browser `@remotion/player`, plus `modalJob` sample times for a future low-res worker pass). Studio renders placeholder tiles until a renderer exports `frameUrl` / `sheetImageUrl`; no fake preview MP4. Contact sheet clicks seek the draft player via `HouseReelReview`.
+
 **Out of scope (phase 6):** phrase assembly / room tone bed (reference §8.4+); pixel-perfect Pillow port.
 
 Vercel **cannot** run FFmpeg or long Remotion renders (timeout, no native FFmpeg). All MP4 export goes through Modal.
