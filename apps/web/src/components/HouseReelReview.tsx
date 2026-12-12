@@ -3,7 +3,7 @@ import type {
   HouseRenderSection,
   PhraseEdl,
 } from "@cntnt/edit-recipe";
-import { HOUSE_RENDER_SECTIONS } from "@cntnt/edit-recipe";
+import { HOUSE_RENDER_SECTIONS, houseWhooshEnabled } from "@cntnt/edit-recipe";
 import { phraseOutputSpans } from "@cntnt/edit-recipe";
 import { useMemo } from "react";
 import styles from "./HouseReelReview.module.css";
@@ -19,6 +19,7 @@ interface HouseReelReviewProps {
   partialRerenderBusy?: boolean;
   partialRerenderSection?: HouseRenderSection | null;
   onPartialRerender?: (section: HouseRenderSection) => void;
+  onWhooshEnabledChange?: (enabled: boolean) => void;
 }
 
 const SECTION_LABELS: Record<HouseRenderSection, string> = {
@@ -37,8 +38,12 @@ export function HouseReelReview({
   partialRerenderBusy = false,
   partialRerenderSection = null,
   onPartialRerender,
+  onWhooshEnabledChange,
 }: HouseReelReviewProps) {
   const rows = useMemo(() => cutListRows(project.phrases), [project.phrases]);
+  const whooshOn = houseWhooshEnabled(project);
+  const mainVoice = project.sources.voice.find((v) => v.id === "main");
+  const audioAsm = project.audioAssembly;
 
   return (
     <section
@@ -54,6 +59,37 @@ export function HouseReelReview({
           you approve.
         </p>
       </header>
+
+      <div className={styles.audioPanel}>
+        <label className={styles.whooshLabel}>
+          <input
+            type="checkbox"
+            checked={whooshOn}
+            disabled={busy || !onWhooshEnabledChange}
+            onChange={(e) => onWhooshEnabledChange?.(e.target.checked)}
+          />
+          Phrase-cut whoosh SFX on export
+        </label>
+        {(audioAsm || mainVoice?.audioProcess) && (
+          <p className={styles.audioMeta}>
+            Voice DSP:{" "}
+            {[
+              mainVoice?.audioProcess?.stage1 && "denoise",
+              mainVoice?.audioProcess?.stage2 && "tone",
+              mainVoice?.audioProcess?.stage3 && "level",
+              (audioAsm?.stage4 ?? mainVoice?.audioProcess?.stage4) && "bed",
+              (audioAsm?.stage5 ?? mainVoice?.audioProcess?.stage5) && "whoosh",
+            ]
+              .filter(Boolean)
+              .join(", ") || "pending"}
+            {audioAsm?.whooshCount != null && whooshOn
+              ? ` (${audioAsm.whooshCount} whoosh${
+                  audioAsm.whooshCount === 1 ? "" : "es"
+                })`
+              : null}
+          </p>
+        )}
+      </div>
 
       <div className={styles.grid}>
         <div>
@@ -159,7 +195,7 @@ export function HouseReelReview({
                         {"clip" in shot && shot.clip ? (
                           <code>{shot.clip}</code>
                         ) : (
-                          "—"
+                          "n/a"
                         )}
                       </td>
                     </tr>
@@ -176,7 +212,7 @@ export function HouseReelReview({
             <p className={styles.flavor}>
               Style: <code>{project.styleFlavor}</code>
               {project.styleFlavorNotes
-                ? ` — ${project.styleFlavorNotes}`
+                ? `: ${project.styleFlavorNotes}`
                 : project.styleFlavorSource
                   ? ` (${project.styleFlavorSource})`
                   : null}

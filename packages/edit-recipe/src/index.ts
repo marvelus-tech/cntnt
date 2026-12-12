@@ -38,3 +38,13 @@ export {
   type HouseGrade,
   type RenderPreset,
 } from "./houseReel.js";
+export {
+  HOUSE_DEFAULT_QUIET_STRETCHES,
+  HOUSE_PHRASE_LEAD_SEC,
+  HOUSE_PHRASE_TAIL_SEC,
+  buildHouseVoiceAssemblyPayload,
+  buildHouseVoiceAssemblyPhrases,
+  houseWhooshCutTimes,
+  houseWhooshEnabled,
+  type HouseVoiceAssemblyPhrase,
+} from "./houseAudioAssembly.js";

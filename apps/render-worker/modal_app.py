@@ -75,6 +75,13 @@ def _house_stages23_enabled() -> bool:
     return raw not in ("0", "false", "off")
 
 
+def _house_stages45_enabled() -> bool:
+    if _house_audio_preset_v1():
+        return False
+    raw = os.environ.get("HOUSE_AUDIO_STAGES_45", "1").strip().lower()
+    return raw not in ("0", "false", "off")
+
+
 def _house_stage1_filter(take_id: str) -> str | None:
     if _house_audio_preset_v1():
         return None
@@ -436,6 +443,7 @@ def extract_audio_48k(
         "stage1": bool(stage1),
         "takeId": take_id,
         "stages23Available": _house_stages23_enabled(),
+        "stages45Available": _house_stages45_enabled(),
     }
     return {"jobId": job_id, "status": "ready", "wavB64": wav_b64, **meta}
 
@@ -499,6 +507,39 @@ def process_house_voice_stages23(job_id: str, takes_payload: dict) -> dict:
 def house_voice_stages23_web(payload: dict) -> dict:
     job_id = payload.get("jobId", "st23_unknown")
     return process_house_voice_stages23.remote(job_id, payload)
+
+
+@app.function(image=image, timeout=60 * 20, cpu=4, memory=8192)
+def process_house_voice_assemble(job_id: str, payload: dict) -> dict:
+    """Stages 4–5: phrase bed assembly + optional whoosh SFX."""
+    import base64
+
+    from house_audio_assembly import assemble_from_payload
+
+    if not _house_stages45_enabled():
+        return {
+            "jobId": job_id,
+            "status": "skipped",
+            "reason": "HOUSE_AUDIO_STAGES_45 disabled or SOSHL_HOUSE_AUDIO_PRESET=v1",
+        }
+
+    work = Path("/tmp") / f"asm_{job_id}"
+    work.mkdir(parents=True, exist_ok=True)
+    out_path, report = assemble_from_payload(payload, work)
+    wav_b64 = base64.b64encode(out_path.read_bytes()).decode("ascii")
+    return {
+        "jobId": job_id,
+        "status": "ready",
+        "wavB64": wav_b64,
+        "audioAssembly": report,
+    }
+
+
+@app.function(image=image)
+@modal.fastapi_endpoint(method="POST")
+def house_voice_assemble_web(payload: dict) -> dict:
+    job_id = payload.get("jobId", "assemble_unknown")
+    return process_house_voice_assemble.remote(job_id, payload)
 
 
 @app.function(image=image)

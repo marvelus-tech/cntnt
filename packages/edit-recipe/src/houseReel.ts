@@ -26,8 +26,20 @@ export const houseVoiceAudioProcessSchema = z.object({
   stage1: z.boolean().optional(),
   stage2: z.boolean().optional(),
   stage3: z.boolean().optional(),
+  stage4: z.boolean().optional(),
+  stage5: z.boolean().optional(),
   outroBandErrorDb: z.number().optional(),
+  whooshCount: z.number().optional(),
   notes: z.array(z.string()).optional(),
+});
+
+export const houseAudioAssemblySchema = z.object({
+  stage4: z.boolean().optional(),
+  stage5: z.boolean().optional(),
+  durationSec: z.number().optional(),
+  whooshEnabled: z.boolean().optional(),
+  whooshCount: z.number().optional(),
+  notes: z.array(z.string()).max(8).optional(),
 });
 
 export const voiceSourceSchema = z.object({
@@ -35,6 +47,8 @@ export const voiceSourceSchema = z.object({
   file: z.string().min(1),
   gainDb: z.number().optional(),
   quiet: z.tuple([z.number(), z.number()]).optional(),
+  /** Quiet source windows on main take for room-tone bed (reference §8.4). */
+  quietStretches: z.array(z.tuple([z.number(), z.number()])).optional(),
   /** 48 kHz mono WAV after ingest (blob URL or worker path). */
   extractWavUrl: z.string().url().optional(),
   extractStatus: z.enum(["planned", "ready", "queued", "stub"]).optional(),
@@ -159,6 +173,8 @@ export const houseReelProjectSchema = z
     phrases: z.array(phraseEdlSchema).min(1),
     shots: z.array(shotSchema).default([]),
     captions: z.array(captionBlockSchema).default([]),
+    whooshEnabled: z.boolean().default(true),
+    audioAssembly: houseAudioAssemblySchema.optional(),
     hook: hookConfigSchema.optional(),
     sfx: z
       .object({

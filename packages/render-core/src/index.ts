@@ -9,11 +9,14 @@ export {
   HOUSE_VOICE_V2_MASTER_FILTER,
   buildHouseVoiceStage1Filter,
   houseAudioStages23Enabled,
+  houseAudioStages45Enabled,
+  parseHouseVoiceAssemblyReport,
   houseVoiceTakeVariant,
   parseHouseVoiceAudioReports,
   resolveHouseAudioPreset,
   type HouseAudioPreset,
   type HouseVoiceAudioProcessReport,
+  type HouseVoiceAssemblyReport,
   type HouseVoiceTakeVariant,
 } from "./houseAudio.js";
 export {

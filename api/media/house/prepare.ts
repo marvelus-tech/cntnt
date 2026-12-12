@@ -1,7 +1,10 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { put } from "@vercel/blob";
 import { parseEditRecipe, type PhraseEdl } from "@cntnt/edit-recipe";
-import { parseHouseVoiceAudioReports } from "@cntnt/render-core";
+import {
+  parseHouseVoiceAssemblyReport,
+  parseHouseVoiceAudioReports,
+} from "@cntnt/render-core";
 import {
   persistHouseProjectEdits,
   prepareHouseReel,
@@ -26,6 +29,9 @@ interface PrepareBody {
   cutListApproved?: boolean;
   /** Modal `house_voice_stages23_web` reports to persist on voice rows. */
   audioReports?: unknown;
+  /** Modal `house_voice_assemble_web` report (stages 4–5 master bed). */
+  audioAssembly?: unknown;
+  whooshEnabled?: boolean;
 }
 
 export default async function handler(
@@ -66,6 +72,7 @@ export default async function handler(
         phrases: body.phrases,
         phraseOrder: body.phraseOrder,
         cutListApproved: body.cutListApproved,
+        whooshEnabled: body.whooshEnabled,
       });
       const updated = await updateRun(
         principal.userId,
@@ -136,6 +143,7 @@ export default async function handler(
           uploadVoiceWav(principal.userId, takeId, wavBytes, env),
         env,
         audioReports: parseHouseVoiceAudioReports(body.audioReports),
+        audioAssembly: parseHouseVoiceAssemblyReport(body.audioAssembly),
       },
     );
 
@@ -163,6 +171,7 @@ export default async function handler(
       audioReports: prepared.houseProject.sources.voice
         .filter((v) => v.audioProcess)
         .map((v) => ({ takeId: v.id, ...v.audioProcess })),
+      audioAssembly: prepared.houseProject.audioAssembly,
     });
   } catch (e) {
     res.status(400).json({

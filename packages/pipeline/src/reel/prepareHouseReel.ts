@@ -1,6 +1,8 @@
 import {
+  HOUSE_DEFAULT_QUIET_STRETCHES,
   houseBrandColors,
   houseGradeHints,
+  houseWhooshCutTimes,
   parseEditRecipe,
   parseHouseReelProject,
   phraseOutputSpans,
@@ -18,6 +20,7 @@ import {
 import type { HouseVoiceAudioProcessReport } from "@cntnt/render-core";
 import { runAudioExtract } from "./audioExtract.js";
 import { applyHouseVoiceAudioReports } from "./houseVoiceAudioReports.js";
+import { applyHouseVoiceAssemblyReport } from "./houseVoiceAssembly.js";
 import { buildCutListFromPhrases, type CutListRow } from "./cutList.js";
 import { planAudioExtract, probeMediaMetadata, type MediaIngestPlan, type MediaProbeResult } from "./mediaIngest.js";
 import { mergeHouseProjectIntoRecipe } from "./mergeHouseRecipe.js";
@@ -88,6 +91,7 @@ export interface PrepareHouseReelOptions {
   rnnoiseModelsDir?: string;
   /** When Modal stages 2–3 ran, attach per-take reports (API may return in prepare response). */
   audioReports?: HouseVoiceAudioProcessReport[];
+  audioAssembly?: import("@cntnt/render-core").HouseVoiceAssemblyReport;
 }
 
 function classifyAsset(asset: HousePrepareAsset): "voice" | "clip" | "still" | "skip" {
@@ -392,15 +396,35 @@ export async function prepareHouseReel(
       fontMain: "Inter Black",
       fontContrast: "Instrument Serif Italic",
     },
-    sources: { voice, clips, stills },
+    sources: {
+      voice: voice.map((v) =>
+        v.id === "main"
+          ? {
+              ...v,
+              quietStretches:
+                v.quietStretches ?? HOUSE_DEFAULT_QUIET_STRETCHES,
+            }
+          : v,
+      ),
+      clips,
+      stills,
+    },
     phrases,
     shots,
     captions: [],
+    whooshEnabled: true,
+    sfx: { whoosh: true, cuts: houseWhooshCutTimes(phrases) },
     cutListApproved: false,
   });
 
   if (options.audioReports?.length) {
     houseProject = applyHouseVoiceAudioReports(houseProject, options.audioReports);
+  }
+  if (options.audioAssembly) {
+    houseProject = applyHouseVoiceAssemblyReport(
+      houseProject,
+      options.audioAssembly,
+    );
   }
 
   const cutList = buildCutListFromPhrases(houseProject.phrases);

@@ -9,6 +9,8 @@ import {
   HOUSE_VOICE_V2_MASTER_FILTER,
   buildHouseVoiceStage1Filter,
   houseAudioStages23Enabled,
+  houseAudioStages45Enabled,
+  parseHouseVoiceAssemblyReport,
   parseHouseVoiceAudioReports,
   resolveHouseAudioPreset,
 } from "../src/houseAudio.js";
@@ -64,6 +66,27 @@ describe("house audio v2 filters", () => {
       houseAudioStages23Enabled({ HOUSE_AUDIO_STAGES_23: "0" }),
       false,
     );
+  });
+
+  it("houseAudioStages45Enabled respects v1 rollback", () => {
+    assert.equal(houseAudioStages45Enabled({}), true);
+    assert.equal(
+      houseAudioStages45Enabled({ SOSHL_HOUSE_AUDIO_PRESET: "v1" }),
+      false,
+    );
+    assert.equal(
+      houseAudioStages45Enabled({ HOUSE_AUDIO_STAGES_45: "0" }),
+      false,
+    );
+  });
+
+  it("parseHouseVoiceAssemblyReport passthrough", () => {
+    const report = parseHouseVoiceAssemblyReport({
+      stage4: true,
+      whooshCount: 3,
+    });
+    assert.equal(report?.stage4, true);
+    assert.equal(report?.whooshCount, 3);
   });
 
   it("parseHouseVoiceAudioReports accepts array payload", () => {

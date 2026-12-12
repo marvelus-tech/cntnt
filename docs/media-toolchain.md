@@ -30,6 +30,8 @@ House-style reels: see [reel-house-reference.md](./reel-house-reference.md).
 
 **House audio stages 2–3 (phase 6):** Modal `process_house_voice_stages23` / HTTP `house_voice_stages23_web` run scipy LTAS tone match (main room cut + air rolloff; outro matched to main §8.2) then de-ess, **-20 LUFS** leveling, and ffmpeg `acompressor` §8.3 (`apps/render-worker/house_audio_dsp.py`). Disable with `HOUSE_AUDIO_STAGES_23=0` or v1 preset. Pass reports into `POST /api/media/house/prepare` as `audioReports` to store on `houseProject.sources.voice[].audioProcess`. Extract response includes `stages23Available`.
 
+**House audio stages 4–5 (phase 7):** Modal `process_house_voice_assemble` / HTTP `house_voice_assemble_web` (`apps/render-worker/house_audio_assembly.py`) builds a room-tone bed from main-take quiet stretches (FFT resynth, overlap-add), places phrases with LEAD/TAIL raised-cosine fades, median LUFS trim per phrase (laugh/short exempt), then optional synthetic whoosh at phrase cut times. Disable with `HOUSE_AUDIO_STAGES_45=0` or v1 preset. Payload helpers live in `@cntnt/edit-recipe` (`buildHouseVoiceAssemblyPayload`). Pass the worker `audioAssembly` report into `POST /api/media/house/prepare` as `audioAssembly`. Studio toggles `whooshEnabled` on the house project (default on). Extract response includes `stages45Available` when deployed.
+
 **Out of scope (phase 6):** phrase assembly / room tone bed (reference §8.4+); pixel-perfect Pillow port.
 
 Vercel **cannot** run FFmpeg or long Remotion renders (timeout, no native FFmpeg). All MP4 export goes through Modal.
