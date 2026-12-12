@@ -1,16 +1,13 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { put } from "@vercel/blob";
-import {
-  parseEditRecipe,
-  type PhraseEdl,
-} from "../../../packages/edit-recipe/dist/index.js";
+import { parseEditRecipe, type PhraseEdl } from "@cntnt/edit-recipe";
 import {
   parseHouseVoiceAssemblyReport,
   parseHouseVoiceAudioReports,
-} from "../../../packages/render-core/dist/index.js";
-import type { HousePrepareAsset } from "../../../packages/pipeline/dist/reel/prepareHouseReel.js";
-import { prepareHouseReel } from "../../../packages/pipeline/dist/reel/prepareHouseReel.js";
-import { persistHouseProjectEdits } from "../../../packages/pipeline/dist/reel/houseProjectPatch.js";
+} from "@cntnt/render-core";
+import type { HousePrepareAsset } from "@cntnt/pipeline/reel/prepare";
+import { prepareHouseReel } from "@cntnt/pipeline/reel/prepare";
+import { persistHouseProjectEdits } from "@cntnt/pipeline/reel/patch";
 import { hasBlobToken } from "../../_lib/mediaJobs.js";
 import { updateRun } from "../../_lib/runHistory.js";
 import { resolvePrincipal } from "../../_lib/resolvePrincipal.js";

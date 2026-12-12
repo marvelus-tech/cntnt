@@ -1,11 +1,11 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { parseEditRecipe } from "../../packages/edit-recipe/dist/index.js";
-import { recipeFromSources } from "../../packages/pipeline/dist/recipe.js";
+import { parseEditRecipe } from "@cntnt/edit-recipe";
+import { recipeFromSources } from "@cntnt/pipeline/recipe";
 import type {
   EmbeddedChunk,
   GenerationBrief,
   StylePack,
-} from "../../packages/pipeline/dist/types.js";
+} from "@cntnt/pipeline/types";
 import { createMediaJob, hasBlobToken } from "../_lib/mediaJobs.js";
 
 export default async function handler(

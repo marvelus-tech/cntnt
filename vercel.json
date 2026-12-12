@@ -5,9 +5,14 @@
   "installCommand": "npm ci",
   "outputDirectory": "apps/web/dist",
   "framework": null,
+  "build": {
+    "env": {
+      "VERCEL_API_FUNCTION_BUNDLING": "0"
+    }
+  },
   "functions": {
     "api/**/*.ts": {
-      "includeFiles": "{packages/render-core/filters/**,node_modules/pdf-parse/**,node_modules/pdfjs-dist/**,node_modules/@napi-rs/canvas/**,node_modules/mammoth/**}"
+      "includeFiles": "{packages/**,node_modules/@cntnt/**,packages/render-core/filters/**,node_modules/pdf-parse/**,node_modules/pdfjs-dist/**,node_modules/@napi-rs/canvas/**,node_modules/mammoth/**}"
     }
   },
   "rewrites": [

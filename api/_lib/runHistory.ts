@@ -1,5 +1,5 @@
 import { get, put } from "@vercel/blob";
-import type { EditRecipe } from "../../packages/edit-recipe/dist/index.js";
+import type { EditRecipe } from "@cntnt/edit-recipe";
 import { hasBlobToken } from "./mediaJobs.js";
 export interface RunOwner {
   userId: string;

@@ -16,7 +16,7 @@
     "preview:recipe": "node scripts/preview-recipe.mjs"
   },
   "engines": {
-    "node": ">=22.0.0"
+    "node": "22.x"
   },
   "dependencies": {
     "@cntnt/edit-recipe": "*",
