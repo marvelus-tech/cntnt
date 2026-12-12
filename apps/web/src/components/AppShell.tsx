@@ -30,48 +30,63 @@ export function AppShell() {
     })();
   }, []);
 
+  if (isHomeHero) {
+    return (
+      <div className={styles.shell}>
+        <header className={`${styles.header} ${styles.headerHome}`}>
+          <nav className={styles.navHomeStart} aria-label="Primary">
+            <a className={styles.linkHome} href="/#faq">
+              FAQ
+            </a>
+          </nav>
+          <Link to="/" className={styles.wordmarkHome}>
+            soshl
+          </Link>
+          <nav className={styles.navHomeEnd} aria-label="Account">
+            <Link className={styles.linkHome} to="/runs">
+              Runs
+            </Link>
+            {session.loading ? (
+              <span className={styles.linkHome}>…</span>
+            ) : session.email ? (
+              <span className={styles.signedInHome} title={session.email}>
+                {session.email}
+              </span>
+            ) : (
+              <a className={styles.linkHome} href="/api/auth/magic-link">
+                Sign in
+              </a>
+            )}
+          </nav>
+        </header>
+        <main className={styles.main}>
+          <Outlet />
+        </main>
+      </div>
+    );
+  }
+
   return (
-    <div
-      className={`${styles.shell} ${isHomeHero ? styles.shellHome : ""}`}
-    >
-      <header
-        className={`${styles.header} ${isHomeHero ? styles.headerHome : ""}`}
-      >
-        <Link
-          to="/"
-          className={`${styles.wordmark} ${isHomeHero ? styles.wordmarkHome : ""}`}
-        >
+    <div className={styles.shell}>
+      <header className={styles.header}>
+        <Link to="/" className={styles.wordmark}>
           Soshl
         </Link>
         <nav className={styles.nav} aria-label="Account">
-          <a
-            className={`${styles.runsLink} ${isHomeHero ? styles.linkHome : ""}`}
-            href="/#faq"
-          >
+          <a className={styles.runsLink} href="/#faq">
             FAQ
           </a>
-          <Link
-            className={`${styles.runsLink} ${isHomeHero ? styles.linkHome : ""}`}
-            to="/runs"
-          >
+          <Link className={styles.runsLink} to="/runs">
             Runs
           </Link>
           {session.loading ? (
-            <span className={`${styles.signIn} ${isHomeHero ? styles.linkHome : ""}`}>
-              …
-            </span>
+            <span className={styles.signIn}>…</span>
           ) : session.email ? (
-            <span
-              className={`${styles.signedIn} ${isHomeHero ? styles.signedInHome : ""}`}
-              title={session.email}
-            >
+            <span className={styles.signedIn} title={session.email}>
               {session.email}
             </span>
           ) : (
-            <a
-              className={`${styles.signIn} ${isHomeHero ? styles.linkHome : ""}`}
-              href="/api/auth/magic-link"
-            >
+            <a className={styles.signIn} href="/api/auth/magic-link">
               Sign in
             </a>
           )}

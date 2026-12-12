@@ -12,8 +12,8 @@
   --radius-md: 16px;
   --radius-lg: 999px;
   --radius: var(--radius-md);
-  --font-display: "Fraunces", "Georgia", serif;
-  --font-sans: "DM Sans", system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
   --shadow-float: 0 2px 8px rgb(0 0 0 / 4%), 0 24px 48px rgb(0 0 0 / 6%);
   --shadow: var(--shadow-float);
