@@ -1,6 +1,22 @@
-import mammoth from "mammoth";
-import { PDFParse } from "pdf-parse";
 import type { RawDocument } from "./types.js";
+
+/** Lazy-load parsers so serverless bundles do not pull pdfjs at cold start. */
+async function parsePdfBuffer(buffer: Buffer): Promise<string> {
+  const { PDFParse } = await import("pdf-parse");
+  const parser = new PDFParse({ data: buffer });
+  try {
+    const parsed = await parser.getText();
+    return parsed.text.trim();
+  } finally {
+    await parser.destroy();
+  }
+}
+
+async function parseDocxBuffer(buffer: Buffer): Promise<string> {
+  const mammoth = await import("mammoth");
+  const result = await mammoth.default.extractRawText({ buffer });
+  return result.value.trim();
+}
 
 const TEXT_MIMES = new Set([
   "text/plain",
@@ -46,18 +62,11 @@ async function extractText(input: IngestInput): Promise<string> {
     input.mime.startsWith("text/");
 
   if (isPdf) {
-    const parser = new PDFParse({ data: buffer });
-    try {
-      const parsed = await parser.getText();
-      return parsed.text.trim();
-    } finally {
-      await parser.destroy();
-    }
+    return parsePdfBuffer(buffer);
   }
 
   if (isDocx) {
-    const result = await mammoth.extractRawText({ buffer });
-    return result.value.trim();
+    return parseDocxBuffer(buffer);
   }
 
   if (!isText) {

@@ -1,14 +1,14 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { parseEditRecipe } from "@cntnt/edit-recipe";
-import {
-  chunkDocument,
-  embedChunks,
-  generateInstagramCaption,
-  ingest,
-  type GenerationBrief,
-  type InstagramOutput,
-  type StylePack,
-} from "@cntnt/pipeline";
+import { chunkDocument } from "@cntnt/pipeline/chunk";
+import { embedChunks } from "@cntnt/pipeline/embed";
+import { generateInstagramCaption } from "@cntnt/pipeline/generate";
+import { ingest } from "@cntnt/pipeline/ingest";
+import type {
+  GenerationBrief,
+  InstagramOutput,
+  StylePack,
+} from "@cntnt/pipeline/types";
 import { appendRun } from "./_lib/runHistory.js";
 import { isApiKeyBearerSecret } from "./_lib/apiKeys.js";
 import { isApiKeyPrincipal, resolvePrincipal } from "./_lib/resolvePrincipal.js";

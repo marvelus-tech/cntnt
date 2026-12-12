@@ -7,6 +7,42 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./types": {
+      "types": "./dist/types.d.ts",
+      "import": "./dist/types.js"
+    },
+    "./recipe": {
+      "types": "./dist/recipe.d.ts",
+      "import": "./dist/recipe.js"
+    },
+    "./ingest": {
+      "types": "./dist/ingest.d.ts",
+      "import": "./dist/ingest.js"
+    },
+    "./chunk": {
+      "types": "./dist/chunk.d.ts",
+      "import": "./dist/chunk.js"
+    },
+    "./embed": {
+      "types": "./dist/embed.d.ts",
+      "import": "./dist/embed.js"
+    },
+    "./generate": {
+      "types": "./dist/generate.d.ts",
+      "import": "./dist/generate.js"
+    },
+    "./reel/prepare": {
+      "types": "./dist/reel/prepareHouseReel.d.ts",
+      "import": "./dist/reel/prepareHouseReel.js"
+    },
+    "./reel/patch": {
+      "types": "./dist/reel/houseProjectPatch.d.ts",
+      "import": "./dist/reel/houseProjectPatch.js"
+    },
+    "./reel/vision": {
+      "types": "./dist/reel/visionIngest.d.ts",
+      "import": "./dist/reel/visionIngest.js"
     }
   },
   "scripts": {

@@ -3,10 +3,28 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const filtersDir = join(dirname(fileURLToPath(import.meta.url)), "../filters");
+let filtersDirCache: string | undefined;
+
+function resolveFiltersDir(): string | undefined {
+  if (filtersDirCache) return filtersDirCache;
+  try {
+    const meta = import.meta.url;
+    if (meta) {
+      filtersDirCache = join(dirname(fileURLToPath(meta)), "../filters");
+      return filtersDirCache;
+    }
+  } catch {
+    /* bundled CJS handler — fall through */
+  }
+  return undefined;
+}
 
 export function getAudioFilterGraph(recipe: EditRecipe): string {
   const name = recipe.audio.preset;
+  const filtersDir = resolveFiltersDir();
+  if (!filtersDir) {
+    return "loudnorm=I=-14:TP=-1:LRA=11";
+  }
   try {
     return readFileSync(join(filtersDir, `${name}.ffgraph`), "utf8").trim();
   } catch {
