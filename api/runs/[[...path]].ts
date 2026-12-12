@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { parseSessionCookie } from "../_lib/authSession.js";
 import { getRun, listRuns } from "../_lib/runHistory.js";
 import {
+  isRunsListSegments,
   runIdFromSegments,
   runsPathSegments,
 } from "../_lib/runRoutes.js";
@@ -27,7 +28,7 @@ export default async function handler(
 
     const segments = runsPathSegments(req.query, req.url);
     const runId = runIdFromSegments(segments);
-    if (!runId) {
+    if (isRunsListSegments(segments) || !runId) {
       const runs = await listRuns(session.userId, process.env);
       res.status(200).json({ runs });
       return;

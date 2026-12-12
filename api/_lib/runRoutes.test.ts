@@ -1,6 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  isRunsListSegments,
+  RUNS_LIST_PATH_SEGMENT,
   runIdFromSegments,
   runsPathSegments,
   runsPathSegmentsFromUrl,
@@ -25,5 +27,13 @@ describe("runsPathSegments", () => {
 describe("runIdFromSegments", () => {
   it("returns first segment", () => {
     assert.equal(runIdFromSegments(["run_1", "extra"]), "run_1");
+  });
+});
+
+describe("isRunsListSegments", () => {
+  it("treats empty and rewrite sentinel as list", () => {
+    assert.equal(isRunsListSegments([]), true);
+    assert.equal(isRunsListSegments([RUNS_LIST_PATH_SEGMENT]), true);
+    assert.equal(isRunsListSegments(["run_abc"]), false);
   });
 });

@@ -1,3 +1,20 @@
+const VERCEL_EDGE_REQUEST_ID = /\b[a-z]{3}\d::[\w-]+\b/i;
+
+/** Hide Vercel platform NOT_FOUND bodies (plain text + request id) from users. */
+export function sanitizeClientErrorMessage(text: string, status: number): string {
+  const trimmed = text.trim();
+  if (!trimmed) {
+    return `Request failed (${status})`;
+  }
+  const looksVercelNotFound =
+    trimmed.includes("The page could not be found") ||
+    (/\bNOT_FOUND\b/.test(trimmed) && VERCEL_EDGE_REQUEST_ID.test(trimmed));
+  if (looksVercelNotFound) {
+    return "Couldn't complete the request. Try again.";
+  }
+  return trimmed.slice(0, 160);
+}
+
 export class ApiResponseError extends Error {
   readonly status: number;
 
@@ -26,9 +43,7 @@ export async function fetchJson<T>(
     throw new ApiResponseError(
       looksHtml
         ? `Server returned an error page (${response.status}). Try again in a moment.`
-        : snippet
-          ? snippet
-          : `Request failed (${response.status})`,
+        : sanitizeClientErrorMessage(text, response.status),
       response.status,
     );
   }
