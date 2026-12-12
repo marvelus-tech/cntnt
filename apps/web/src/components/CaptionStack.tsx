@@ -30,7 +30,11 @@ export function CaptionStack({
 
   if (busy && !result) {
     return (
-      <section className={rootClass} aria-live="polite" aria-busy="true">
+      <section
+        className={[rootClass, styles.stackFill].filter(Boolean).join(" ")}
+        aria-live="polite"
+        aria-busy="true"
+      >
         <div className={styles.generating}>
           <span className={styles.sparkle} aria-hidden>
             ✦
@@ -43,10 +47,15 @@ export function CaptionStack({
 
   if (!result) {
     return (
-      <section className={rootClass} aria-labelledby="output-placeholder">
-        <p id="output-placeholder" className={styles.empty}>
-          Captions and reel preview show here after you generate.
-        </p>
+      <section
+        className={[rootClass, styles.stackFill].filter(Boolean).join(" ")}
+        aria-labelledby="output-placeholder"
+      >
+        <div className={styles.reelFrame}>
+          <p id="output-placeholder" className={styles.empty}>
+            Captions and reel preview show here after you generate.
+          </p>
+        </div>
       </section>
     );
   }

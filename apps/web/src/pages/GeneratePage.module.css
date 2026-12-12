@@ -148,6 +148,9 @@
 
 @media (min-width: 900px) {
   .panelPreview {
+    display: flex;
+    flex-direction: column;
+    min-height: min(72vh, 42rem);
     padding: 1rem 1.1rem 1.15rem;
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
@@ -173,13 +176,36 @@
 
 .previewBody {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 1rem;
   min-width: 0;
+  min-height: 0;
+}
+
+.previewMain {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1rem;
+  min-height: 0;
+  min-width: 0;
+}
+
+.exportDock {
+  flex-shrink: 0;
+  margin-top: auto;
+  padding-top: 1rem;
+  border-top: 1px solid rgb(18 17 16 / 8%);
+}
+
+.exportDockCard {
+  box-shadow: none;
+  border-color: rgb(18 17 16 / 10%);
 }
 
 .exportSubordinate {
-  opacity: 0.88;
+  opacity: 0.92;
 }
 
 .columnSources,

@@ -81,17 +81,7 @@ export function ReelExportCard({
   }, [previewTimeSec, recipe, durationInFrames]);
 
   if (locked || (!recipe && !canAnalyzeReel)) {
-    return (
-      <section
-        className={[styles.card, className].filter(Boolean).join(" ")}
-        aria-labelledby="reel-locked-heading"
-      >
-        <h2 id="reel-locked-heading" className={styles.title}>
-          Export Reel
-        </h2>
-        <p className={styles.muted}>Generate your edit first</p>
-      </section>
-    );
+    return null;
   }
 
   if (!recipe && canAnalyzeReel && onAnalyzeReel) {

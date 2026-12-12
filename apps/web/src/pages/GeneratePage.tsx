@@ -544,53 +544,59 @@ export function GeneratePage() {
               Preview
             </h2>
             <div className={styles.previewBody}>
-            <div
-              className={`${styles.floatCard} ${styles.angleCard} ${mobileStep === 2 ? styles.angleShowMobile : styles.angleHideMobile}`}
-            >
-              <h2 className={styles.cardTitle}>Angle</h2>
-              <p className={styles.angleHint}>
-                Use the prompt bar at the bottom. Enter generates; Shift+Enter
-                adds a line.
-              </p>
-              <p className={styles.exampleChip} aria-live="polite">
-                Example: {BRIEF_EXAMPLES[exampleIdx]}
-              </p>
-            </div>
+              <div className={styles.previewMain}>
+                <div
+                  className={`${styles.floatCard} ${styles.angleCard} ${mobileStep === 2 ? styles.angleShowMobile : styles.angleHideMobile}`}
+                >
+                  <h2 className={styles.cardTitle}>Angle</h2>
+                  <p className={styles.angleHint}>
+                    Use the prompt bar at the bottom. Enter generates; Shift+Enter
+                    adds a line.
+                  </p>
+                  <p className={styles.exampleChip} aria-live="polite">
+                    Example: {BRIEF_EXAMPLES[exampleIdx]}
+                  </p>
+                </div>
 
-            <CaptionStack
-              busy={busy}
-              regenerating={regenerating}
-              result={displayResult}
-              captionVariants={captionVariants}
-              activeVariantIndex={variantIndex}
-              onSelectVariant={setVariantIndex}
-              onRegenerate={
-                result && !busy ? () => void onRegenerate() : undefined
-              }
-              onCopyReady={(focusCopy) => {
-                copyFocusRef.current = focusCopy;
-              }}
-              className={
-                mobileStep === 2 || mobileStep === 4
-                  ? styles.captionHideMobile
-                  : undefined
-              }
-            />
+                <CaptionStack
+                  busy={busy}
+                  regenerating={regenerating}
+                  result={displayResult}
+                  captionVariants={captionVariants}
+                  activeVariantIndex={variantIndex}
+                  onSelectVariant={setVariantIndex}
+                  onRegenerate={
+                    result && !busy ? () => void onRegenerate() : undefined
+                  }
+                  onCopyReady={(focusCopy) => {
+                    copyFocusRef.current = focusCopy;
+                  }}
+                  className={
+                    mobileStep === 2 || mobileStep === 4
+                      ? styles.captionHideMobile
+                      : undefined
+                  }
+                />
+              </div>
 
-            <ReelExportCard
-              locked={reelMediaReady ? false : !result?.recipe}
-              recipe={displayResult?.recipe ?? result?.recipe}
-              className={`${reelMobileClass ?? ""} ${activeStep < 4 ? styles.exportSubordinate : ""}`.trim()}
-              canAnalyzeReel={reelMediaReady}
-              analyzingReel={preparingReel}
-              onAnalyzeReel={() => void runAnalyzeReel()}
-              onTogglePhraseApproved={onTogglePhraseApproved}
-              onMovePhrase={onMovePhrase}
-              onWhooshEnabledChange={onWhooshEnabledChange}
-              onEndCardChange={onEndCardChange}
-              onExportTierChange={onExportTierChange}
-              reelReviewBusy={persistingReel}
-            />
+              {reelMediaReady || result?.recipe ? (
+                <div className={styles.exportDock}>
+                  <ReelExportCard
+                    locked={reelMediaReady ? false : !result?.recipe}
+                    recipe={displayResult?.recipe ?? result?.recipe}
+                    className={`${reelMobileClass ?? ""} ${styles.exportDockCard} ${activeStep < 4 ? styles.exportSubordinate : ""}`.trim()}
+                    canAnalyzeReel={reelMediaReady}
+                    analyzingReel={preparingReel}
+                    onAnalyzeReel={() => void runAnalyzeReel()}
+                    onTogglePhraseApproved={onTogglePhraseApproved}
+                    onMovePhrase={onMovePhrase}
+                    onWhooshEnabledChange={onWhooshEnabledChange}
+                    onEndCardChange={onEndCardChange}
+                    onExportTierChange={onExportTierChange}
+                    reelReviewBusy={persistingReel}
+                  />
+                </div>
+              ) : null}
             </div>
           </section>
         </div>
