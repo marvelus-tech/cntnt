@@ -12,7 +12,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "lint": "eslint src test",
-    "test": "node --import tsx --test test/**/*.test.ts",
+    "test": "npm run build -w @cntnt/edit-recipe && node --import tsx --test test/**/*.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
