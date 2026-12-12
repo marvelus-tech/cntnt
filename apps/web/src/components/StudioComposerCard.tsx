@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   hasDocumentSources,
+  hasReelMediaSources,
   inferComposerOutputMode,
   isAllowedSource,
   isDocumentSource,
@@ -20,6 +21,7 @@ interface StudioComposerCardProps {
   brief: string;
   onBriefChange: (value: string) => void;
   onSubmit: () => void;
+  onAnalyzeReel?: () => void;
   busy: boolean;
   placeholder?: string;
   onDraftsAction?: () => void;
@@ -62,6 +64,7 @@ export function StudioComposerCard({
   brief,
   onBriefChange,
   onSubmit,
+  onAnalyzeReel,
   busy,
   placeholder = "Describe the angle, audience, or what to make from your sources.",
   onDraftsAction,
@@ -72,6 +75,7 @@ export function StudioComposerCard({
   const briefLabelId = useId();
   const briefFieldId = useId();
   const outputMode = inferComposerOutputMode(files);
+  const reelMediaReady = hasReelMediaSources(files);
   const [statusHint, setStatusHint] = useState<string | null>(null);
   const maxMb = maxIngestMb();
   const docsReady = hasDocumentSources(files);
@@ -111,9 +115,15 @@ export function StudioComposerCard({
 
   function onComposerSubmit() {
     if (busy) return;
+    if (outputMode === "video" && reelMediaReady && !docsReady) {
+      if (onAnalyzeReel) {
+        onAnalyzeReel();
+        return;
+      }
+    }
     if (files.length > 0 && !docsReady) {
       setStatusHint(
-        "Caption generation still needs at least one text document. Add .txt, .md, .pdf, or .docx; your images and video are saved for later.",
+        "Caption generation needs a text document (.txt, .md, .pdf, or .docx), or add video or audio and use Make reel.",
       );
       return;
     }
@@ -128,7 +138,10 @@ export function StudioComposerCard({
     }
   }
 
-  const submitDisabled = busy || !docsReady;
+  const canSubmitReel =
+    outputMode === "video" && reelMediaReady && Boolean(onAnalyzeReel);
+  const submitDisabled = busy || (!docsReady && !canSubmitReel);
+  const submitIsReelCta = outputMode === "video" && (docsReady || canSubmitReel);
 
   return (
     <article className={styles.card}>
@@ -153,12 +166,25 @@ export function StudioComposerCard({
         )}
       </header>
 
-      <section className={styles.section} aria-labelledby={mediaSectionId}>
-        <h2 className={styles.sectionTitle} id={mediaSectionId}>
-          Media
-        </h2>
+      <section
+        className={`${styles.section} ${styles.mediaSection}`}
+        aria-labelledby={mediaSectionId}
+      >
+        <div className={styles.sectionHead}>
+          <h2 className={styles.sectionTitle} id={mediaSectionId}>
+            Media
+          </h2>
+          <button
+            type="button"
+            className={styles.sectionAction}
+            onClick={() => inputRef.current?.click()}
+            disabled={busy}
+          >
+            Add files
+          </button>
+        </div>
         <p className={styles.sectionHint}>
-          Your assets for this reel: add clips, stills, audio, or reference
+          Your assets for this reel: clips, stills, voiceover audio, and reference
           documents.
         </p>
 
@@ -190,13 +216,16 @@ export function StudioComposerCard({
         ) : null}
       </section>
 
-      <section className={styles.section} aria-labelledby={briefLabelId}>
+      <section
+        className={`${styles.section} ${styles.briefSection}`}
+        aria-labelledby={briefLabelId}
+      >
         <label className={styles.sectionTitle} id={briefLabelId} htmlFor={briefFieldId}>
           Brief
         </label>
         <textarea
           id={briefFieldId}
-          className={styles.prompt}
+          className={styles.briefInput}
           value={brief}
           onChange={(e) => onBriefChange(e.target.value)}
           onKeyDown={onPromptKeyDown}
@@ -257,18 +286,22 @@ export function StudioComposerCard({
           </button>
           <button
             type="button"
-            className={styles.submitBtn}
+            className={
+              submitIsReelCta
+                ? `${styles.submitBtn} ${styles.submitBtnReel}`
+                : `${styles.submitBtn} ${styles.submitBtnIcon}`
+            }
             onClick={onComposerSubmit}
             disabled={submitDisabled}
             aria-label={
               busy
                 ? "Working"
-                : outputMode === "video"
+                : submitIsReelCta
                   ? "Make reel"
                   : "Make caption"
             }
           >
-            {outputMode === "video" ? (
+            {submitIsReelCta ? (
               <span className={styles.submitLabel}>Make reel</span>
             ) : (
               <span className={styles.submitArrow} aria-hidden>
@@ -331,8 +364,11 @@ function ComposerDropZone({
       tabIndex={0}
       aria-label="Add media: clips, stills, audio, or documents"
     >
-      Drop or click to add clips, stills, and audio (up to {MAX_SOURCE_FILES}{" "}
-      files). Documents work as brief context.
+      <span className={styles.dropTitle}>Drop media here</span>
+      <span className={styles.dropDetail}>
+        Clips, stills, and audio (MP3, M4A, WAV). Up to {MAX_SOURCE_FILES} files.
+        Documents add brief context.
+      </span>
     </div>
   );
 }

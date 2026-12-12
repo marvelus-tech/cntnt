@@ -504,6 +504,7 @@ export function GeneratePage() {
               brief={brief}
               onBriefChange={setBrief}
               onSubmit={() => void onGenerate()}
+              onAnalyzeReel={() => void runAnalyzeReel()}
               busy={busy || regenerating}
               placeholder={`e.g. ${BRIEF_EXAMPLES[exampleIdx]}`}
               hasDraft={Boolean(draftBanner)}
