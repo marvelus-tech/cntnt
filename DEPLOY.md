@@ -1,4 +1,4 @@
-# Deploying cntnt on Vercel
+# Deploying Soshl on Vercel
 
 Primary target is **Vercel** (not Cloudflare). MVP UI is **Instagram captions only**; auth is **magic-link email**.
 

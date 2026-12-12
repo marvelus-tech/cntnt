@@ -1,6 +1,6 @@
 # Media toolchain
 
-Short-form vertical video for cntnt: structured **EditRecipe** JSON, in-browser Remotion preview on Vercel, final MP4 on **Modal** with FFmpeg mux.
+Short-form vertical video for Soshl: structured **EditRecipe** JSON, in-browser Remotion preview on Vercel, final MP4 on **Modal** with FFmpeg mux.
 
 ## Division of labour
 

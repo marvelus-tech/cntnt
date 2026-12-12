@@ -1,4 +1,4 @@
-# cntnt render worker (Modal)
+# Soshl render worker (Modal)
 
 Heavy MP4 render: FFmpeg mux, Remotion (Node), optional rembg masks.
 

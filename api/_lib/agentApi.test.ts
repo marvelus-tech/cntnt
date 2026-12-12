@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import type { VercelRequest } from "@vercel/node";
 import {
   API_KEY_PREFIX,
+  LEGACY_API_KEY_PREFIX,
   apiKeyDisplayPrefix,
   hashApiKey,
+  isApiKeyBearerSecret,
 } from "./apiKeys.js";
 import { resolvePrincipal, isApiKeyPrincipal } from "./resolvePrincipal.js";
 import { usageEventToRow } from "./usage.js";
@@ -19,6 +21,13 @@ describe("api key hashing", () => {
     assert.equal(h1.length, 64);
     assert.equal(apiKeyDisplayPrefix(secret), "abcdefgh");
     assert.notEqual(apiKeyDisplayPrefix(secret), secret);
+  });
+
+  it("accepts legacy cntnt_ prefix for verify", () => {
+    const legacy = `${LEGACY_API_KEY_PREFIX}legacykeymaterial`;
+    assert.equal(isApiKeyBearerSecret(legacy), true);
+    assert.equal(apiKeyDisplayPrefix(legacy), "legacyke");
+    assert.equal(isApiKeyBearerSecret("sk_live_fake"), false);
   });
 });
 

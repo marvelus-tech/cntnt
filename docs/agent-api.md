@@ -1,13 +1,15 @@
-# cntnt Agent API (slice 1)
+# Soshl Agent API (slice 1)
 
-Platform-owned model keys only. You never send xAI or video provider keys. Authenticate with a **cntnt personal API key** or your normal web session.
+Platform-owned model keys only. You never send xAI or video provider keys. Authenticate with a **Soshl personal API key** or your normal web session.
 
 ## Authentication
 
 | Method | Header / cookie | When |
 |--------|-----------------|------|
 | Web session | `cntnt_session` HttpOnly cookie | Browser app after magic link |
-| API key | `Authorization: Bearer cntnt_…` | Scripts, agents, CI |
+| API key | `Authorization: Bearer soshl_…` | Scripts, agents, CI |
+
+New keys use the `soshl_` prefix. Existing `cntnt_…` keys remain valid until revoked.
 
 API keys are created while signed in:
 
@@ -38,7 +40,7 @@ Example with curl:
 
 ```bash
 curl -sS -X POST "$APP_URL/api/generate" \
-  -H "Authorization: Bearer cntnt_YOUR_SECRET" \
+  -H "Authorization: Bearer soshl_YOUR_SECRET" \
   -H "Content-Type: application/json" \
   -d @payload.json
 ```

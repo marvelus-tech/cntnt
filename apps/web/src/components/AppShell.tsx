@@ -32,7 +32,7 @@ export function AppShell() {
     <div className={styles.shell}>
       <header className={styles.header}>
         <Link to="/" className={styles.wordmark}>
-          cntnt
+          Soshl
         </Link>
         <nav className={styles.nav} aria-label="Account">
           <a className={styles.runsLink} href="/#faq">
