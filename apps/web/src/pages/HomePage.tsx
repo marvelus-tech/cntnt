@@ -232,22 +232,21 @@ export function HomePage() {
 
           <div className={styles.heroStage} aria-hidden="true">
             <div className={styles.heroPhoneScene}>
+              {heroSrc ? (
+                <img
+                  className={styles.heroPhoneScenePhoto}
+                  src={heroSrc}
+                  alt=""
+                  width={1280}
+                  height={720}
+                  decoding="async"
+                />
+              ) : (
+                <div className={styles.heroPhoneScenePlaceholder} />
+              )}
               <div className={styles.phoneFrame}>
-                <div className={styles.phoneScreen}>
-                  {heroSrc ? (
-                    <img
-                      className={styles.heroPhoneScenePhoto}
-                      src={heroSrc}
-                      alt=""
-                      width={1280}
-                      height={720}
-                      decoding="async"
-                    />
-                  ) : (
-                    <div className={styles.heroPhoneScenePlaceholder} />
-                  )}
-                </div>
-              <div className={styles.phoneInner}>
+                <div className={styles.phoneScreen} aria-hidden="true" />
+                <div className={styles.phoneInner}>
                 <div className={styles.phoneTopBar}>
                   {phoneBeat.liveRecording ? (
                     <>
