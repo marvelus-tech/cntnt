@@ -14,7 +14,7 @@ export default async function handler(
   req: VercelRequest,
   res: VercelResponse,
 ): Promise<void> {
-  const segments = authPathSegments(req.query);
+  const segments = authPathSegments(req.query, req.url);
   const head = segments[0] ?? "";
 
   switch (head) {
@@ -29,12 +29,6 @@ export default async function handler(
       return;
     case "keys":
       await handleApiKeys(req, res, segments);
-      return;
-    case "":
-      res.status(200).json({
-        ok: true,
-        routes: ["magic-link", "callback", "session", "keys"],
-      });
       return;
     default:
       res.status(404).json({ error: "Not found" });

@@ -15,13 +15,36 @@ import {
 import { hasPostgres } from "./postgres.js";
 import { upsertUser } from "./users.js";
 
+const AUTH_API_PREFIX = "/api/auth";
+
+/** Parse /api/auth/* segments when Vercel does not populate `query.path`. */
+export function authPathSegmentsFromUrl(url: string): string[] {
+  try {
+    const pathname = new URL(url, "http://n").pathname.replace(/\/+$/, "");
+    if (pathname === AUTH_API_PREFIX) return [];
+    if (!pathname.startsWith(`${AUTH_API_PREFIX}/`)) return [];
+    return pathname
+      .slice(AUTH_API_PREFIX.length + 1)
+      .split("/")
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
 export function authPathSegments(
   query: VercelRequest["query"],
+  requestUrl?: string,
 ): string[] {
   const raw = query.path;
-  if (raw == null) return [];
-  if (typeof raw === "string") return raw ? [raw] : [];
-  return raw.filter(Boolean);
+  let fromQuery: string[] = [];
+  if (raw != null) {
+    if (typeof raw === "string") fromQuery = raw ? [raw] : [];
+    else fromQuery = raw.filter(Boolean);
+  }
+  if (fromQuery.length > 0) return fromQuery;
+  if (requestUrl) return authPathSegmentsFromUrl(requestUrl);
+  return [];
 }
 
 export async function handleMagicLink(

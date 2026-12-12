@@ -84,9 +84,9 @@ function AccountNav({ variant, session, onSignOut }: AccountNavProps) {
   }
 
   return (
-    <a className={linkClass} href="/api/auth/magic-link">
+    <Link className={linkClass} to="/sign-in">
       Sign in
-    </a>
+    </Link>
   );
 }
 

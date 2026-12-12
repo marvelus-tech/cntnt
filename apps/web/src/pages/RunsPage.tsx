@@ -22,7 +22,7 @@ interface ApiKeyItem {
   revokedAt: string | null;
 }
 
-const SIGN_IN_HREF = "/api/auth/magic-link";
+const SIGN_IN_HREF = "/sign-in";
 
 export function RunsPage() {
   const [auth, setAuth] = useState<"loading" | "in" | "out">("loading");
@@ -156,9 +156,9 @@ export function RunsPage() {
           <p className={styles.sub}>
             Sign in to see past projects and continue editing with AI.
           </p>
-          <a className={styles.primaryBtn} href={SIGN_IN_HREF}>
+          <Link className={styles.primaryBtn} to={SIGN_IN_HREF}>
             Sign in with magic link
-          </a>
+          </Link>
           <p className={styles.muted}>
             New here?{" "}
             <Link className={styles.textLink} to="/generate">
