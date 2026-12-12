@@ -46,6 +46,12 @@ export {
 } from "./reel/houseProjectPatch.js";
 export { pairShotsToPhrases } from "./reel/pairShots.js";
 export {
+  buildOutputStoryboard,
+  computeHookEndSec,
+  inferClipKindFromName,
+  type OutputStoryboard,
+} from "./reel/storyboardTimeline.js";
+export {
   buildPhrasesFromEnergyTranscript,
   buildPhrasesFromTranscript,
   cleanTranscriptWords,

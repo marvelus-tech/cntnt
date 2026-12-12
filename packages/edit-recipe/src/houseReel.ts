@@ -91,12 +91,20 @@ export const phraseEdlSchema = z.object({
   cutHint: z.string().max(160).optional(),
 });
 
+const storyboardShotMeta = {
+  /** Phrase EDL ids covered by this output-timeline shot. */
+  phraseIds: z.array(z.string()).optional(),
+  /** Short Studio note (pairing intent). */
+  rationale: z.string().max(160).optional(),
+};
+
 export const shotSchema = z.discriminatedUnion("type", [
   z.object({
     t0: z.number().min(0),
     t1: z.number().positive(),
     type: z.literal("hook"),
     clip: z.string().optional(),
+    ...storyboardShotMeta,
   }),
   z.object({
     t0: z.number().min(0),
@@ -107,14 +115,17 @@ export const shotSchema = z.discriminatedUnion("type", [
     z0: z.number().optional(),
     z1: z.number().optional(),
     scr: z.number().optional(),
+    ...storyboardShotMeta,
   }),
   z.object({
     t0: z.number().min(0),
     t1: z.number().positive(),
     type: z.literal("sr"),
+    clip: z.string().optional(),
     ss: z.number().min(0).optional(),
     speed: z.number().positive().optional(),
     fy: z.number().optional(),
+    ...storyboardShotMeta,
   }),
   z.object({
     t0: z.number().min(0),
@@ -126,6 +137,7 @@ export const shotSchema = z.discriminatedUnion("type", [
     w1: z.number().optional(),
     hl: z.array(z.tuple([z.string(), z.number()])).optional(),
     pan: z.tuple([z.number(), z.number()]).optional(),
+    ...storyboardShotMeta,
   }),
 ]);
 
