@@ -6,14 +6,14 @@ export interface FaqItem {
 }
 
 export const FAQ_INTRO =
-  "Quick answers about turning your notes, briefs, and docs into paste-ready Instagram captions, and when you want them, a Reel export. No jargon, just how cntnt Studio works.";
+  "Quick answers about turning your notes, briefs, and docs into paste-ready Instagram captions, and when you want them, a Reel export. No jargon, just how Soshl Studio works.";
 
 export const FAQ_ITEMS: FaqItem[] = [
   {
-    id: "what-is-cntnt",
-    title: "What is cntnt?",
+    id: "what-is-soshl",
+    title: "What is Soshl?",
     body: [
-      "cntnt is a caption harness. You add sources you already have, set a brief, and get on-brand Instagram copy you can paste into your post.",
+      "Soshl is a caption harness. You add sources you already have, set a brief, and get on-brand Instagram copy you can paste into your post.",
       "When you are ready for motion, the same run can feed an in-browser Reel preview and an MP4 export. Sources stay the single source of truth.",
     ],
   },

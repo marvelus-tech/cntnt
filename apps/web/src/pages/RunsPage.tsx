@@ -143,7 +143,7 @@ export function RunsPage() {
         </h2>
         <p className={styles.muted}>
           Bearer keys for POST /api/generate (see docs/agent-api.md). Platform
-          holds model keys; you only use cntnt keys.
+          holds model keys; you only use Soshl API keys (soshl_ prefix).
         </p>
         {keysError ? (
           <p className={styles.muted}>{keysError}</p>

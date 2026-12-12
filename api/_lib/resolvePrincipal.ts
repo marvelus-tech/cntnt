@@ -3,7 +3,11 @@ import {
   parseSessionCookie,
   type SessionPayload,
 } from "./authSession.js";
-import { API_KEY_PREFIX, resolveApiKeyBearer, type ApiKeyUser } from "./apiKeys.js";
+import {
+  isApiKeyBearerSecret,
+  resolveApiKeyBearer,
+  type ApiKeyUser,
+} from "./apiKeys.js";
 
 export type Principal = SessionPayload | ApiKeyUser;
 
@@ -27,7 +31,7 @@ function bearerToken(req: VercelRequest): string | null {
 }
 
 /**
- * Resolve caller from HttpOnly session cookie or `Authorization: Bearer cntnt_*`.
+ * Resolve caller from HttpOnly session cookie or `Authorization: Bearer soshl_*` (or legacy `cntnt_*`).
  * API keys require POSTGRES_URL; session cookies work without Postgres.
  */
 export async function resolvePrincipal(
@@ -38,6 +42,6 @@ export async function resolvePrincipal(
   if (session) return session;
 
   const token = bearerToken(req);
-  if (!token?.startsWith(API_KEY_PREFIX)) return null;
+  if (!token || !isApiKeyBearerSecret(token)) return null;
   return resolveApiKeyBearer(token, env);
 }

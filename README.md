@@ -1,6 +1,8 @@
-# cntnt
+# Soshl
 
 Harness + SPA for on-brand Instagram captions and short-form **EditRecipe** video (Remotion preview, Modal MP4 render).
+
+GitHub repo path remains `marvelus-tech/cntnt`; npm workspaces still use the `@cntnt/*` scope.
 
 ## Quick start
 
