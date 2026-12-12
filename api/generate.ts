@@ -1,14 +1,14 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { parseEditRecipe } from "@cntnt/edit-recipe";
-import { chunkDocument } from "@cntnt/pipeline/chunk";
-import { embedChunks } from "@cntnt/pipeline/embed";
-import { generateInstagramCaption } from "@cntnt/pipeline/generate";
-import { ingest } from "@cntnt/pipeline/ingest";
+import { parseEditRecipe } from "../packages/edit-recipe/dist/index.js";
+import { chunkDocument } from "../packages/pipeline/dist/chunk.js";
+import { embedChunks } from "../packages/pipeline/dist/embed.js";
+import { generateInstagramCaption } from "../packages/pipeline/dist/generate.js";
+import { ingest } from "../packages/pipeline/dist/ingest.js";
 import type {
   GenerationBrief,
   InstagramOutput,
   StylePack,
-} from "@cntnt/pipeline/types";
+} from "../packages/pipeline/dist/types.js";
 import { appendRun } from "./_lib/runHistory.js";
 import { isApiKeyBearerSecret } from "./_lib/apiKeys.js";
 import { isApiKeyPrincipal, resolvePrincipal } from "./_lib/resolvePrincipal.js";
