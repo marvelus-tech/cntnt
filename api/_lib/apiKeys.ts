@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { hasPostgres, sql } from "./postgres.js";
 
-/** Prefix for newly issued API keys (display name: Soshl). */
+/** Prefix for newly issued API keys (display name: R33L). */
 export const API_KEY_PREFIX = "soshl_";
 
 /** Legacy prefix; verified alongside `soshl_` for one release. */

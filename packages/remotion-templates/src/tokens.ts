@@ -1,5 +1,5 @@
 /**
- * Soshl house reel preset (`soshl-house`). See docs/soshl-house-style-reel-spec.md.
+ * R33L house reel preset (`soshl-house`). See docs/soshl-house-style-reel-spec.md.
  * Reference grade hints map to ffmpeg `eq=` in the Modal worker later.
  */
 export const SOSHL_HOUSE_PRESET = "soshl-house" as const;

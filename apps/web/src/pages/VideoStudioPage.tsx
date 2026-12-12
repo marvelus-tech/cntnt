@@ -8,11 +8,12 @@ import { Player } from "@remotion/player";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { StudioCanvas } from "../components/StudioCanvas";
+import { PRODUCT_DISPLAY_NAME } from "../lib/brand";
 import { useMediaJob } from "../hooks/useMediaJob";
 import styles from "./VideoStudioPage.module.css";
 
 const FIXTURES = [
-  { id: "soshl-house", label: "Soshl house (default)" },
+  { id: "soshl-house", label: `${PRODUCT_DISPLAY_NAME} house (default)` },
   { id: "karen-style", label: "Karen-style layered hook" },
   { id: "typewriter-warm", label: "Typewriter warm hook" },
   { id: "bottom-caption", label: "Bottom caption" },

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAppSession } from "../hooks/useAppSession";
+import { PRODUCT_DISPLAY_NAME } from "../lib/brand";
 import { ApiResponseError, fetchJson } from "../lib/fetchJson";
 import {
   posterStyleFromRunId,
@@ -336,8 +337,8 @@ export function RunsPage() {
         <details className={styles.keys}>
           <summary className={styles.keysSummary}>Agent API keys</summary>
           <p className={styles.muted}>
-            Bearer keys for POST /api/generate. Platform holds model keys; you use
-            Soshl API keys (soshl_ prefix).
+            Bearer keys for POST /api/generate. Platform holds model keys; you use{" "}
+            {PRODUCT_DISPLAY_NAME} API keys (soshl_ prefix).
           </p>
           {keysError ? (
             <p className={styles.muted} role="alert">

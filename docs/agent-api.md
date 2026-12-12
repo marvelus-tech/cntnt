@@ -1,6 +1,6 @@
-# Soshl Agent API (slice 1)
+# R33L Agent API (slice 1)
 
-Platform-owned model keys only. You never send xAI or video provider keys. Authenticate with a **Soshl personal API key** or your normal web session.
+Platform-owned model keys only. You never send xAI or video provider keys. Authenticate with a **R33L personal API key** or your normal web session.
 
 ## Authentication
 

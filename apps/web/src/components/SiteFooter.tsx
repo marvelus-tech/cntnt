@@ -1,3 +1,4 @@
+import { PRODUCT_DISPLAY_NAME } from "../lib/brand";
 import styles from "./SiteFooter.module.css";
 
 export function SiteFooter() {
@@ -12,7 +13,7 @@ export function SiteFooter() {
           </a>
         </nav>
         <p className={styles.copy}>
-          © {year} Soshl. All rights reserved.
+          © {year} {PRODUCT_DISPLAY_NAME}. All rights reserved.
         </p>
       </div>
     </footer>

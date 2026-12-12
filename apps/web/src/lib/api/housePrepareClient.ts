@@ -1,5 +1,9 @@
 import type { EditRecipe, PhraseEdl } from "@cntnt/edit-recipe";
 import type { CutListRow } from "@cntnt/pipeline";
+import {
+  DEFAULT_BRAND_HANDLE,
+  PRODUCT_DISPLAY_NAME,
+} from "../brand";
 import { isAudioSource, isImageSource, isVideoSource } from "../studioSourceFiles";
 
 export interface HousePrepareResponse {
@@ -61,7 +65,10 @@ export async function prepareHouseReelViaApi(
       runId: options.runId,
       recipe: options.recipe,
       vocabularyHint: options.brief,
-      brand: options.brand ?? { name: "Soshl", handle: "@soshl" },
+      brand: options.brand ?? {
+        name: PRODUCT_DISPLAY_NAME,
+        handle: DEFAULT_BRAND_HANDLE,
+      },
     }),
   });
 

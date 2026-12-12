@@ -1,4 +1,4 @@
-# Soshl render worker (Modal)
+# R33L render worker (Modal)
 
 Heavy MP4 render: FFmpeg mux, Remotion (Node), optional rembg masks.
 

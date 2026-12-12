@@ -200,8 +200,8 @@ export async function prepareHouseReel(
 ): Promise<PrepareHouseReelResult> {
   const explicitBrand = Boolean(input.brand);
   const brand: PrepareHouseBrand = input.brand ?? {
-    name: "Soshl",
-    handle: "@soshl",
+    name: "R33L",
+    handle: "@r33l",
   };
 
   const voice: HouseReelProject["sources"]["voice"] = [];
