@@ -40,4 +40,25 @@ describe("house voice audio reports", () => {
     assert.equal(merged.sources.voice[0]?.audioProcess?.stage3, true);
     assert.equal(merged.sources.voice[1]?.audioProcess?.outroBandErrorDb, 1.0);
   });
+
+  it("merges stage 6 master metrics on main", () => {
+    const base = parseHouseReelProject({
+      schemaVersion: "1.0.0",
+      brand: { name: "A", handle: "@a" },
+      sources: { voice: [{ id: "main", file: "v.wav" }], clips: [], stills: [] },
+      phrases: [
+        { id: "p1", src: "main", s: 0, e: 1, text: "hi", kind: "line" },
+      ],
+    });
+    const merged = applyHouseVoiceAudioReports(base, [
+      {
+        takeId: "main",
+        stage6: true,
+        masterIntegratedLufs: -14,
+        ebur128Ok: true,
+      },
+    ]);
+    assert.equal(merged.sources.voice[0]?.audioProcess?.stage6, true);
+    assert.equal(merged.sources.voice[0]?.audioProcess?.masterIntegratedLufs, -14);
+  });
 });

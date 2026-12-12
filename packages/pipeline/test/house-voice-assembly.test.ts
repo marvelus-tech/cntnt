@@ -31,11 +31,16 @@ describe("applyHouseVoiceAssemblyReport", () => {
     const next = applyHouseVoiceAssemblyReport(project, {
       stage4: true,
       stage5: true,
+      stage6: true,
       durationSec: 12.5,
       whooshEnabled: true,
       whooshCount: 2,
+      masterIntegratedLufs: -14,
+      ebur128Ok: true,
     });
     assert.equal(next.audioAssembly?.stage4, true);
+    assert.equal(next.audioAssembly?.stage6, true);
+    assert.equal(next.audioAssembly?.masterIntegratedLufs, -14);
     assert.equal(next.audioAssembly?.whooshCount, 2);
     const main = next.sources.voice.find((v) => v.id === "main");
     assert.equal(main?.audioProcess?.stage4, true);

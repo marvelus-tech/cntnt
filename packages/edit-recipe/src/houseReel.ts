@@ -28,17 +28,27 @@ export const houseVoiceAudioProcessSchema = z.object({
   stage3: z.boolean().optional(),
   stage4: z.boolean().optional(),
   stage5: z.boolean().optional(),
+  stage6: z.boolean().optional(),
   outroBandErrorDb: z.number().optional(),
   whooshCount: z.number().optional(),
+  masterIntegratedLufs: z.number().optional(),
+  masterTruePeakDb: z.number().optional(),
+  ebur128PeakDb: z.number().optional(),
+  ebur128Ok: z.boolean().optional(),
   notes: z.array(z.string()).optional(),
 });
 
 export const houseAudioAssemblySchema = z.object({
   stage4: z.boolean().optional(),
   stage5: z.boolean().optional(),
+  stage6: z.boolean().optional(),
   durationSec: z.number().optional(),
   whooshEnabled: z.boolean().optional(),
   whooshCount: z.number().optional(),
+  masterIntegratedLufs: z.number().optional(),
+  masterTruePeakDb: z.number().optional(),
+  ebur128PeakDb: z.number().optional(),
+  ebur128Ok: z.boolean().optional(),
   notes: z.array(z.string()).max(8).optional(),
 });
 

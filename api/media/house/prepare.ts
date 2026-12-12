@@ -27,7 +27,7 @@ interface PrepareBody {
   phrases?: PhraseEdl[];
   phraseOrder?: string[];
   cutListApproved?: boolean;
-  /** Modal `house_voice_stages23_web` reports to persist on voice rows. */
+  /** Modal stage 2–3 reports and/or assemble `audioReports` (includes stage 6 master). */
   audioReports?: unknown;
   /** Modal `house_voice_assemble_web` report (stages 4–5 master bed). */
   audioAssembly?: unknown;

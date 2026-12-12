@@ -82,6 +82,13 @@ def _house_stages45_enabled() -> bool:
     return raw not in ("0", "false", "off")
 
 
+def _house_stages6_enabled() -> bool:
+    if _house_audio_preset_v1():
+        return False
+    raw = os.environ.get("HOUSE_AUDIO_STAGES_6", "1").strip().lower()
+    return raw not in ("0", "false", "off")
+
+
 def _house_stage1_filter(take_id: str) -> str | None:
     if _house_audio_preset_v1():
         return None
@@ -444,6 +451,7 @@ def extract_audio_48k(
         "takeId": take_id,
         "stages23Available": _house_stages23_enabled(),
         "stages45Available": _house_stages45_enabled(),
+        "stages6Available": _house_stages6_enabled(),
     }
     return {"jobId": job_id, "status": "ready", "wavB64": wav_b64, **meta}
 
@@ -526,12 +534,35 @@ def process_house_voice_assemble(job_id: str, payload: dict) -> dict:
     work = Path("/tmp") / f"asm_{job_id}"
     work.mkdir(parents=True, exist_ok=True)
     out_path, report = assemble_from_payload(payload, work)
+    if _house_stages6_enabled():
+        from house_audio_master import master_assembled_voice
+
+        mastered = work / "house_voice_master_stage6.wav"
+        master_report = master_assembled_voice(out_path, mastered)
+        out_path = mastered
+        report = {**report, **master_report.to_dict()}
+
     wav_b64 = base64.b64encode(out_path.read_bytes()).decode("ascii")
+    audio_reports = [
+        {
+            "takeId": "main",
+            "stage4": report.get("stage4"),
+            "stage5": report.get("stage5"),
+            "stage6": report.get("stage6"),
+            "whooshCount": report.get("whooshCount"),
+            "masterIntegratedLufs": report.get("masterIntegratedLufs"),
+            "masterTruePeakDb": report.get("masterTruePeakDb"),
+            "ebur128PeakDb": report.get("ebur128PeakDb"),
+            "ebur128Ok": report.get("ebur128Ok"),
+            "notes": report.get("notes"),
+        }
+    ]
     return {
         "jobId": job_id,
         "status": "ready",
         "wavB64": wav_b64,
         "audioAssembly": report,
+        "audioReports": audio_reports,
     }
 
 

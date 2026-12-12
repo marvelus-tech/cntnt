@@ -79,9 +79,22 @@ export function HouseReelReview({
               mainVoice?.audioProcess?.stage3 && "level",
               (audioAsm?.stage4 ?? mainVoice?.audioProcess?.stage4) && "bed",
               (audioAsm?.stage5 ?? mainVoice?.audioProcess?.stage5) && "whoosh",
+              (audioAsm?.stage6 ?? mainVoice?.audioProcess?.stage6) && "master",
             ]
               .filter(Boolean)
               .join(", ") || "pending"}
+            {(audioAsm?.masterIntegratedLufs ??
+              mainVoice?.audioProcess?.masterIntegratedLufs) != null ? (
+              <>
+                {" "}
+                (
+                {(
+                  audioAsm?.masterIntegratedLufs ??
+                  mainVoice?.audioProcess?.masterIntegratedLufs
+                )!.toFixed(1)}{" "}
+                LUFS)
+              </>
+            ) : null}
             {audioAsm?.whooshCount != null && whooshOn
               ? ` (${audioAsm.whooshCount} whoosh${
                   audioAsm.whooshCount === 1 ? "" : "es"

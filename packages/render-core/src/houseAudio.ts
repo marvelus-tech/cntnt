@@ -93,9 +93,45 @@ export const HOUSE_VOICE_STAGE3_TARGET_LUFS = -20;
 export const HOUSE_VOICE_STAGE3_COMPRESSOR_FILTER =
   "acompressor=threshold=0.1:ratio=1.8:attack=12:release=180:knee=6:makeup=1";
 
-/** Master mux chain after assembly (reference §8.6 single-pass approximation). */
-export const HOUSE_VOICE_V2_MASTER_FILTER =
-  "loudnorm=I=-14:TP=-1.0:LRA=11,alimiter=limit=0.891:attack=3:release=60:level=disabled";
+/** Reference §8.6 loudness targets (integrated / true peak / LRA). */
+export const HOUSE_VOICE_MASTER_LOUDNORM = {
+  integratedLufs: -14,
+  truePeakDb: -1.0,
+  lra: 11,
+} as const;
+
+export const HOUSE_VOICE_V2_ALIMITER_FILTER =
+  "alimiter=limit=0.891:attack=3:release=60:level=disabled";
+
+/** Single-pass fallback for mux when Modal stage 6 did not run. */
+export const HOUSE_VOICE_V2_MASTER_FILTER = `loudnorm=I=${HOUSE_VOICE_MASTER_LOUDNORM.integratedLufs}:TP=${HOUSE_VOICE_MASTER_LOUDNORM.truePeakDb.toFixed(1)}:LRA=${HOUSE_VOICE_MASTER_LOUDNORM.lra},${HOUSE_VOICE_V2_ALIMITER_FILTER}`;
+
+export interface HouseVoiceLoudnormMeasure {
+  measured_I: string;
+  measured_TP: string;
+  measured_LRA: string;
+  measured_thresh: string;
+  offset: string;
+}
+
+/** Second-pass ffmpeg `loudnorm` + limiter after measure pass (reference §8.6). */
+export function buildHouseVoiceMasterTwoPassFilter(
+  measured: HouseVoiceLoudnormMeasure,
+): string {
+  const { integratedLufs, truePeakDb, lra } = HOUSE_VOICE_MASTER_LOUDNORM;
+  const loudnorm = [
+    `loudnorm=I=${integratedLufs}:TP=${truePeakDb.toFixed(1)}:LRA=${lra}`,
+    `measured_I=${measured.measured_I}`,
+    `measured_TP=${measured.measured_TP}`,
+    `measured_LRA=${measured.measured_LRA}`,
+    `measured_thresh=${measured.measured_thresh}`,
+    `offset=${measured.offset}`,
+    "linear=true",
+  ].join(":");
+  return `${loudnorm},${HOUSE_VOICE_V2_ALIMITER_FILTER}`;
+}
+
+export const HOUSE_VOICE_MASTER_MEASURE_FILTER = `loudnorm=I=${HOUSE_VOICE_MASTER_LOUDNORM.integratedLufs}:TP=${HOUSE_VOICE_MASTER_LOUDNORM.truePeakDb.toFixed(1)}:LRA=${HOUSE_VOICE_MASTER_LOUDNORM.lra}:print_format=json`;
 
 /** Modal / prepare pipeline report for stages 1–3. */
 export interface HouseVoiceAudioProcessReport {
@@ -105,17 +141,27 @@ export interface HouseVoiceAudioProcessReport {
   stage3?: boolean;
   stage4?: boolean;
   stage5?: boolean;
+  stage6?: boolean;
   outroBandErrorDb?: number;
   whooshCount?: number;
+  masterIntegratedLufs?: number;
+  masterTruePeakDb?: number;
+  ebur128PeakDb?: number;
+  ebur128Ok?: boolean;
   notes?: string[];
 }
 
 export interface HouseVoiceAssemblyReport {
   stage4?: boolean;
   stage5?: boolean;
+  stage6?: boolean;
   durationSec?: number;
   whooshEnabled?: boolean;
   whooshCount?: number;
+  masterIntegratedLufs?: number;
+  masterTruePeakDb?: number;
+  ebur128PeakDb?: number;
+  ebur128Ok?: boolean;
   notes?: string[];
 }
 
@@ -156,5 +202,14 @@ export function houseAudioStages45Enabled(
 ): boolean {
   if (resolveHouseAudioPreset(env) !== "soshl_house_voice_v2") return false;
   const raw = env.HOUSE_AUDIO_STAGES_45?.trim().toLowerCase();
+  return !(raw === "0" || raw === "false" || raw === "off");
+}
+
+/** Env gate for Modal stage 6 master loudnorm (default on for v2). */
+export function houseAudioStages6Enabled(
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  if (resolveHouseAudioPreset(env) !== "soshl_house_voice_v2") return false;
+  const raw = env.HOUSE_AUDIO_STAGES_6?.trim().toLowerCase();
   return !(raw === "0" || raw === "false" || raw === "off");
 }
