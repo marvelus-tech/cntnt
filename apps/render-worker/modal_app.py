@@ -38,6 +38,9 @@ def render_recipe(job_id: str, recipe: dict) -> dict:
         "jobId": job_id,
         "durationSec": recipe.get("durationSec", 12),
         "fps": recipe.get("fps", 30),
+        "renderPreset": recipe.get("renderPreset", "default"),
+        "renderSections": recipe.get("renderSections"),
+        "videoGradeFilter": _house_video_filter(recipe),
         "maskKeyframes": (
             recipe.get("maskTrack", {}) or {}
         ).get("keyframes", []),
@@ -80,9 +83,34 @@ def _run_rembg_keyframes(plan: dict, work: Path) -> None:
         (masks / f"mask_{i}.png").write_bytes(cut)
 
 
+def _house_video_filter(recipe: dict) -> str:
+    """soshl-house B-roll grade (reference docs/reel-house-reference.md §5)."""
+    preset = recipe.get("renderPreset", "default")
+    if preset != "soshl-house":
+        return "format=yuv420p"
+    house = recipe.get("houseProject") or {}
+    hook = house.get("hook") or {}
+    grade = hook.get("grade") or {
+        "contrast": 1.08,
+        "saturation": 1.1,
+        "gamma": 0.97,
+    }
+    if recipe.get("renderSections") == ["hook"] and hook.get("grade"):
+        grade = hook["grade"]
+    parts = [
+        f"eq=contrast={grade.get('contrast', 1.08)}",
+        f"saturation={grade.get('saturation', 1.1)}",
+        f"gamma={grade.get('gamma', 0.97)}",
+    ]
+    if grade.get("brightness") is not None:
+        parts.append(f"brightness={grade['brightness']}")
+    return ",".join(parts) + ",format=yuv420p"
+
+
 def _stub_mux(recipe: dict, out_mp4: Path) -> None:
     """Minimal H.264 slate until render-core Remotion bundle is wired in CI."""
     duration = recipe.get("durationSec", 12)
+    vf = _house_video_filter(recipe)
     subprocess.run(
         [
             "ffmpeg",
@@ -90,11 +118,13 @@ def _stub_mux(recipe: dict, out_mp4: Path) -> None:
             "-f",
             "lavfi",
             "-i",
-            f"color=c=black:s=1080x1920:d={duration}",
+            f"color=c=0x10110E:s=1080x1920:d={duration}",
+            "-vf",
+            vf,
             "-f",
             "lavfi",
             "-i",
-            f"anullsrc=r=44100:cl=stereo:d={duration}",
+            f"anullsrc=r=48000:cl=mono:d={duration}",
             "-shortest",
             "-c:v",
             "libx264",
@@ -104,6 +134,10 @@ def _stub_mux(recipe: dict, out_mp4: Path) -> None:
             "18",
             "-c:a",
             "aac",
+            "-b:a",
+            "256k",
+            "-ac",
+            "2",
             str(out_mp4),
         ],
         check=True,

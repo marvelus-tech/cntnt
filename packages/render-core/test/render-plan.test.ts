@@ -21,4 +21,15 @@ describe("buildRenderPlan", () => {
     assert.deepEqual(plan.maskKeyframeTimes, [0, 4, 8]);
     assert.match(plan.audioFilter, /loudnorm/);
   });
+
+  it("adds house grade filters for soshl-house preset", () => {
+    const base = parseEditRecipe(
+      JSON.parse(readFileSync(join(fixtures, "karen-style.json"), "utf8")),
+    );
+    const recipe = { ...base, renderPreset: "soshl-house" as const };
+    const plan = buildRenderPlan("job_house", recipe);
+    assert.equal(plan.renderPreset, "soshl-house");
+    assert.match(plan.videoGradeFilter ?? "", /eq=contrast=1\.08/);
+    assert.match(plan.hookGradeFilter ?? "", /eq=contrast/);
+  });
 });

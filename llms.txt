@@ -13,6 +13,8 @@
 
 - README.md — local dev
 - DEPLOY.md — Vercel, secrets, Blob/Postgres path
+- docs/reel-house-reference.md — canonical house reel build reference (energy cuts, grade, EDL)
+- docs/soshl-house-style-reel-spec.md — default Soshl house style summary
 - .env.example — server-side secrets (no VITE_* for keys)
 
 ## Routes (SPA — register in apps/web/src/routes.tsx)

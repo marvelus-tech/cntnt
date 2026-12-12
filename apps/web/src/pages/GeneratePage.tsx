@@ -1,3 +1,5 @@
+import type { HouseReelProject } from "@cntnt/edit-recipe";
+import { parseHouseReelProject } from "@cntnt/edit-recipe";
 import type { GenerateResult, PlatformOutput, StylePack } from "@cntnt/pipeline";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -23,6 +25,7 @@ import {
   loadStudioDraft,
   saveStudioDraft,
 } from "../lib/studioDraft";
+import { HouseReelReview } from "../components/HouseReelReview";
 import styles from "./GeneratePage.module.css";
 
 const BRIEF_EXAMPLES = [
@@ -62,6 +65,7 @@ export function GeneratePage() {
     savedAt: string;
   } | null>(null);
   const [mediaMode, setMediaMode] = useState<ComposerMediaMode>("image");
+  const [houseDemo, setHouseDemo] = useState<HouseReelProject | null>(null);
   const copyFocusRef = useRef<(() => void) | null>(null);
   const runLoadedRef = useRef(false);
 
@@ -82,6 +86,20 @@ export function GeneratePage() {
     }, 8000);
     return () => window.clearInterval(t);
   }, []);
+
+  useEffect(() => {
+    if (mediaMode !== "video") return;
+    void (async () => {
+      try {
+        const res = await fetch("/house-fixtures/demo-edl.json");
+        if (!res.ok) return;
+        const json = (await res.json()) as unknown;
+        setHouseDemo(parseHouseReelProject(json));
+      } catch {
+        /* optional demo */
+      }
+    })();
+  }, [mediaMode]);
 
   useEffect(() => {
     const stepParam = searchParams.get("step");
@@ -355,6 +373,16 @@ export function GeneratePage() {
                   : undefined
               }
             />
+
+            {mediaMode === "video" &&
+            (displayResult?.recipe?.houseProject ?? houseDemo) ? (
+              <HouseReelReview
+                project={
+                  (displayResult?.recipe?.houseProject ?? houseDemo)!
+                }
+                className={mobileStep === 1 ? styles.hideMobile : undefined}
+              />
+            ) : null}
 
             <ReelExportCard
               locked={!result?.recipe}

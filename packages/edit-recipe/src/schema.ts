@@ -1,4 +1,12 @@
 import { z } from "zod";
+import {
+  houseReelProjectSchema,
+  RENDER_PRESETS,
+  type HouseRenderSection,
+} from "./houseReel.js";
+
+export { HOUSE_RENDER_SECTIONS } from "./houseReel.js";
+export type { HouseRenderSection };
 
 export const EXPORT_PRESETS = ["instagram_reel_1080x1920"] as const;
 export const COMPOSITION_IDS = [
@@ -77,6 +85,13 @@ export const editRecipeSchema = z
     width: z.literal(1080),
     height: z.literal(1920),
     stylePackId: z.string().optional(),
+    renderPreset: z.enum(RENDER_PRESETS).default("default"),
+    /** House-style full reel project (reference docs/reel-house-reference.md §11). */
+    houseProject: houseReelProjectSchema.optional(),
+    /** Partial re-render request; worker concatenates sections (stub until segment mux ships). */
+    renderSections: z
+      .array(z.enum(["hook", "body", "end"]))
+      .optional(),
     videoSource: z
       .object({
         url: z.string().url(),

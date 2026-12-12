@@ -16,3 +16,29 @@ export {
   type RecipeGenerateOptions,
   type RecipeGenerateResult,
 } from "./recipe.js";
+export {
+  probeMediaMetadata,
+  planAudioExtract,
+  type MediaProbeResult,
+  type MediaIngestPlan,
+} from "./reel/mediaIngest.js";
+export {
+  transcribeVoiceTake,
+  stubTranscribeProvider,
+  type TranscribeResult,
+  type TranscribeWord,
+} from "./reel/transcribe.js";
+export {
+  computeEnergyRegions,
+  wordsInRegions,
+  type EnergyRegion,
+} from "./reel/energyRegions.js";
+export {
+  buildCutListFromPhrases,
+  cutListReadyForAssembly,
+  type CutListRow,
+} from "./reel/cutList.js";
+export {
+  analyzeStyleFlavor,
+  type StyleFlavorResult,
+} from "./reel/visionIngest.js";

@@ -31,6 +31,19 @@ export default async function handler(
     return;
   }
 
+  const body = (req.body ?? {}) as {
+    renderSections?: Array<"hook" | "body" | "end">;
+  };
+  const renderSections = body.renderSections;
+  let recipeForRender = job.recipe;
+  if (renderSections?.length) {
+    recipeForRender = {
+      ...job.recipe,
+      renderSections,
+    };
+    await updateMediaJob(id, { renderSections, recipe: recipeForRender }, process.env);
+  }
+
   await updateMediaJob(id, { status: "queued" }, process.env);
 
   if (!hasModalCredentials(process.env)) {
@@ -56,7 +69,7 @@ export default async function handler(
     await updateMediaJob(id, { status: "rendering" }, process.env);
     const triggered = await triggerModalRender(
       id,
-      JSON.stringify(job.recipe),
+      JSON.stringify(recipeForRender),
       process.env,
     );
     if (!triggered.ok) {

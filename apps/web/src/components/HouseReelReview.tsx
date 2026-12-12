@@ -1,0 +1,98 @@
+import type { HouseReelProject, PhraseEdl } from "@cntnt/edit-recipe";
+import { phraseOutputSpans } from "@cntnt/edit-recipe";
+import { useMemo } from "react";
+import styles from "./HouseReelReview.module.css";
+
+interface HouseReelReviewProps {
+  project: HouseReelProject;
+  className?: string;
+}
+
+export function HouseReelReview({ project, className }: HouseReelReviewProps) {
+  const rows = useMemo(() => cutListRows(project.phrases), [project.phrases]);
+
+  return (
+    <section
+      className={[styles.wrap, className].filter(Boolean).join(" ")}
+      aria-labelledby="house-reel-review-heading"
+    >
+      <header className={styles.head}>
+        <h3 id="house-reel-review-heading" className={styles.title}>
+          House reel draft
+        </h3>
+        <p className={styles.note}>
+          Draft for your review only. Nothing is published automatically until
+          you approve.
+        </p>
+      </header>
+
+      <div className={styles.grid}>
+        <div>
+          <h4 className={styles.sub}>Proposed cut list</h4>
+          <div className={styles.tableScroll}>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th scope="col">Phrase</th>
+                    <th scope="col">Src in</th>
+                    <th scope="col">Out</th>
+                    <th scope="col">Kind</th>
+                    <th scope="col">OK</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row) => (
+                    <tr key={row.id}>
+                      <td>
+                        <span className={styles.phraseId}>{row.id}</span>
+                        <span className={styles.phraseText}>{row.text}</span>
+                      </td>
+                      <td>
+                        {row.sourceStart.toFixed(2)}–{row.sourceEnd.toFixed(2)}
+                      </td>
+                      <td>
+                        {row.outputStart.toFixed(2)}–{row.outputEnd.toFixed(2)}
+                      </td>
+                      <td>{row.kind}</td>
+                      <td>{row.approved ? "✓" : "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+        </div>
+
+        <div className={styles.storyboard}>
+          <h4 className={styles.sub}>Storyboard</h4>
+          <p className={styles.placeholder}>
+            {project.shots.length > 0
+              ? `${project.shots.length} shot(s) proposed. Contact sheet preview ships with the draft render.`
+              : "Shot pairing preview will appear here after storyboard analysis."}
+          </p>
+          {project.styleFlavor ? (
+            <p className={styles.flavor}>
+              Style flavor: <code>{project.styleFlavor}</code>
+              {project.styleFlavorSource
+                ? ` (${project.styleFlavorSource})`
+                : null}
+            </p>
+          ) : null}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function cutListRows(phrases: PhraseEdl[]) {
+  const spans = phraseOutputSpans(phrases);
+  return phrases.map((p, i) => ({
+    id: p.id,
+    text: p.text,
+    sourceStart: p.s,
+    sourceEnd: p.e,
+    outputStart: spans[i]!.outStart,
+    outputEnd: spans[i]!.outEnd,
+    kind: p.kind,
+    approved: p.approved,
+  }));
+}

@@ -7,6 +7,7 @@ import { Player } from "@remotion/player";
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useMediaJob } from "../hooks/useMediaJob";
+import { HouseReelReview } from "./HouseReelReview";
 import styles from "./ReelExportCard.module.css";
 
 interface ReelExportCardProps {
@@ -91,6 +92,10 @@ export function ReelExportCard({ recipe, locked, className }: ReelExportCardProp
           </a>
         ) : null}
       </div>
+
+      {recipe.houseProject ? (
+        <HouseReelReview project={recipe.houseProject} />
+      ) : null}
 
       {(error || job?.error) && (
         <p className={styles.error} role="alert">

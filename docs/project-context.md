@@ -5,7 +5,7 @@ See also the Cursor Project store copy for harness milestones.
 ## Goals
 
 1. Instagram caption MVP with RAG-style grounding from uploads.
-2. **Short-form video pipeline:** structured `EditRecipe`, in-browser Remotion preview, MP4 export via Modal worker.
+2. **Short-form video pipeline:** structured `EditRecipe`, house-style reel project (`HouseReelProject`), in-browser Remotion preview, MP4 export via Modal worker. See [reel-house-reference.md](./reel-house-reference.md) and [soshl-house-style-reel-spec.md](./soshl-house-style-reel-spec.md).
 3. Grok (xAI) for captions and recipe JSON when `XAI_API_KEY` is set.
 
 ## Non-goals
