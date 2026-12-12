@@ -150,3 +150,29 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+.audioPanel {
+  margin-bottom: 0.85rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.whooshLabel {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.whooshLabel input:disabled {
+  cursor: not-allowed;
+}
+
+.audioMeta {
+  margin: 0.45rem 0 0;
+  font-size: 0.78rem;
+  opacity: 0.8;
+}

@@ -1,5 +1,5 @@
 import type { EditRecipe } from "@cntnt/edit-recipe";
-import { parseEditRecipe } from "@cntnt/edit-recipe";
+import { houseWhooshCutTimes, parseEditRecipe } from "@cntnt/edit-recipe";
 import {
   movePhraseInOrder,
   type GenerateResult,
@@ -219,6 +219,7 @@ export function GeneratePage() {
           try {
             const saved = await persistHouseProjectViaApi(runId, recipe, {
               phrases: recipe.houseProject?.phrases,
+              whooshEnabled: recipe.houseProject?.whooshEnabled,
             });
             mergeRecipe(saved.recipe);
           } catch (e) {
@@ -245,6 +246,28 @@ export function GeneratePage() {
       const next = parseEditRecipe({
         ...recipe,
         houseProject: { ...project, phrases },
+      });
+      mergeRecipe(next);
+      queuePersistHouseProject(next);
+    },
+    [mergeRecipe, queuePersistHouseProject, result?.recipe],
+  );
+
+  const onWhooshEnabledChange = useCallback(
+    (enabled: boolean) => {
+      const recipe = result?.recipe;
+      const project = recipe?.houseProject;
+      if (!recipe || !project) return;
+      const next = parseEditRecipe({
+        ...recipe,
+        houseProject: {
+          ...project,
+          whooshEnabled: enabled,
+          sfx: {
+            whoosh: enabled,
+            cuts: houseWhooshCutTimes(project.phrases),
+          },
+        },
       });
       mergeRecipe(next);
       queuePersistHouseProject(next);
@@ -499,6 +522,7 @@ export function GeneratePage() {
               onAnalyzeReel={() => void runAnalyzeReel()}
               onTogglePhraseApproved={onTogglePhraseApproved}
               onMovePhrase={onMovePhrase}
+              onWhooshEnabledChange={onWhooshEnabledChange}
               reelReviewBusy={persistingReel}
             />
           </section>

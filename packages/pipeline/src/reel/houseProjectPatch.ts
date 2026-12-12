@@ -1,4 +1,5 @@
 import {
+  houseWhooshCutTimes,
   parseEditRecipe,
   parseHouseReelProject,
   phraseOutputSpans,
@@ -14,6 +15,7 @@ export interface HouseProjectPersistInput {
   phrases?: PhraseEdl[];
   phraseOrder?: string[];
   cutListApproved?: boolean;
+  whooshEnabled?: boolean;
 }
 
 export interface HouseProjectPersistResult {
@@ -55,9 +57,15 @@ export function persistHouseProjectEdits(
     phrases = reorderPhrasesByIds(phrases, input.phraseOrder);
   }
 
+  const whooshEnabled = input.whooshEnabled ?? base.whooshEnabled ?? true;
   const houseProject = parseHouseReelProject({
     ...base,
     phrases,
+    whooshEnabled,
+    sfx: {
+      whoosh: whooshEnabled,
+      cuts: houseWhooshCutTimes(phrases),
+    },
     cutListApproved: input.cutListApproved ?? base.cutListApproved,
   });
 

@@ -19,6 +19,7 @@ interface ReelExportCardProps {
   onAnalyzeReel?: () => void;
   onTogglePhraseApproved?: (phraseId: string, approved: boolean) => void;
   onMovePhrase?: (phraseId: string, direction: "up" | "down") => void;
+  onWhooshEnabledChange?: (enabled: boolean) => void;
   reelReviewBusy?: boolean;
 }
 
@@ -31,6 +32,7 @@ export function ReelExportCard({
   onAnalyzeReel,
   onTogglePhraseApproved,
   onMovePhrase,
+  onWhooshEnabledChange,
   reelReviewBusy,
 }: ReelExportCardProps) {
   const { job, error, exporting, statusLabel, startExport, partialRerender } =
@@ -170,6 +172,7 @@ export function ReelExportCard({
             project={recipe.houseProject}
             onToggleApproved={onTogglePhraseApproved}
             onMovePhrase={onMovePhrase}
+            onWhooshEnabledChange={onWhooshEnabledChange}
             busy={analyzingReel || reelReviewBusy || exporting}
             canPartialRerender={Boolean(job?.outputMp4Url || job?.status === "succeeded")}
             partialRerenderBusy={exporting}

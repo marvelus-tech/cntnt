@@ -79,6 +79,7 @@ export async function persistHouseProjectViaApi(
     phrases?: PhraseEdl[];
     phraseOrder?: string[];
     cutListApproved?: boolean;
+    whooshEnabled?: boolean;
   },
 ): Promise<HousePrepareResponse> {
   const res = await fetch("/api/media/house/prepare", {

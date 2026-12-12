@@ -103,7 +103,19 @@ export interface HouseVoiceAudioProcessReport {
   stage1?: boolean;
   stage2?: boolean;
   stage3?: boolean;
+  stage4?: boolean;
+  stage5?: boolean;
   outroBandErrorDb?: number;
+  whooshCount?: number;
+  notes?: string[];
+}
+
+export interface HouseVoiceAssemblyReport {
+  stage4?: boolean;
+  stage5?: boolean;
+  durationSec?: number;
+  whooshEnabled?: boolean;
+  whooshCount?: number;
   notes?: string[];
 }
 
@@ -128,5 +140,21 @@ export function houseAudioStages23Enabled(
 ): boolean {
   if (resolveHouseAudioPreset(env) !== "soshl_house_voice_v2") return false;
   const raw = env.HOUSE_AUDIO_STAGES_23?.trim().toLowerCase();
+  return !(raw === "0" || raw === "false" || raw === "off");
+}
+
+export function parseHouseVoiceAssemblyReport(
+  payload: unknown,
+): HouseVoiceAssemblyReport | undefined {
+  if (!payload || typeof payload !== "object") return undefined;
+  return payload as HouseVoiceAssemblyReport;
+}
+
+/** Env gate for Modal stage 4–5 assembly (default on for v2). */
+export function houseAudioStages45Enabled(
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  if (resolveHouseAudioPreset(env) !== "soshl_house_voice_v2") return false;
+  const raw = env.HOUSE_AUDIO_STAGES_45?.trim().toLowerCase();
   return !(raw === "0" || raw === "false" || raw === "off");
 }
