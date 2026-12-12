@@ -160,27 +160,31 @@
 .heroPhoneScene {
   --scene-photo-size: 215%;
   --scene-photo-position: 54% 38%;
-  --scene-phone-top: 46%;
-  --scene-phone-width: 53%;
+  --scene-phone-top: 48%;
+  --scene-phone-width: 54%;
 
   position: relative;
-  width: clamp(11.5rem, 46vw, 14.5rem);
+  width: clamp(12.75rem, 48vw, 16.75rem);
   aspect-ratio: 9 / 14;
   flex-shrink: 0;
   isolation: isolate;
+  overflow: hidden;
 }
 
 @media (min-width: 640px) {
   .heroPhoneScene {
-    width: clamp(12.5rem, 34vw, 16.5rem);
+    width: clamp(14rem, 38vw, 19.5rem);
     aspect-ratio: 10 / 15;
+    --scene-phone-width: 56%;
   }
 }
 
 @media (min-width: 1024px) {
   .heroPhoneScene {
-    width: clamp(14rem, 88%, 17.5rem);
+    width: clamp(16rem, 92%, 21.5rem);
     aspect-ratio: 10 / 16;
+    --scene-phone-top: 50%;
+    --scene-phone-width: min(56%, 16.25rem);
   }
 }
 
@@ -205,6 +209,7 @@
 .heroPhoneScenePhoto,
 .heroPhoneScenePlaceholder {
   position: absolute;
+  z-index: 0;
   width: var(--scene-photo-size);
   height: var(--scene-photo-size);
   left: 50%;
@@ -213,6 +218,7 @@
   max-width: none;
   border-radius: 0;
   box-shadow: none;
+  pointer-events: none;
 }
 
 .heroPhoneScenePhoto {
@@ -243,6 +249,12 @@
   z-index: 0;
   overflow: hidden;
   border-radius: 1.45rem;
+  background: linear-gradient(
+    165deg,
+    rgb(22 32 48 / 96%) 0%,
+    rgb(10 14 22 / 98%) 55%,
+    rgb(6 9 14 / 100%) 100%
+  );
 }
 
 .phoneInner {
@@ -252,15 +264,14 @@
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  padding: 0.7rem 0.6rem 0.8rem;
+  padding: 0.75rem 0.65rem 0.85rem;
   border-radius: 1.45rem;
   overflow: hidden;
   background: linear-gradient(
     180deg,
-    rgb(0 0 0 / 6%) 0%,
-    transparent 28%,
+    transparent 0%,
     transparent 42%,
-    rgb(0 0 0 / 34%) 100%
+    rgb(0 0 0 / 32%) 100%
   );
 }
 
@@ -555,7 +566,7 @@
   }
 
   .heroPhoneScene {
-    width: clamp(10.75rem, 50vw, 13.5rem);
+    width: clamp(12rem, 52vw, 15.5rem);
   }
 
   .heroSocial {
