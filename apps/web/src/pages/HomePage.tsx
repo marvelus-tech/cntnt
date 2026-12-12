@@ -1,8 +1,68 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { FaqAccordion } from "../components/FaqAccordion";
 import { FAQ_INTRO, FAQ_ITEMS } from "../content/faqItems";
 import styles from "./HomePage.module.css";
+
+const PHONE_BEAT_MS = 4_500;
+
+type PhoneBeat = {
+  id: string;
+  topLabel: string;
+  liveRecording: boolean;
+  centerLabel: string;
+  kicker: string;
+  title: string;
+  meta: string;
+};
+
+const PHONE_BEATS: PhoneBeat[] = [
+  {
+    id: "recording",
+    topLabel: "Recording",
+    liveRecording: true,
+    centerLabel: "Your take",
+    kicker: "Scene 1 · Hook",
+    title: "Talk to camera",
+    meta: "Or capture a quick voice note",
+  },
+  {
+    id: "upload",
+    topLabel: "Upload",
+    liveRecording: false,
+    centerLabel: "Clips + stills",
+    kicker: "Sources",
+    title: "B-roll and images",
+    meta: "Add voiceover or a soundtrack",
+  },
+  {
+    id: "styling",
+    topLabel: "Editing",
+    liveRecording: false,
+    centerLabel: "Your brief",
+    kicker: "Auto edit",
+    title: "Cuts and pacing",
+    meta: "Captions match your voice",
+  },
+  {
+    id: "ready",
+    topLabel: "Preview",
+    liveRecording: false,
+    centerLabel: "Your take",
+    kicker: "Scene 2 · Hook",
+    title: "Styled reel ready",
+    meta: "Captions on · Export when you are happy",
+  },
+  {
+    id: "export",
+    topLabel: "Export",
+    liveRecording: false,
+    centerLabel: "Instagram Reels",
+    kicker: "Ship it",
+    title: "MP4 ready",
+    meta: "Post or schedule from your camera roll",
+  },
+];
 
 /** Random hero pool (client-picked on mount to avoid hydration mismatch). */
 const HERO_IMAGE_POOL = ["coral", "b", "emerald"] as const;
@@ -11,6 +71,61 @@ type HeroPoolId = (typeof HERO_IMAGE_POOL)[number];
 
 function heroSrcFor(id: HeroPoolId): string {
   return `/hero/soshl-hero-${id}.webp`;
+}
+
+function formatRecordingTime(totalSeconds: number): string {
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
+function usePrefersReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(false);
+
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const apply = () => setReduced(media.matches);
+    apply();
+    media.addEventListener("change", apply);
+    return () => media.removeEventListener("change", apply);
+  }, []);
+
+  return reduced;
+}
+
+function usePhoneBeatIndex(beatCount: number, intervalMs: number, paused: boolean) {
+  const [index, setIndex] = useState(0);
+
+  useEffect(() => {
+    if (paused || beatCount < 2) return;
+    const timerId = window.setInterval(() => {
+      setIndex((current) => (current + 1) % beatCount);
+    }, intervalMs);
+    return () => window.clearInterval(timerId);
+  }, [beatCount, intervalMs, paused]);
+
+  return index;
+}
+
+function useRecordingTimer(active: boolean, reducedMotion: boolean): number {
+  const [seconds, setSeconds] = useState(0);
+
+  useEffect(() => {
+    if (!active) {
+      setSeconds(0);
+      return;
+    }
+    if (reducedMotion) {
+      setSeconds(0);
+      return;
+    }
+    const timerId = window.setInterval(() => {
+      setSeconds((current) => current + 1);
+    }, 1000);
+    return () => window.clearInterval(timerId);
+  }, [active, reducedMotion]);
+
+  return seconds;
 }
 
 function useFaqJsonLd() {
@@ -40,6 +155,17 @@ function useFaqJsonLd() {
 export function HomePage() {
   const location = useLocation();
   const [heroSrc, setHeroSrc] = useState<string | null>(null);
+  const prefersReducedMotion = usePrefersReducedMotion();
+  const phoneBeatIndex = usePhoneBeatIndex(
+    PHONE_BEATS.length,
+    PHONE_BEAT_MS,
+    prefersReducedMotion,
+  );
+  const phoneBeat: PhoneBeat = PHONE_BEATS[phoneBeatIndex] ?? PHONE_BEATS[0]!;
+  const recordingSeconds = useRecordingTimer(
+    phoneBeat.liveRecording,
+    prefersReducedMotion,
+  );
   useFaqJsonLd();
 
   useEffect(() => {
@@ -102,23 +228,69 @@ export function HomePage() {
             <div className={styles.phoneFrame}>
               <div className={styles.phoneInner}>
                 <div className={styles.phoneTopBar}>
-                  <span className={styles.recordingDot} />
-                  <span className={styles.recordingLabel}>Recording</span>
-                  <span className={styles.recordingTime}>00:12</span>
+                  {phoneBeat.liveRecording ? (
+                    <>
+                      <span
+                        className={`${styles.recordingDot} ${
+                          prefersReducedMotion ? "" : styles.recordingDotLive
+                        }`}
+                      />
+                      <span
+                        className={`${styles.recordingLabel} ${
+                          prefersReducedMotion ? "" : styles.recordingLabelShimmer
+                        }`}
+                      >
+                        {phoneBeat.topLabel}
+                      </span>
+                      <span className={styles.recordingTime}>
+                        {formatRecordingTime(recordingSeconds)}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className={styles.statusDot} />
+                      <span className={styles.statusLabel}>{phoneBeat.topLabel}</span>
+                    </>
+                  )}
                 </div>
-                <p className={styles.phoneCreatorName}>Your take</p>
+                <p
+                  key={`center-${phoneBeat.id}`}
+                  className={styles.phoneCreatorName}
+                >
+                  {phoneBeat.centerLabel}
+                </p>
                 <div className={styles.phoneTimeline}>
-                  <span className={styles.timelineClip} />
-                  <span className={styles.timelineClip} />
-                  <span className={styles.timelineClip} />
-                  <span className={styles.timelineClipMuted} />
+                  {PHONE_BEATS.map((beat, segmentIndex) => {
+                    let segmentClass = styles.timelineClipMuted;
+                    if (segmentIndex < phoneBeatIndex) {
+                      segmentClass = styles.timelineClip;
+                    } else if (segmentIndex === phoneBeatIndex) {
+                      segmentClass = prefersReducedMotion
+                        ? styles.timelineClip
+                        : styles.timelineClipActive;
+                    }
+                    return (
+                      <span
+                        key={beat.id}
+                        className={segmentClass}
+                        style={
+                          segmentIndex === phoneBeatIndex && !prefersReducedMotion
+                            ? ({ "--beat-ms": `${PHONE_BEAT_MS}ms` } as CSSProperties)
+                            : undefined
+                        }
+                      />
+                    );
+                  })}
                 </div>
-                <div className={styles.phoneGlass}>
-                  <p className={styles.glassKicker}>Scene 2 · Hook</p>
-                  <p className={styles.glassTitle}>Styled reel ready</p>
-                  <p className={styles.glassMeta}>
-                    Captions on · Export when you are happy
-                  </p>
+                <div
+                  key={`glass-${phoneBeat.id}`}
+                  className={`${styles.phoneGlass} ${
+                    prefersReducedMotion ? "" : styles.phoneGlassEnter
+                  }`}
+                >
+                  <p className={styles.glassKicker}>{phoneBeat.kicker}</p>
+                  <p className={styles.glassTitle}>{phoneBeat.title}</p>
+                  <p className={styles.glassMeta}>{phoneBeat.meta}</p>
                 </div>
               </div>
             </div>
