@@ -127,3 +127,26 @@ export async function getRun(
   }
   return memoryRuns.get(userId)?.find((r) => r.runId === runId);
 }
+
+export async function updateRun(
+  userId: string,
+  runId: string,
+  patch: Partial<Pick<RunRecord, "recipe" | "caption">>,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<RunRecord | undefined> {
+  const existing = await getRun(userId, runId, env);
+  if (!existing || existing.userId !== userId) return undefined;
+  const next: RunRecord = { ...existing, ...patch };
+
+  if (hasBlobToken(env)) {
+    await writeJson(runPath(userId, runId), next, env);
+    return next;
+  }
+
+  const list = memoryRuns.get(userId) ?? [];
+  memoryRuns.set(
+    userId,
+    list.map((r) => (r.runId === runId ? next : r)),
+  );
+  return next;
+}

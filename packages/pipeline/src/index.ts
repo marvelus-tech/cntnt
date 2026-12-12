@@ -25,9 +25,18 @@ export {
 export {
   transcribeVoiceTake,
   stubTranscribeProvider,
+  createTranscribeProvider,
   type TranscribeResult,
   type TranscribeWord,
 } from "./reel/transcribe.js";
+export {
+  prepareHouseReel,
+  mergeHouseProjectIntoRecipe,
+  type PrepareHouseReelInput,
+  type PrepareHouseReelResult,
+  type HousePrepareAsset,
+} from "./reel/prepareHouseReel.js";
+export { buildPhrasesFromTranscript } from "./reel/phrasesFromTranscript.js";
 export {
   computeEnergyRegions,
   wordsInRegions,

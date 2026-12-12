@@ -12,9 +12,11 @@ Short-form vertical video for Soshl: structured **EditRecipe** JSON, in-browser 
 | `packages/edit-recipe` | Shared | Zod schema, `HouseReelProject`, validation, golden fixtures |
 | `packages/remotion-templates` | Browser + Modal | React compositions (hook, typewriter, caption) |
 | `packages/render-core` | Modal (Node) | Recipe → render props, audio filter graphs, mask pipeline |
-| `packages/pipeline` | Vercel + client | Grok script → EditRecipe; house ingest/transcribe/EDL stubs |
+| `packages/pipeline` | Vercel + client | Grok script → EditRecipe; `prepareHouseReel` ingest/transcribe/EDL |
 
-House-style reels: see [reel-house-reference.md](./reel-house-reference.md). `renderPreset: "soshl-house"` applies B-roll eq in `render-core` and Modal stub mux. Partial re-render: POST `/api/media/jobs/:id/render` with `{ "renderSections": ["hook"] }` (concat documented; worker phase-1 may full-render slate).
+House-style reels: see [reel-house-reference.md](./reel-house-reference.md). **Prepare flow (phase 2):** Studio uploads → `POST /api/media/house/prepare` with asset names/mimes → pipeline probes media, plans 48 kHz extract, transcribes (xAI when the audio API is available, else deterministic stub), builds phrase EDL + cut list → merges `houseProject` on the run `EditRecipe` with `renderPreset: "soshl-house"`. Studio **Analyze reel** runs the same endpoint; after caption generate in Reel mode, prepare runs automatically when video/audio is attached.
+
+`renderPreset: "soshl-house"` applies B-roll eq in `render-core` and Modal stub mux. Partial re-render: POST `/api/media/jobs/:id/render` with `{ "renderSections": ["hook"] }` (concat documented; worker phase-1 may full-render slate).
 
 **Out of scope (phase 1):** full RNNoise `arnndn` production chain; pixel-perfect Pillow port.
 

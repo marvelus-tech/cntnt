@@ -14,9 +14,21 @@ interface ReelExportCardProps {
   recipe?: EditRecipe;
   locked: boolean;
   className?: string;
+  canAnalyzeReel?: boolean;
+  analyzingReel?: boolean;
+  onAnalyzeReel?: () => void;
+  onTogglePhraseApproved?: (phraseId: string, approved: boolean) => void;
 }
 
-export function ReelExportCard({ recipe, locked, className }: ReelExportCardProps) {
+export function ReelExportCard({
+  recipe,
+  locked,
+  className,
+  canAnalyzeReel,
+  analyzingReel,
+  onAnalyzeReel,
+  onTogglePhraseApproved,
+}: ReelExportCardProps) {
   const { job, error, exporting, statusLabel, startExport } = useMediaJob();
 
   const durationInFrames = useMemo(
@@ -24,7 +36,7 @@ export function ReelExportCard({ recipe, locked, className }: ReelExportCardProp
     [recipe],
   );
 
-  if (locked || !recipe) {
+  if (locked || (!recipe && !canAnalyzeReel)) {
     return (
       <section
         className={[styles.card, className].filter(Boolean).join(" ")}
@@ -36,6 +48,42 @@ export function ReelExportCard({ recipe, locked, className }: ReelExportCardProp
         <p className={styles.muted}>Generate your edit first</p>
       </section>
     );
+  }
+
+  if (!recipe && canAnalyzeReel && onAnalyzeReel) {
+    return (
+      <section
+        className={[styles.card, className].filter(Boolean).join(" ")}
+        id="reel"
+        aria-labelledby="reel-analyze-heading"
+      >
+        <h2 id="reel-analyze-heading" className={styles.title}>
+          House reel draft
+        </h2>
+        <p className={styles.muted}>
+          Run analysis on your uploads to build a proposed cut list before export.
+        </p>
+        <div className={styles.actions}>
+          <button
+            type="button"
+            className={styles.analyzeBtn}
+            disabled={analyzingReel}
+            onClick={() => void onAnalyzeReel()}
+          >
+            {analyzingReel ? "Analyzing reel…" : "Analyze reel"}
+          </button>
+        </div>
+        {analyzingReel ? (
+          <p className={styles.muted} role="status" aria-live="polite">
+            Building cut list from your uploads. This usually takes a few seconds.
+          </p>
+        ) : null}
+      </section>
+    );
+  }
+
+  if (!recipe) {
+    return null;
   }
 
   return (
@@ -73,10 +121,20 @@ export function ReelExportCard({ recipe, locked, className }: ReelExportCardProp
       </div>
 
       <div className={styles.actions}>
+        {canAnalyzeReel && onAnalyzeReel ? (
+          <button
+            type="button"
+            className={styles.analyzeBtn}
+            disabled={analyzingReel || exporting}
+            onClick={() => void onAnalyzeReel()}
+          >
+            {analyzingReel ? "Analyzing reel…" : "Analyze reel"}
+          </button>
+        ) : null}
         <button
           type="button"
           className={styles.exportBtn}
-          disabled={exporting}
+          disabled={exporting || analyzingReel || !recipe.houseProject}
           onClick={() => void startExport(recipe)}
         >
           {exporting ? (statusLabel ?? "Exporting…") : "Export MP4"}
@@ -93,8 +151,18 @@ export function ReelExportCard({ recipe, locked, className }: ReelExportCardProp
         ) : null}
       </div>
 
+      {analyzingReel && !recipe.houseProject ? (
+        <p className={styles.muted} role="status" aria-live="polite">
+          Building cut list from your uploads. This usually takes a few seconds.
+        </p>
+      ) : null}
+
       {recipe.houseProject ? (
-        <HouseReelReview project={recipe.houseProject} />
+        <HouseReelReview
+          project={recipe.houseProject}
+          onToggleApproved={onTogglePhraseApproved}
+          busy={analyzingReel}
+        />
       ) : null}
 
       {(error || job?.error) && (

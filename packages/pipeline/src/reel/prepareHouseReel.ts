@@ -1,0 +1,290 @@
+import {
+  houseBrandColors,
+  houseGradeHints,
+  parseEditRecipe,
+  parseHouseReelProject,
+  phraseOutputSpans,
+  type EditRecipe,
+  type HouseReelProject,
+  type PhraseEdl,
+} from "@cntnt/edit-recipe";
+import { buildCutListFromPhrases, type CutListRow } from "./cutList.js";
+import { planAudioExtract, probeMediaMetadata, type MediaIngestPlan, type MediaProbeResult } from "./mediaIngest.js";
+import { buildPhrasesFromTranscript } from "./phrasesFromTranscript.js";
+import {
+  createTranscribeProvider,
+  transcribeVoiceTake,
+  type TranscribeProvider,
+  type TranscribeResult,
+} from "./transcribe.js";
+
+const AUDIO_EXT = /\.(m4a|wav|mp3|aac)$/i;
+const VIDEO_EXT = /\.(mov|mp4|m4v|webm|mkv)$/i;
+const IMAGE_EXT = /\.(png|jpe?g|gif|webp|avif)$/i;
+
+export interface HousePrepareAsset {
+  name: string;
+  mime: string;
+}
+
+export interface PrepareHouseBrand {
+  name: string;
+  handle: string;
+  logo?: string;
+}
+
+export interface PrepareHouseReelInput {
+  assets: HousePrepareAsset[];
+  brand?: PrepareHouseBrand;
+  vocabularyHint?: string;
+  /** Existing recipe to merge houseProject into. */
+  recipe?: EditRecipe;
+  projectId?: string;
+}
+
+export interface AssetIngestRow {
+  name: string;
+  role: "voice" | "clip" | "still";
+  probe: MediaProbeResult;
+  extractPlan?: MediaIngestPlan;
+}
+
+export interface PrepareHouseReelResult {
+  houseProject: HouseReelProject;
+  cutList: CutListRow[];
+  recipe: EditRecipe;
+  ingest: AssetIngestRow[];
+  transcribe: TranscribeResult[];
+  stubPipeline: boolean;
+}
+
+export interface PrepareHouseReelOptions {
+  xaiApiKey?: string;
+  transcribeProvider?: TranscribeProvider;
+}
+
+function classifyAsset(asset: HousePrepareAsset): "voice" | "clip" | "still" | "skip" {
+  const lower = asset.name.toLowerCase();
+  if (asset.mime.startsWith("audio/") || AUDIO_EXT.test(lower)) return "voice";
+  if (asset.mime.startsWith("video/") || VIDEO_EXT.test(lower)) return "clip";
+  if (asset.mime.startsWith("image/") || IMAGE_EXT.test(lower)) return "still";
+  return "skip";
+}
+
+function logicalPath(name: string, role: AssetIngestRow["role"], index: number): string {
+  const base = name.replace(/^.*\//, "");
+  if (role === "voice") {
+    return index === 0 ? `voice/${base}` : `voice/${index === 1 ? "outro" : `take_${index}`}_${base}`;
+  }
+  if (role === "clip") {
+    const hook = /hook|intro|open/i.test(base);
+    return `broll/${hook ? "hook" : `clip_${index}`}_${base}`;
+  }
+  return `stills/${base}`;
+}
+
+function defaultRecipeBase(brand: PrepareHouseBrand, durationSec: number): EditRecipe {
+  return parseEditRecipe({
+    schemaVersion: "1.0.0",
+    title: "House reel draft",
+    exportPreset: "instagram_reel_1080x1920",
+    fps: 30,
+    durationSec,
+    width: 1080,
+    height: 1920,
+    stylePackId: "soshl-house-default",
+    renderPreset: "soshl-house",
+    visual: {
+      preset: "soshl-house",
+      grade: { ...houseGradeHints },
+    },
+    textLayers: [
+      {
+        id: "hook-kinetic",
+        composition: "HouseKineticCaption",
+        zIndex: 10,
+        startSec: 0,
+        endSec: Math.min(4.5, durationSec),
+        behindSubject: false,
+        props: {
+          words: [
+            { text: brand.name, kind: "serif" },
+            { text: "reel", kind: "sans" },
+            { text: "draft", kind: "punch" },
+          ],
+          color: houseBrandColors.text,
+          accentColor: houseBrandColors.accent,
+          baseFontSize: 120,
+          appearSec: 0.16,
+        },
+      },
+      {
+        id: "end-card",
+        composition: "EndCard",
+        zIndex: 20,
+        startSec: Math.max(durationSec - 2, 0),
+        endSec: durationSec,
+        behindSubject: false,
+        props: {
+          brandName: brand.name,
+          handle: brand.handle,
+          logo: brand.logo,
+          textColor: houseBrandColors.text,
+          accentColor: houseBrandColors.accent,
+          inkColor: houseBrandColors.ink,
+        },
+      },
+    ],
+    audio: { preset: "reel_hook_v1" },
+  });
+}
+
+function durationFromPhrases(phrases: PhraseEdl[]): number {
+  const spans = phraseOutputSpans(phrases);
+  if (spans.length === 0) return 12;
+  const last = spans[spans.length - 1]!;
+  return Math.ceil(last.outEnd + 1.1);
+}
+
+export function mergeHouseProjectIntoRecipe(
+  recipe: EditRecipe,
+  houseProject: HouseReelProject,
+): EditRecipe {
+  const minDuration = durationFromPhrases(houseProject.phrases);
+  return parseEditRecipe({
+    ...recipe,
+    renderPreset: "soshl-house",
+    houseProject,
+    durationSec: Math.max(recipe.durationSec, minDuration),
+    visual:
+      recipe.visual?.preset === "soshl-house"
+        ? recipe.visual
+        : { preset: "soshl-house", grade: { ...houseGradeHints } },
+  });
+}
+
+export async function prepareHouseReel(
+  input: PrepareHouseReelInput,
+  options: PrepareHouseReelOptions = {},
+): Promise<PrepareHouseReelResult> {
+  const brand: PrepareHouseBrand = input.brand ?? {
+    name: "Soshl",
+    handle: "@soshl",
+  };
+
+  const voice: HouseReelProject["sources"]["voice"] = [];
+  const clips: HouseReelProject["sources"]["clips"] = [];
+  const stills: HouseReelProject["sources"]["stills"] = [];
+  const ingest: AssetIngestRow[] = [];
+  const transcribe: TranscribeResult[] = [];
+  let voiceIndex = 0;
+  let clipIndex = 0;
+
+  for (const asset of input.assets) {
+    const role = classifyAsset(asset);
+    if (role === "skip") continue;
+    const path = logicalPath(asset.name, role, role === "voice" ? voiceIndex : clipIndex);
+    const probe = probeMediaMetadata(path);
+    let extractPlan: MediaIngestPlan | undefined;
+    if (role === "voice") {
+      const takeId = voiceIndex === 0 ? "main" : voiceIndex === 1 ? "outro" : `take_${voiceIndex}`;
+      const wavTarget = `/tmp/${takeId}_48k.wav`;
+      extractPlan = planAudioExtract(path, wavTarget);
+      voice.push({
+        id: takeId,
+        file: path,
+        gainDb: takeId === "main" ? 8 : 10,
+      });
+      voiceIndex++;
+    } else if (role === "clip") {
+      const id = clipIndex === 0 && /hook/i.test(path) ? "C_hook" : `C${clipIndex + 1}`;
+      clips.push({
+        id,
+        file: path,
+        kind: /hook/i.test(path) ? "hook" : "broll",
+      });
+      clipIndex++;
+    } else {
+      stills.push({ id: `S${stills.length + 1}`, file: path });
+    }
+    ingest.push({ name: asset.name, role, probe, extractPlan });
+  }
+
+  if (voice.length === 0) {
+    throw new Error("Add at least one voice or audio clip (.m4a, .wav, .mp3) or video with audio");
+  }
+
+  const provider =
+    options.transcribeProvider ?? createTranscribeProvider({ xaiApiKey: options.xaiApiKey });
+
+  const phrases: PhraseEdl[] = [];
+  for (const v of voice) {
+    const row = ingest.find(
+      (r) => r.role === "voice" && r.probe.path === v.file,
+    );
+    const wavPath =
+      row?.extractPlan?.audioExtractTarget ?? `/tmp/${v.id}_48k.wav`;
+    const result = await transcribeVoiceTake(
+      {
+        takeId: v.id,
+        wavPath,
+        vocabularyHint: input.vocabularyHint,
+        vadFilter: true,
+      },
+      provider,
+    );
+    transcribe.push(result);
+    const takePhrases = buildPhrasesFromTranscript(result.words, {
+      takeId: v.id,
+      hookPhraseCount: v.id === "main" ? 3 : 0,
+    });
+    if (v.id === "outro") {
+      for (const p of takePhrases) {
+        phrases.push({ ...p, kind: "outro" });
+      }
+    } else {
+      phrases.push(...takePhrases);
+    }
+  }
+
+  if (phrases.length === 0) {
+    throw new Error("Transcription produced no phrases. Check audio levels and try again.");
+  }
+
+  const houseProject = parseHouseReelProject({
+    schemaVersion: "1.0.0",
+    id: input.projectId ?? `house_${Date.now()}`,
+    styleFlavor: "soshl-house-default",
+    styleFlavorSource: "user-brand-kit",
+    brand: {
+      name: brand.name,
+      handle: brand.handle,
+      logo: brand.logo,
+      textColor: houseBrandColors.text,
+      accent: houseBrandColors.accent,
+      ink: houseBrandColors.ink,
+      fontMain: "Inter Black",
+      fontContrast: "Instrument Serif Italic",
+    },
+    sources: { voice, clips, stills },
+    phrases,
+    shots: [],
+    captions: [],
+    cutListApproved: false,
+  });
+
+  const cutList = buildCutListFromPhrases(houseProject.phrases);
+  const baseRecipe =
+    input.recipe ?? defaultRecipeBase(brand, durationFromPhrases(phrases));
+  const recipe = mergeHouseProjectIntoRecipe(baseRecipe, houseProject);
+  const stubPipeline = transcribe.every((t) => t.stub);
+
+  return {
+    houseProject,
+    cutList,
+    recipe,
+    ingest,
+    transcribe,
+    stubPipeline,
+  };
+}

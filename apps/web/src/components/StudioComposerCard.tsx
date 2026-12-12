@@ -193,8 +193,9 @@ export function StudioComposerCard({
 
       {onlyMedia ? (
         <p className={styles.inlineHint} role="status">
-          Add a text document (.txt, .md, .pdf, or .docx) to generate a caption. Images and video
-          upload now; vision ingest is coming.
+          {mediaMode === "video"
+            ? "Add a text document to generate a caption, or switch to the reel column and use Analyze reel on your uploads."
+            : "Add a text document (.txt, .md, .pdf, or .docx) to generate a caption."}
         </p>
       ) : null}
 

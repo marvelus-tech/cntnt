@@ -3,7 +3,7 @@ import { MAX_INGEST_BYTES } from "@cntnt/pipeline";
 export const MAX_SOURCE_FILES = 6;
 
 export const SOURCE_ACCEPT =
-  "image/*,video/*,.txt,.md,.pdf,.docx,text/plain,text/markdown,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  "image/*,video/*,audio/*,.txt,.md,.pdf,.docx,.m4a,.wav,.mp3,.aac,text/plain,text/markdown,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 export function isDocumentSource(file: File): boolean {
   return (
@@ -23,8 +23,23 @@ export function isVideoSource(file: File): boolean {
   return file.type.startsWith("video/") || /\.(mp4|webm|mov|m4v)$/i.test(file.name);
 }
 
+export function isAudioSource(file: File): boolean {
+  return (
+    file.type.startsWith("audio/") || /\.(m4a|wav|mp3|aac)$/i.test(file.name)
+  );
+}
+
 export function isAllowedSource(file: File): boolean {
-  return isDocumentSource(file) || isImageSource(file) || isVideoSource(file);
+  return (
+    isDocumentSource(file) ||
+    isImageSource(file) ||
+    isVideoSource(file) ||
+    isAudioSource(file)
+  );
+}
+
+export function hasReelMediaSources(files: File[]): boolean {
+  return files.some((f) => isVideoSource(f) || isAudioSource(f));
 }
 
 export function hasDocumentSources(files: File[]): boolean {
