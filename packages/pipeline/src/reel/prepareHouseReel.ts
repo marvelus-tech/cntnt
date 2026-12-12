@@ -23,6 +23,7 @@ import { applyHouseVoiceAudioReports } from "./houseVoiceAudioReports.js";
 import { applyHouseVoiceAssemblyReport } from "./houseVoiceAssembly.js";
 import { buildCutListFromPhrases, type CutListRow } from "./cutList.js";
 import { planAudioExtract, probeMediaMetadata, type MediaIngestPlan, type MediaProbeResult } from "./mediaIngest.js";
+import { attachHouseReviewArtifacts } from "./houseReviewArtifacts.js";
 import { mergeHouseProjectIntoRecipe } from "./mergeHouseRecipe.js";
 import { buildOutputStoryboard, inferClipKindFromName } from "./storyboardTimeline.js";
 import { computeEnergyRegionsAdaptive } from "./energyRegions.js";
@@ -465,7 +466,14 @@ export async function prepareHouseReel(
   const baseRecipe =
     input.recipe ??
     defaultRecipeBase(brand, durationFromPhrases(phrases), env);
-  const recipe = mergeHouseProjectIntoRecipe(baseRecipe, houseProject);
+  let recipe = mergeHouseProjectIntoRecipe(baseRecipe, houseProject);
+  houseProject = attachHouseReviewArtifacts(houseProject, {
+    width: recipe.width,
+    height: recipe.height,
+    fps: recipe.fps,
+    durationSec: recipe.durationSec,
+  });
+  recipe = mergeHouseProjectIntoRecipe(recipe, houseProject);
   const stubPipeline = transcribe.every((t) => t.stub);
 
   return {

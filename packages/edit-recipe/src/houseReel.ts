@@ -170,6 +170,58 @@ export const hookConfigSchema = z.object({
   hookEnd: z.number().positive().optional(),
 });
 
+/** Reference §12 contact sheet tile size (270x480, 8 per row). */
+export const CONTACT_SHEET_TILE_WIDTH = 270;
+export const CONTACT_SHEET_TILE_HEIGHT = 480;
+export const CONTACT_SHEET_COLUMNS_PER_ROW = 8;
+
+export const contactSheetTileKindSchema = z.enum([
+  "hook",
+  "shot",
+  "caption",
+  "cut",
+  "end",
+]);
+
+export const contactSheetTileSchema = z.object({
+  timeSec: z.number().min(0),
+  label: z.string().max(96),
+  kind: contactSheetTileKindSchema,
+  phraseId: z.string().optional(),
+  shotIndex: z.number().int().min(0).optional(),
+  /** Filled when a renderer exports still frames; Studio uses placeholders until then. */
+  frameUrl: z.string().url().optional(),
+});
+
+export const contactSheetSchema = z.object({
+  tileWidth: z.number().positive().default(CONTACT_SHEET_TILE_WIDTH),
+  tileHeight: z.number().positive().default(CONTACT_SHEET_TILE_HEIGHT),
+  columnsPerRow: z.number().int().positive().default(CONTACT_SHEET_COLUMNS_PER_ROW),
+  tiles: z.array(contactSheetTileSchema).min(1),
+  sheetImageUrl: z.string().url().optional(),
+});
+
+export const draftPreviewSchema = z.object({
+  engine: z.enum(["remotion", "modal-lowres"]).default("remotion"),
+  status: z.enum(["ready", "planned"]).default("ready"),
+  width: z.number().positive(),
+  height: z.number().positive(),
+  fps: z.number().positive(),
+  durationSec: z.number().positive(),
+  /** Low-res MP4 only when a worker exported one; never a fabricated URL. */
+  previewMp4Url: z.string().url().optional(),
+  modalJob: z
+    .object({
+      preset: z.literal("house_draft_v1"),
+      width: z.number().positive(),
+      height: z.number().positive(),
+      fps: z.number().positive(),
+      crf: z.number().min(18).max(32).default(28),
+      sampleTimesSec: z.array(z.number().min(0)),
+    })
+    .optional(),
+});
+
 export const houseReelProjectSchema = z
   .object({
     schemaVersion: z.literal("1.0.0"),
@@ -212,6 +264,8 @@ export const houseReelProjectSchema = z
         hold: z.number().positive(),
       })
       .optional(),
+    contactSheet: contactSheetSchema.optional(),
+    draftPreview: draftPreviewSchema.optional(),
     cutListApproved: z.boolean().default(false),
   })
   .superRefine((project, ctx) => {
@@ -229,6 +283,9 @@ export const houseReelProjectSchema = z
 export type HouseReelProject = z.infer<typeof houseReelProjectSchema>;
 export type PhraseEdl = z.infer<typeof phraseEdlSchema>;
 export type HouseGrade = z.infer<typeof houseGradeSchema>;
+export type ContactSheet = z.infer<typeof contactSheetSchema>;
+export type ContactSheetTile = z.infer<typeof contactSheetTileSchema>;
+export type DraftPreview = z.infer<typeof draftPreviewSchema>;
 
 export const RENDER_PRESETS = ["default", "soshl-house"] as const;
 export type RenderPreset = (typeof RENDER_PRESETS)[number];

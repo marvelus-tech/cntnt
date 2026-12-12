@@ -507,3 +507,197 @@
   font-size: 0.75rem;
   opacity: 0.85;
 }
+
+.sheetPanel {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.sheetHead {
+  margin-bottom: 0.65rem;
+}
+
+.sheetMeta {
+  margin: 0.25rem 0 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  opacity: 0.82;
+  max-width: 42rem;
+}
+
+.playheadMeta {
+  margin: 0 0 0.65rem;
+  font-family: ui-monospace, monospace;
+  font-size: 0.75rem;
+  color: #c8f55a;
+}
+
+.sheetGrid {
+  display: grid;
+  grid-template-columns: repeat(var(--sheet-cols, 8), minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+@media (max-width: 960px) {
+  .sheetGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .sheetGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.sheetTile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  aspect-ratio: 9 / 16;
+  padding: 0.35rem 0.4rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(8, 10, 7, 0.55);
+  cursor: pointer;
+  text-align: left;
+  overflow: hidden;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.12s ease;
+}
+
+.sheetTile:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.sheetTile:not(:disabled):hover {
+  border-color: rgba(200, 245, 90, 0.45);
+  transform: translateY(-1px);
+}
+
+.sheetTileActive {
+  border-color: #c8f55a;
+  box-shadow:
+    0 0 0 1px rgba(200, 245, 90, 0.35),
+    0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.sheetPlaceholder {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    160deg,
+    rgba(32, 36, 28, 0.95) 0%,
+    rgba(12, 14, 10, 0.98) 55%,
+    rgba(0, 0, 0, 0.85) 100%
+  );
+  opacity: 0.9;
+}
+
+.sheetKind_hook .sheetPlaceholder {
+  background: linear-gradient(
+    145deg,
+    rgb(72 92 120 / 55%) 0%,
+    rgb(16 17 14) 70%
+  );
+}
+
+.sheetKind_shot .sheetPlaceholder {
+  background: linear-gradient(
+    145deg,
+    rgb(48 64 40 / 50%) 0%,
+    rgb(16 17 14) 72%
+  );
+}
+
+.sheetKind_caption .sheetPlaceholder {
+  background: linear-gradient(
+    145deg,
+    rgb(200 245 90 / 18%) 0%,
+    rgb(16 17 14) 75%
+  );
+}
+
+.sheetKind_cut .sheetPlaceholder {
+  background: linear-gradient(
+    145deg,
+    rgb(120 90 200 / 22%) 0%,
+    rgb(16 17 14) 75%
+  );
+}
+
+.sheetKind_end .sheetPlaceholder {
+  background: linear-gradient(
+    145deg,
+    rgb(239 234 216 / 14%) 0%,
+    rgb(16 17 14) 78%
+  );
+}
+
+.sheetThumb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sheetTime {
+  position: relative;
+  z-index: 1;
+  font-family: ui-monospace, monospace;
+  font-size: 0.62rem;
+  font-weight: 600;
+  color: #c8f55a;
+}
+
+.sheetLabel {
+  position: relative;
+  z-index: 1;
+  margin-top: 0.15rem;
+  font-size: 0.62rem;
+  line-height: 1.25;
+  color: rgba(239, 234, 216, 0.92);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.previewJobDisclosure {
+  margin-top: 0.75rem;
+  font-size: 0.72rem;
+}
+
+.previewJobDisclosure summary {
+  cursor: pointer;
+  opacity: 0.8;
+}
+
+.previewJobJson {
+  margin: 0.5rem 0 0;
+  padding: 0.65rem;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.35);
+  font-size: 0.65rem;
+  overflow-x: auto;
+  max-height: 10rem;
+}
+
+.timelineSegClickable {
+  cursor: pointer;
+}
+
+.timelineSegClickable:hover {
+  filter: brightness(1.08);
+}
+
+.timelineSegPlayhead {
+  outline: 2px solid rgba(200, 245, 90, 0.85);
+  outline-offset: -1px;
+}

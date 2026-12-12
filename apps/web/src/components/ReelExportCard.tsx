@@ -3,8 +3,8 @@ import {
   ReelComposition,
   recipeDurationInFrames,
 } from "@cntnt/remotion-templates";
-import { Player } from "@remotion/player";
-import { useMemo, useState } from "react";
+import { Player, type PlayerRef } from "@remotion/player";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMediaJob } from "../hooks/useMediaJob";
 import { HouseReelReview } from "./HouseReelReview";
@@ -41,11 +41,25 @@ export function ReelExportCard({
     useMediaJob();
   const [partialSection, setPartialSection] =
     useState<HouseRenderSection | null>(null);
+  const [previewTimeSec, setPreviewTimeSec] = useState<number | null>(null);
+  const playerRef = useRef<PlayerRef>(null);
 
   const durationInFrames = useMemo(
     () => (recipe ? recipeDurationInFrames(recipe) : 30),
     [recipe],
   );
+
+  useEffect(() => {
+    if (previewTimeSec == null || !recipe) return;
+    const frame = Math.max(
+      0,
+      Math.min(
+        durationInFrames - 1,
+        Math.round(previewTimeSec * recipe.fps),
+      ),
+    );
+    playerRef.current?.seekTo(frame);
+  }, [previewTimeSec, recipe, durationInFrames]);
 
   if (locked || (!recipe && !canAnalyzeReel)) {
     return (
@@ -109,8 +123,8 @@ export function ReelExportCard({
             Reel export
           </h2>
           <p className={styles.muted}>
-            Preview in place, then export MP4. Usually 1 to 3 min. Preview
-            timing may differ slightly from the exported file.
+            Draft preview uses Remotion in the browser. Use the contact sheet
+            below to scrub time before export. Full-res MP4 is still Modal.
           </p>
         </div>
         <Link className={styles.advanced} to="/studio/video">
@@ -120,6 +134,7 @@ export function ReelExportCard({
 
       <div className={styles.playerWrap}>
         <Player
+          ref={playerRef}
           component={ReelComposition}
           durationInFrames={durationInFrames}
           compositionWidth={recipe.width}
@@ -176,6 +191,8 @@ export function ReelExportCard({
             onMovePhrase={onMovePhrase}
             onWhooshEnabledChange={onWhooshEnabledChange}
             onEndCardChange={onEndCardChange}
+            previewTimeSec={previewTimeSec}
+            onPreviewTimeSec={(timeSec) => setPreviewTimeSec(timeSec)}
             busy={analyzingReel || reelReviewBusy || exporting}
             canPartialRerender={Boolean(job?.outputMp4Url || job?.status === "succeeded")}
             partialRerenderBusy={exporting}

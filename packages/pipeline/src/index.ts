@@ -60,6 +60,15 @@ export {
   type BuildCaptionPlanInput,
 } from "./reel/buildCaptionPlan.js";
 export {
+  buildContactSheet,
+  type BuildContactSheetInput,
+} from "./reel/buildContactSheet.js";
+export {
+  buildDraftPreview,
+  type DraftPreviewRecipeMeta,
+} from "./reel/buildDraftPreview.js";
+export { attachHouseReviewArtifacts } from "./reel/houseReviewArtifacts.js";
+export {
   buildPhrasesFromEnergyTranscript,
   buildPhrasesFromTranscript,
   cleanTranscriptWords,

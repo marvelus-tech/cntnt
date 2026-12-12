@@ -8,6 +8,7 @@ import {
   type PhraseEdl,
 } from "@cntnt/edit-recipe";
 import { buildCutListFromPhrases, type CutListRow } from "./cutList.js";
+import { attachHouseReviewArtifacts } from "./houseReviewArtifacts.js";
 import { mergeHouseProjectIntoRecipe } from "./mergeHouseRecipe.js";
 
 export interface HouseProjectPersistInput {
@@ -71,13 +72,20 @@ export function persistHouseProjectEdits(
     cutListApproved: input.cutListApproved ?? base.cutListApproved,
   });
 
-  const recipe = mergeHouseProjectIntoRecipe(
+  let recipe = mergeHouseProjectIntoRecipe(
     parseEditRecipe({ ...input.recipe }),
     houseProject,
   );
-  const cutList = buildCutListFromPhrases(houseProject.phrases);
+  const enriched = attachHouseReviewArtifacts(houseProject, {
+    width: recipe.width,
+    height: recipe.height,
+    fps: recipe.fps,
+    durationSec: recipe.durationSec,
+  });
+  recipe = mergeHouseProjectIntoRecipe(recipe, enriched);
+  const cutList = buildCutListFromPhrases(enriched.phrases);
 
-  return { recipe, houseProject, cutList };
+  return { recipe, houseProject: enriched, cutList };
 }
 
 /** Move one phrase up/down in the cut list. */
