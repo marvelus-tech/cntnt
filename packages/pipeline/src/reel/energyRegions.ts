@@ -89,6 +89,41 @@ export function computeEnergyRegions(
   return merged.filter((r) => r.endSec - r.startSec >= minDurationSec);
 }
 
+function percentileDb(frames: Array<{ db: number }>, p: number): number {
+  if (frames.length === 0) return -60;
+  const sorted = frames.map((f) => f.db).sort((a, b) => a - b);
+  const idx = Math.min(
+    sorted.length - 1,
+    Math.max(0, Math.floor(p * sorted.length)),
+  );
+  return sorted[idx]!;
+}
+
+/**
+ * Energy regions with noise floor from 10th percentile frame RMS (reference §6 spirit).
+ */
+export function computeEnergyRegionsAdaptive(
+  samples: Float32Array,
+  sampleRate: number,
+  options: EnergyRegionOptions & { speechMarginDb?: number } = {},
+): EnergyRegion[] {
+  const windowMs = options.windowMs ?? 20;
+  const hopMs = options.hopMs ?? 10;
+  const win = Math.max(1, Math.round((windowMs / 1000) * sampleRate));
+  const hop = Math.max(1, Math.round((hopMs / 1000) * sampleRate));
+  const frames: Array<{ t: number; db: number }> = [];
+  for (let i = 0; i + win <= samples.length; i += hop) {
+    frames.push({ t: i / sampleRate, db: rmsDb(samples, i, i + win) });
+  }
+  const margin = options.speechMarginDb ?? 12;
+  const floor = percentileDb(frames, 0.1);
+  const thresholdDb = options.thresholdDb ?? floor + margin;
+  return computeEnergyRegions(samples, sampleRate, {
+    ...options,
+    thresholdDb,
+  });
+}
+
 /** Map whisper word starts (seconds) to the region they fall inside. */
 export function wordsInRegions(
   regions: EnergyRegion[],

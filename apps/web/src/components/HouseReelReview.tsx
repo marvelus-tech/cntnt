@@ -103,6 +103,7 @@ export function HouseReelReview({
                   <th scope="col">Src in</th>
                   <th scope="col">Out</th>
                   <th scope="col">Kind</th>
+                  <th scope="col">Hint</th>
                   <th scope="col">OK</th>
                 </tr>
               </thead>
@@ -146,6 +147,11 @@ export function HouseReelReview({
                       {row.outputStart.toFixed(2)}–{row.outputEnd.toFixed(2)}
                     </td>
                     <td>{row.kind}</td>
+                    <td className={styles.hintCell}>
+                      {row.cutHint ?? (
+                        <span className={styles.hintMuted}>n/a</span>
+                      )}
+                    </td>
                     <td>
                       {onToggleApproved ? (
                         <button
@@ -252,5 +258,6 @@ function cutListRows(phrases: PhraseEdl[]) {
     outputEnd: spans[i]!.outEnd,
     kind: p.kind,
     approved: p.approved,
+    cutHint: p.cutHint,
   }));
 }

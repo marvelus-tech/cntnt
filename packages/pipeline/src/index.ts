@@ -45,12 +45,20 @@ export {
   type HouseProjectPersistResult,
 } from "./reel/houseProjectPatch.js";
 export { pairShotsToPhrases } from "./reel/pairShots.js";
-export { buildPhrasesFromTranscript } from "./reel/phrasesFromTranscript.js";
+export {
+  buildPhrasesFromEnergyTranscript,
+  buildPhrasesFromTranscript,
+  cleanTranscriptWords,
+  HOUSE_VOICE_FILLER_TOKENS,
+  HOUSE_VOICE_KEEP_REACTIONS,
+} from "./reel/phrasesFromTranscript.js";
 export {
   computeEnergyRegions,
+  computeEnergyRegionsAdaptive,
   wordsInRegions,
   type EnergyRegion,
 } from "./reel/energyRegions.js";
+export { decodeMonoWavToFloat32 } from "./reel/wavSamples.js";
 export {
   buildCutListFromPhrases,
   cutListReadyForAssembly,
