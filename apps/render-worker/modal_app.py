@@ -17,17 +17,65 @@ import modal
 
 app = modal.App("cntnt-render")
 
+_WORKER_DIR = Path(__file__).resolve().parent
+_RNNOISE_MANIFEST = json.loads(
+    (_WORKER_DIR / "rnnoise_models.json").read_text(encoding="utf-8")
+)
+RNNOISE_MODELS_DIR = _RNNOISE_MANIFEST["modelsDir"]
+
+
+def _rnnoise_image_commands() -> list[str]:
+    cmds = [f"mkdir -p {RNNOISE_MODELS_DIR}"]
+    for entry in _RNNOISE_MANIFEST["models"]:
+        dest = f"{RNNOISE_MODELS_DIR}/{entry['file']}"
+        cmds.append(f"curl -fsSL -o {dest} {entry['url']}")
+        cmds.append(f"echo '{entry['sha256']}  {dest}' | sha256sum -c -")
+    cmds.append("ffmpeg -hide_banner -filters | grep -q arnndn")
+    return cmds
+
+
 image = (
     modal.Image.debian_slim(python_version="3.11")
-    .apt_install("ffmpeg")
+    .apt_install("ffmpeg", "curl", "ca-certificates")
     .pip_install("rembg", "pillow", "numpy", "fastapi")
     .run_commands(
         "curl -fsSL https://deb.nodesource.com/setup_22.x | bash -",
         "apt-get install -y nodejs",
+        *_rnnoise_image_commands(),
     )
 )
 
 HOUSE_SECTIONS = ("hook", "body", "end")
+
+# Keep in sync with packages/render-core/src/houseAudio.ts
+_STAGE1_MAIN = (
+    "volume=8dB,highpass=f=80:poles=2,highpass=f=80:poles=2,"
+    f"arnndn=m={RNNOISE_MODELS_DIR}/bd.rnnn:mix=0.8,"
+    "asendcmd=c='0.15 afftdn sn start;1.30 afftdn sn stop',"
+    "afftdn=nr=6:nf=-55:tn=0:ad=0.5:gs=8"
+)
+_STAGE1_OUTRO = (
+    "volume=10dB,highpass=f=80:poles=2,highpass=f=80:poles=2,"
+    f"arnndn=m={RNNOISE_MODELS_DIR}/bd.rnnn:mix=1.0,"
+    f"arnndn=m={RNNOISE_MODELS_DIR}/sh.rnnn:mix=0.5,"
+    "asendcmd=c='0.05 afftdn sn start;0.60 afftdn sn stop',"
+    "afftdn=nr=8:nf=-55:tn=0:ad=0.5:gs=8"
+)
+
+
+def _house_audio_preset_v1() -> bool:
+    raw = os.environ.get("SOSHL_HOUSE_AUDIO_PRESET", "").strip().lower()
+    return raw in ("v1", "soshl_house_voice_v1")
+
+
+def _house_stage1_filter(take_id: str) -> str | None:
+    if _house_audio_preset_v1():
+        return None
+    bd = Path(RNNOISE_MODELS_DIR) / "bd.rnnn"
+    sh = Path(RNNOISE_MODELS_DIR) / "sh.rnnn"
+    if not bd.is_file() or not sh.is_file():
+        return None
+    return _STAGE1_OUTRO if take_id == "outro" else _STAGE1_MAIN
 
 
 @app.function(image=image, timeout=60 * 30, cpu=4, memory=8192)
@@ -347,8 +395,13 @@ def _stub_mux(recipe: dict, out_mp4: Path, section: str | None) -> None:
 
 
 @app.function(image=image, timeout=60 * 10, cpu=2, memory=4096)
-def extract_audio_48k(job_id: str, input_b64: str, filename: str) -> dict:
-    """48 kHz mono WAV extract for house reel ingest (reference §5)."""
+def extract_audio_48k(
+    job_id: str,
+    input_b64: str,
+    filename: str,
+    take_id: str = "main",
+) -> dict:
+    """48 kHz mono WAV extract for house reel ingest (reference §5 + §8.1 stage 1)."""
     import base64
 
     work = Path("/tmp") / f"extract_{job_id}"
@@ -357,24 +410,23 @@ def extract_audio_48k(job_id: str, input_b64: str, filename: str) -> dict:
     input_path = work / safe
     output_path = work / "out_48k.wav"
     input_path.write_bytes(base64.b64decode(input_b64))
-    subprocess.run(
-        [
-            "ffmpeg",
-            "-y",
-            "-i",
-            str(input_path),
-            "-ac",
-            "1",
-            "-ar",
-            "48000",
-            "-sample_fmt",
-            "flt",
-            str(output_path),
-        ],
-        check=True,
-    )
+    cmd = ["ffmpeg", "-y", "-i", str(input_path)]
+    stage1 = _house_stage1_filter(take_id)
+    if stage1:
+        cmd += ["-af", stage1]
+    cmd += [
+        "-ac",
+        "1",
+        "-ar",
+        "48000",
+        "-sample_fmt",
+        "flt",
+        str(output_path),
+    ]
+    subprocess.run(cmd, check=True)
     wav_b64 = base64.b64encode(output_path.read_bytes()).decode("ascii")
-    return {"jobId": job_id, "status": "ready", "wavB64": wav_b64}
+    meta = {"stage1": bool(stage1), "takeId": take_id}
+    return {"jobId": job_id, "status": "ready", "wavB64": wav_b64, **meta}
 
 
 @app.function(image=image)
@@ -391,4 +443,5 @@ def extract_audio_web(payload: dict) -> dict:
     job_id = payload.get("jobId", "extract_unknown")
     input_b64 = payload.get("inputB64") or ""
     filename = payload.get("filename") or "voice.m4a"
-    return extract_audio_48k.remote(job_id, input_b64, filename)
+    take_id = payload.get("takeId") or "main"
+    return extract_audio_48k.remote(job_id, input_b64, filename, take_id)

@@ -95,7 +95,11 @@ export interface StylePack {
       position?: "bottom" | "center";
       highlightColor?: string;
     };
-    audioPreset?: "reel_hook_v1" | "podcast_v1" | "soshl_house_voice_v1";
+    audioPreset?:
+      | "reel_hook_v1"
+      | "podcast_v1"
+      | "soshl_house_voice_v1"
+      | "soshl_house_voice_v2";
     maxDurationSec?: number;
     defaultBrand?: Pick<BrandKit, "name" | "handle" | "logo">;
   };

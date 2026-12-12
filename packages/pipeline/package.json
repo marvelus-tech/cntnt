@@ -12,11 +12,12 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "lint": "eslint src test",
-    "test": "npm run build -w @cntnt/edit-recipe && node --import tsx --test test/**/*.test.ts",
+    "test": "npm run build -w @cntnt/edit-recipe && npm run build -w @cntnt/render-core && node --import tsx --test test/**/*.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@cntnt/edit-recipe": "*",
+    "@cntnt/render-core": "*",
     "mammoth": "^1.9.0",
     "pdf-parse": "^2.4.5"
   },

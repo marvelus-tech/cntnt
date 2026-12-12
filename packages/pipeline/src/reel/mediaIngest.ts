@@ -89,18 +89,30 @@ function parseFps(rate: string): number | undefined {
   return n / d;
 }
 
+export interface PlanAudioExtractOptions {
+  /** Optional stage-1 filter graph (reference §8.1) applied after decode. */
+  audioFilter?: string;
+}
+
 /** Build ffmpeg extract-to-48k-mono plan (worker executes). */
 export function planAudioExtract(
   inputPath: string,
   outputWavPath: string,
+  options: PlanAudioExtractOptions = {},
 ): MediaIngestPlan {
   const probe = probeMediaMetadata(inputPath);
+  const filterPart = options.audioFilter
+    ? ` -af ${JSON.stringify(options.audioFilter)}`
+    : "";
   const extractCommand = [
     "ffmpeg -y -i",
     JSON.stringify(inputPath),
-    "-ac 1 -ar 48000 -sample_fmt flt",
+    `${filterPart} -ac 1 -ar 48000 -sample_fmt flt`,
     JSON.stringify(outputWavPath),
-  ].join(" ");
+  ]
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
   return {
     probe,
     audioExtractTarget: outputWavPath,

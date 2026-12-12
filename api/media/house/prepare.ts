@@ -131,6 +131,7 @@ export default async function handler(
         xaiApiKey: env.XAI_API_KEY,
         uploadExtractedWav: async (takeId, wavBytes) =>
           uploadVoiceWav(principal.userId, takeId, wavBytes, env),
+        env,
       },
     );
 

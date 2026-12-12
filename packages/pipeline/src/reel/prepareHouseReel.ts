@@ -8,6 +8,13 @@ import {
   type HouseReelProject,
   type PhraseEdl,
 } from "@cntnt/edit-recipe";
+import {
+  DEFAULT_RNNOISE_MODELS_DIR,
+  buildHouseVoiceStage1Filter,
+  houseVoiceStage1Available,
+  houseVoiceTakeVariant,
+  resolveHouseAudioPreset,
+} from "@cntnt/render-core";
 import { runAudioExtract } from "./audioExtract.js";
 import { buildCutListFromPhrases, type CutListRow } from "./cutList.js";
 import { planAudioExtract, probeMediaMetadata, type MediaIngestPlan, type MediaProbeResult } from "./mediaIngest.js";
@@ -74,6 +81,9 @@ export interface PrepareHouseReelOptions {
     wavBytes: Buffer,
   ) => Promise<string | undefined>;
   tryFfmpegExtract?: boolean;
+  /** Process env for `SOSHL_HOUSE_AUDIO_PRESET` (defaults to v2). */
+  env?: NodeJS.ProcessEnv;
+  rnnoiseModelsDir?: string;
 }
 
 function classifyAsset(asset: HousePrepareAsset): "voice" | "clip" | "still" | "skip" {
@@ -96,7 +106,11 @@ function logicalPath(name: string, role: AssetIngestRow["role"], index: number):
   return `stills/${base}`;
 }
 
-function defaultRecipeBase(brand: PrepareHouseBrand, durationSec: number): EditRecipe {
+function defaultRecipeBase(
+  brand: PrepareHouseBrand,
+  durationSec: number,
+  env: NodeJS.ProcessEnv = process.env,
+): EditRecipe {
   return parseEditRecipe({
     schemaVersion: "1.0.0",
     title: "House reel draft",
@@ -148,7 +162,7 @@ function defaultRecipeBase(brand: PrepareHouseBrand, durationSec: number): EditR
         },
       },
     ],
-    audio: { preset: "soshl_house_voice_v1" },
+    audio: { preset: resolveHouseAudioPreset(env) },
   });
 }
 
@@ -179,6 +193,16 @@ export async function prepareHouseReel(
   const audioBytesByPath = new Map<string, Buffer>();
   let voiceIndex = 0;
   let clipIndex = 0;
+  const env = options.env ?? process.env;
+  const houseAudioPreset = resolveHouseAudioPreset(env);
+  const modelsDir =
+    options.rnnoiseModelsDir?.trim() ||
+    env.CNTNT_RNNOISE_MODELS_DIR?.trim() ||
+    DEFAULT_RNNOISE_MODELS_DIR;
+  const stage1Enabled =
+    houseAudioPreset === "soshl_house_voice_v2" &&
+    options.tryFfmpegExtract !== false &&
+    (await houseVoiceStage1Available(modelsDir));
 
   for (const asset of input.assets) {
     const role = classifyAsset(asset);
@@ -197,7 +221,15 @@ export async function prepareHouseReel(
     if (role === "voice") {
       const takeId = voiceIndex === 0 ? "main" : voiceIndex === 1 ? "outro" : `take_${voiceIndex}`;
       const wavTarget = `/tmp/${takeId}_48k.wav`;
-      extractPlan = planAudioExtract(path, wavTarget);
+      const stage1Filter = stage1Enabled
+        ? buildHouseVoiceStage1Filter(
+            houseVoiceTakeVariant(takeId),
+            modelsDir,
+          )
+        : undefined;
+      extractPlan = planAudioExtract(path, wavTarget, {
+        audioFilter: stage1Filter,
+      });
       const raw = audioBytesByPath.get(path);
       let extractWavUrl: string | undefined;
       let extractStatus: "planned" | "ready" | "queued" | "stub" | undefined;
@@ -207,7 +239,12 @@ export async function prepareHouseReel(
           extractPlan,
           raw,
           asset.name,
-          { tryFfmpeg: options.tryFfmpegExtract !== false },
+          {
+            tryFfmpeg: options.tryFfmpegExtract !== false,
+            takeId,
+            rnnoiseModelsDir: modelsDir,
+            houseAudioPresetEnv: env,
+          },
         );
         if (extracted.status === "ready" && extracted.wavBytes) {
           audioBytesByPath.set(wavTarget, extracted.wavBytes);
@@ -360,7 +397,8 @@ export async function prepareHouseReel(
 
   const cutList = buildCutListFromPhrases(houseProject.phrases);
   const baseRecipe =
-    input.recipe ?? defaultRecipeBase(brand, durationFromPhrases(phrases));
+    input.recipe ??
+    defaultRecipeBase(brand, durationFromPhrases(phrases), env);
   const recipe = mergeHouseProjectIntoRecipe(baseRecipe, houseProject);
   const stubPipeline = transcribe.every((t) => t.stub);
 

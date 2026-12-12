@@ -1,0 +1,17 @@
+{
+  "modelsDir": "/opt/cntnt/rnnoise-models",
+  "models": [
+    {
+      "file": "bd.rnnn",
+      "source": "GregorR/rnnoise-models beguiling-drafter-2018-08-30",
+      "url": "https://raw.githubusercontent.com/GregorR/rnnoise-models/master/beguiling-drafter-2018-08-30/bd.rnnn",
+      "sha256": "ae3f7411e1e6a884f839a4a145c394408398f09854dbc1216ee02faafc98a17b"
+    },
+    {
+      "file": "sh.rnnn",
+      "source": "GregorR/rnnoise-models somnolent-hogwash-2018-09-01",
+      "url": "https://raw.githubusercontent.com/GregorR/rnnoise-models/master/somnolent-hogwash-2018-09-01/sh.rnnn",
+      "sha256": "70bb6685eb0c2a1d18e2918dca3fbfbd39317010b1802eb1b6ea73a92f3fdec0"
+    }
+  ]
+}
