@@ -26,6 +26,9 @@ interface ApiKeyItem {
 
 const SIGN_IN_HREF = "/sign-in";
 
+/** List URL hits the catch-all segment; bare `/api/runs` is not routed on Vercel. */
+const RUNS_LIST_API = "/api/runs/_index";
+
 export function RunsPage() {
   const { session } = useAppSession();
   const auth: "loading" | "in" | "out" = session.loading
@@ -48,7 +51,7 @@ export function RunsPage() {
       const { response, data } = await fetchJson<{
         runs?: RunListItem[];
         error?: string;
-      }>("/api/runs", { credentials: "include" });
+      }>(RUNS_LIST_API, { credentials: "include" });
 
       if (response.status === 401) {
         setRuns([]);
