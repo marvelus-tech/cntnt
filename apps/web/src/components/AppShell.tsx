@@ -43,9 +43,11 @@ export function AppShell() {
             soshl
           </Link>
           <nav className={styles.navHomeEnd} aria-label="Account">
-            <Link className={styles.linkHome} to="/runs">
-              Runs
-            </Link>
+            {!session.loading && session.email ? (
+              <Link className={styles.linkHome} to="/runs">
+                Your work
+              </Link>
+            ) : null}
             {session.loading ? (
               <span className={styles.linkHome}>…</span>
             ) : session.email ? (
@@ -73,12 +75,14 @@ export function AppShell() {
           Soshl
         </Link>
         <nav className={styles.nav} aria-label="Account">
-          <a className={styles.runsLink} href="/#faq">
+          <a className={styles.navLink} href="/#faq">
             FAQ
           </a>
-          <Link className={styles.runsLink} to="/runs">
-            Runs
-          </Link>
+          {!session.loading && session.email ? (
+            <Link className={styles.navLink} to="/runs">
+              Your work
+            </Link>
+          ) : null}
           {session.loading ? (
             <span className={styles.signIn}>…</span>
           ) : session.email ? (

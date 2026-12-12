@@ -277,8 +277,8 @@ export function GeneratePage() {
           <div>
             <h1 className={styles.title}>Studio</h1>
             <p className={styles.sub}>
-              Add sources, set your angle, copy your caption. Export a Reel when
-              it&apos;s ready.
+              Add clips, stills, or audio, set your brief, then preview your
+              captioned reel and export when it is ready.
             </p>
           </div>
           <StudioProgress
