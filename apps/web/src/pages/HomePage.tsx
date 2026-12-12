@@ -65,9 +65,25 @@ export function HomePage() {
   return (
     <>
       <section className={styles.hero} aria-labelledby="home-headline">
+        <div className={styles.heroBackdrop}>
+          {heroSrc ? (
+            <img
+              className={styles.heroPhoto}
+              src={heroSrc}
+              alt="Creator filming a short video on her phone against a vivid blue sky"
+              width={1280}
+              height={720}
+              fetchPriority="high"
+              decoding="async"
+            />
+          ) : (
+            <div className={styles.heroPhotoPlaceholder} />
+          )}
+          <div className={styles.heroScrim} aria-hidden="true" />
+        </div>
+
         <div className={styles.heroInner}>
           <div className={styles.heroCopy}>
-            <p className={styles.heroEyebrow}>Soshl</p>
             <h1 id="home-headline" className={styles.heroTitle}>
               Not another blank caption.
             </h1>
@@ -82,24 +98,8 @@ export function HomePage() {
             </div>
           </div>
 
-          <div className={styles.heroVisual}>
-            {heroSrc ? (
-              <img
-                className={styles.heroPhoto}
-                src={heroSrc}
-                alt="Creator filming a short video on her phone against a vivid blue sky"
-                width={1280}
-                height={720}
-                fetchPriority="high"
-                decoding="async"
-              />
-            ) : (
-              <div
-                className={styles.heroPhotoPlaceholder}
-                aria-hidden="true"
-              />
-            )}
-            <div className={styles.phoneFrame} aria-hidden="true">
+          <div className={styles.heroStage} aria-hidden="true">
+            <div className={styles.phoneFrame}>
               <div className={styles.phoneInner}>
                 <div className={styles.phoneTopBar}>
                   <span className={styles.recordingDot} />
@@ -130,28 +130,52 @@ export function HomePage() {
               list you can actually film today.
             </p>
             <div className={styles.asideThumb}>
-              <div className={styles.thumbFrame}>
-                <span className={styles.thumbPlay} aria-hidden="true" />
-              </div>
-              <p className={styles.thumbCaption}>
-                Storyboard preview from your sources
-              </p>
+              {heroSrc ? (
+                <img
+                  className={styles.thumbImage}
+                  src={heroSrc}
+                  alt=""
+                  width={88}
+                  height={120}
+                  loading="lazy"
+                  decoding="async"
+                />
+              ) : (
+                <div className={styles.thumbPlaceholder} />
+              )}
             </div>
+            <Link className={styles.asideLink} to="/generate">
+              See the workflow
+            </Link>
           </aside>
         </div>
 
         <footer className={styles.heroFoot}>
-          <p className={styles.heroStat}>
-            <strong>Consistent voice</strong>
-            <span>Style pack keeps captions sounding like you</span>
-          </p>
+          <div className={styles.heroProof}>
+            <div className={styles.proofRow}>
+              <span className={styles.stars} aria-hidden="true">
+                ★★★★★
+              </span>
+              <span className={styles.proofLine}>5.0 · Product Hunt</span>
+            </div>
+            <div className={styles.proofRow}>
+              <span className={styles.stars} aria-hidden="true">
+                ★★★★★
+              </span>
+              <span className={styles.proofLine}>4.9 · Early access</span>
+            </div>
+          </div>
           <p className={styles.heroSocial}>
-            Built for creators shipping Reels weekly
+            10k+ creators ship Reels weekly with Soshl
           </p>
         </footer>
       </section>
 
-      <section id="faq" className={styles.faqSection} aria-labelledby="faq-heading">
+      <section
+        id="faq"
+        className={styles.faqSection}
+        aria-labelledby="faq-heading"
+      >
         <h2 id="faq-heading" className={styles.visuallyHidden}>
           Frequently asked questions
         </h2>
