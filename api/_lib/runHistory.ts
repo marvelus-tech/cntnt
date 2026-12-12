@@ -1,7 +1,10 @@
 import { get, put } from "@vercel/blob";
 import type { EditRecipe } from "@cntnt/edit-recipe";
 import { hasBlobToken } from "./mediaJobs.js";
-import type { SessionPayload } from "./authSession.js";
+export interface RunOwner {
+  userId: string;
+  email: string;
+}
 
 export interface RunRecord {
   runId: string;
@@ -53,20 +56,20 @@ async function writeJson(pathname: string, data: unknown, env: NodeJS.ProcessEnv
 }
 
 export async function appendRun(
-  session: SessionPayload,
+  owner: RunOwner,
   record: Omit<RunRecord, "userId" | "email">,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<RunRecord> {
   const full: RunRecord = {
     ...record,
-    userId: session.userId,
-    email: session.email,
+    userId: owner.userId,
+    email: owner.email,
   };
 
   if (hasBlobToken(env)) {
     const index =
       (await readJson<Array<{ runId: string; createdAt: string; briefPreview: string; captionPreview: string }>>(
-        indexPath(session.userId),
+        indexPath(owner.userId),
       )) ?? [];
     const nextIndex = [
       {
@@ -77,14 +80,14 @@ export async function appendRun(
       },
       ...index.filter((r) => r.runId !== full.runId),
     ].slice(0, 40);
-    await writeJson(runPath(session.userId, full.runId), full, env);
-    await writeJson(indexPath(session.userId), nextIndex, env);
+    await writeJson(runPath(owner.userId, full.runId), full, env);
+    await writeJson(indexPath(owner.userId), nextIndex, env);
     return full;
   }
 
-  const list = memoryRuns.get(session.userId) ?? [];
+  const list = memoryRuns.get(owner.userId) ?? [];
   memoryRuns.set(
-    session.userId,
+    owner.userId,
     [full, ...list.filter((r) => r.runId !== full.runId)].slice(0, 40),
   );
   return full;

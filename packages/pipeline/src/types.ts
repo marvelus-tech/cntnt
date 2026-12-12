@@ -98,6 +98,12 @@ export interface RetrievalSnippet {
   text: string;
 }
 
+export interface TokenUsage {
+  inputTokens: number;
+  outputTokens: number;
+  latencyMs?: number;
+}
+
 export interface GenerateResult {
   runId: string;
   model: string;
@@ -106,4 +112,5 @@ export interface GenerateResult {
   retrievalSnippets?: RetrievalSnippet[];
   stub: boolean;
   recipe?: import("@cntnt/edit-recipe").EditRecipe;
+  usage?: TokenUsage;
 }

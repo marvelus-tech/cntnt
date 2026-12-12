@@ -26,6 +26,7 @@ export async function generateInstagramCaption(
   let hashtagsBlock: string;
   let model: string;
   let stub: boolean;
+  let usage: import("./types.js").TokenUsage | undefined;
 
   if (options.xaiApiKey) {
     try {
@@ -39,6 +40,7 @@ export async function generateInstagramCaption(
       hashtagsBlock = grok.hashtagsBlock;
       model = "grok-3-latest";
       stub = false;
+      usage = grok.usage;
     } catch {
       caption = buildOfflineCaption(ctx.stylePack, ctx.brief, snippet);
       hashtagsBlock = buildHashtags(ctx.stylePack);
@@ -89,6 +91,7 @@ export async function generateInstagramCaption(
     retrievalSnippets,
     stub: stub || recipeResult.stub,
     recipe: recipeResult.recipe,
+    usage,
   };
 }
 
@@ -118,7 +121,12 @@ async function grokInstagramCaption(
   pack: StylePack,
   brief: GenerationBrief,
   context: string,
-): Promise<{ caption: string; hashtagsBlock: string }> {
+): Promise<{
+  caption: string;
+  hashtagsBlock: string;
+  usage: import("./types.js").TokenUsage;
+}> {
+  const started = Date.now();
   const maxChars = pack.platformRules.instagram.maxCaptionChars;
   const system = `You write Instagram captions as JSON only: { "caption": string, "hashtagsBlock": string }.
 Rules: max ${maxChars} chars for caption body; tone ${pack.voice.tone.join(", ")}; POV ${pack.voice.pov}; no banned words: ${pack.banned.join(", ")}.
@@ -151,6 +159,11 @@ Hashtag policy: ${pack.platformRules.instagram.hashtagPolicy}. No markdown fence
   }
   const body = (await res.json()) as {
     choices?: Array<{ message?: { content?: string } }>;
+    usage?: {
+      prompt_tokens?: number;
+      completion_tokens?: number;
+      total_tokens?: number;
+    };
   };
   const content = body.choices?.[0]?.message?.content;
   if (!content) throw new Error("empty grok response");
@@ -159,9 +172,16 @@ Hashtag policy: ${pack.platformRules.instagram.hashtagPolicy}. No markdown fence
     hashtagsBlock?: string;
   };
   if (!parsed.caption?.trim()) throw new Error("missing caption");
+  const inputTokens = body.usage?.prompt_tokens ?? 0;
+  const outputTokens = body.usage?.completion_tokens ?? 0;
   return {
     caption: parsed.caption.trim(),
     hashtagsBlock: (parsed.hashtagsBlock ?? buildHashtags(pack)).trim(),
+    usage: {
+      inputTokens,
+      outputTokens,
+      latencyMs: Date.now() - started,
+    },
   };
 }
 
