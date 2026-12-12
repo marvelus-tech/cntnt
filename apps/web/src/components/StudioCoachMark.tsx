@@ -1,40 +1,40 @@
-import { useState } from "react";
 import styles from "./StudioCoachMark.module.css";
 
-const STORAGE_KEY = "cntnt-studio-coach-dismissed";
+interface StudioCoachMarkProps {
+  onDismiss: () => void;
+}
 
-export function StudioCoachMark() {
-  const [visible, setVisible] = useState(() => {
-    try {
-      return localStorage.getItem(STORAGE_KEY) !== "1";
-    } catch {
-      return true;
-    }
-  });
-
-  if (!visible) return null;
-
-  function dismiss() {
-    try {
-      localStorage.setItem(STORAGE_KEY, "1");
-    } catch {
-      /* ignore */
-    }
-    setVisible(false);
-  }
-
+export function StudioCoachMark({ onDismiss }: StudioCoachMarkProps) {
   return (
-    <aside className={styles.card} aria-labelledby="coach-heading">
-      <p id="coach-heading" className={styles.title}>
-        Media to reel
-      </p>
-      <p className={styles.body}>
-        Add clips, stills, or audio on the left, set your brief below, then
-        generate. Tweak captions, preview the edit, and export a postable reel.
-      </p>
-      <button type="button" className={styles.dismiss} onClick={dismiss}>
+    <div
+      className={styles.strip}
+      role="status"
+      aria-live="polite"
+      aria-labelledby="coach-heading"
+    >
+      <span className={styles.icon} aria-hidden>
+        i
+      </span>
+      <div className={styles.copy}>
+        <p id="coach-heading" className={styles.title}>
+          Quick tip
+        </p>
+        <p className={styles.body}>
+          Start with <strong>Media</strong>, then your <strong>Brief</strong>. Preview and
+          export when the edit looks right.
+        </p>
+      </div>
+      <button type="button" className={styles.gotIt} onClick={onDismiss}>
         Got it
       </button>
-    </aside>
+      <button
+        type="button"
+        className={styles.close}
+        onClick={onDismiss}
+        aria-label="Dismiss tip"
+      >
+        ×
+      </button>
+    </div>
   );
 }

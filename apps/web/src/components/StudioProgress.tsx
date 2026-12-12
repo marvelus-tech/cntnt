@@ -19,6 +19,7 @@ interface StudioProgressProps {
   onDesktopStepSelect?: (step: StudioStep) => void;
   canAdvanceFromStep1: boolean;
   hasResult: boolean;
+  hideEyebrow?: boolean;
 }
 
 export function StudioProgress({
@@ -29,7 +30,10 @@ export function StudioProgress({
   onDesktopStepSelect,
   canAdvanceFromStep1,
   hasResult,
+  hideEyebrow,
 }: StudioProgressProps) {
+  const mobileLabel =
+    STEPS.find((s) => s.n === mobileStep)?.label ?? "Studio";
   function stepStatus(n: StudioStep): "locked" | "active" | "done" {
     if (n === 4) {
       if (reelState === "done") return "done";
@@ -85,7 +89,9 @@ export function StudioProgress({
 
   return (
     <nav className={styles.wrap} aria-label="Studio workflow">
-      <p className={styles.label}>Media to postable reel</p>
+      {hideEyebrow ? null : (
+        <p className={styles.label}>Media to postable reel</p>
+      )}
       <ol className={styles.list}>
         {STEPS.map(({ n, label, optional }) => {
           const status = stepStatus(n);
@@ -152,6 +158,7 @@ export function StudioProgress({
         </button>
         <span className={styles.mobileStepLabel}>
           Step {mobileStep} of {hasResult ? 4 : 3}
+          <span className={styles.mobileStepName}> · {mobileLabel}</span>
         </span>
         <button
           type="button"

@@ -6,13 +6,27 @@
   width: 100%;
 }
 
+@media (max-width: 899px) {
+  .list {
+    display: none;
+  }
+
+  .label {
+    display: none;
+  }
+
+  .wrap {
+    gap: 0.5rem;
+  }
+}
+
 @media (min-width: 900px) {
   .wrap {
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 1rem 2rem;
+    gap: 1rem 1.25rem;
   }
 
   .list {
@@ -126,6 +140,11 @@
   text-align: center;
   font-size: 0.75rem;
   color: var(--ink-muted);
+}
+
+.mobileStepName {
+  color: var(--ink);
+  font-weight: 600;
 }
 
 .navBtn {

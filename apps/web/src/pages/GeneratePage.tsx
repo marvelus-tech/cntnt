@@ -20,6 +20,7 @@ import {
 } from "../components/StudioProgress";
 import { StudioCanvas } from "../components/StudioCanvas";
 import { StudioCoachMark } from "../components/StudioCoachMark";
+import { useStudioCoach } from "../hooks/useStudioCoach";
 import { StudioComposerCard } from "../components/StudioComposerCard";
 import {
   hasDocumentSources,
@@ -59,6 +60,7 @@ function computeActiveStep(
 }
 
 export function GeneratePage() {
+  const { coachVisible, dismiss: dismissCoach } = useStudioCoach();
   const [searchParams, setSearchParams] = useSearchParams();
   const [files, setFiles] = useState<File[]>([]);
   const [brief, setBrief] = useState("");
@@ -451,29 +453,44 @@ export function GeneratePage() {
   return (
     <StudioCanvas>
       <div className={styles.studio}>
-        {draftBanner ? (
-          <div className={styles.draftBanner} role="status">
-            <span>
-              Resume draft from{" "}
-              {new Date(draftBanner.savedAt).toLocaleString("en-AU", {
-                dateStyle: "medium",
-                timeStyle: "short",
-              })}
-            </span>
-            <button type="button" className={styles.draftBtn} onClick={resumeDraft}>
-              Resume draft
-            </button>
-            <button type="button" className={styles.draftDismiss} onClick={dismissDraft}>
-              Dismiss
-            </button>
-          </div>
-        ) : null}
+        <div className={styles.ephemeralStack}>
+          {draftBanner ? (
+            <div
+              className={styles.draftBanner}
+              role="status"
+              aria-live="polite"
+            >
+              <span className={styles.draftIcon} aria-hidden>
+                ↺
+              </span>
+              <p className={styles.draftText}>
+                Saved draft ·{" "}
+                {new Date(draftBanner.savedAt).toLocaleString("en-AU", {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                })}
+              </p>
+              <button type="button" className={styles.draftBtn} onClick={resumeDraft}>
+                Resume
+              </button>
+              <button
+                type="button"
+                className={styles.draftDismiss}
+                onClick={dismissDraft}
+                aria-label="Dismiss draft banner"
+              >
+                ×
+              </button>
+            </div>
+          ) : null}
+        </div>
 
         <header className={styles.pageHead}>
           <h1 className={styles.title}>Studio</h1>
           <p className={styles.sub}>
-            Add clips, stills, or audio, set your brief, preview the house-style
-            reel, and export MP4 when you approve.
+            {coachVisible
+              ? "Turn your media into a house-style reel."
+              : "Add clips, stills, or audio, set your brief, preview the edit, and export MP4 when you approve."}
           </p>
         </header>
 
@@ -486,10 +503,13 @@ export function GeneratePage() {
             onDesktopStepSelect={goToStep}
             canAdvanceFromStep1={files.length > 0}
             hasResult={Boolean(result)}
+            hideEyebrow={coachVisible}
           />
         </div>
 
-        <StudioCoachMark />
+        {coachVisible ? (
+          <StudioCoachMark onDismiss={dismissCoach} />
+        ) : null}
 
         <div className={styles.workspace}>
           <section
