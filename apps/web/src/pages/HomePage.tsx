@@ -1,13 +1,17 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { FaqAccordion } from "../components/FaqAccordion";
 import { FAQ_INTRO, FAQ_ITEMS } from "../content/faqItems";
 import styles from "./HomePage.module.css";
 
-/** Hero photo: `emerald` (lime green streetwear) or `coral` (orange bomber). */
-const HERO_IMAGE_VARIANT: "emerald" | "coral" = "emerald";
+/** Random hero pool (client-picked on mount to avoid hydration mismatch). */
+const HERO_IMAGE_POOL = ["coral", "b", "emerald"] as const;
 
-const HERO_IMAGE_SRC = `/hero/soshl-hero-${HERO_IMAGE_VARIANT}.webp`;
+type HeroPoolId = (typeof HERO_IMAGE_POOL)[number];
+
+function heroSrcFor(id: HeroPoolId): string {
+  return `/hero/soshl-hero-${id}.webp`;
+}
 
 function useFaqJsonLd() {
   useEffect(() => {
@@ -35,7 +39,15 @@ function useFaqJsonLd() {
 
 export function HomePage() {
   const location = useLocation();
+  const [heroSrc, setHeroSrc] = useState<string | null>(null);
   useFaqJsonLd();
+
+  useEffect(() => {
+    const variant =
+      HERO_IMAGE_POOL[Math.floor(Math.random() * HERO_IMAGE_POOL.length)] ??
+      HERO_IMAGE_POOL[0];
+    setHeroSrc(heroSrcFor(variant));
+  }, []);
 
   useEffect(() => {
     if (location.hash !== "#faq") return;
@@ -71,15 +83,22 @@ export function HomePage() {
           </div>
 
           <div className={styles.heroVisual}>
-            <img
-              className={styles.heroPhoto}
-              src={HERO_IMAGE_SRC}
-              alt="Creator filming a short video on her phone against a vivid blue sky"
-              width={1280}
-              height={720}
-              fetchPriority="high"
-              decoding="async"
-            />
+            {heroSrc ? (
+              <img
+                className={styles.heroPhoto}
+                src={heroSrc}
+                alt="Creator filming a short video on her phone against a vivid blue sky"
+                width={1280}
+                height={720}
+                fetchPriority="high"
+                decoding="async"
+              />
+            ) : (
+              <div
+                className={styles.heroPhotoPlaceholder}
+                aria-hidden="true"
+              />
+            )}
             <div className={styles.phoneFrame} aria-hidden="true">
               <div className={styles.phoneInner}>
                 <div className={styles.phoneTopBar}>

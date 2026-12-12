@@ -108,16 +108,16 @@
 .heroVisual {
   position: relative;
   width: 100%;
-  max-width: 36rem;
+  max-width: 40rem;
   margin-inline: auto;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 16 / 9;
 }
 
 @media (min-width: 1024px) {
   .heroVisual {
     max-width: none;
     margin-inline: 0;
-    aspect-ratio: 4 / 3;
+    aspect-ratio: 16 / 9;
   }
 }
 
@@ -126,7 +126,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 58% 22%;
+  object-position: 50% 38%;
   border-radius: clamp(0.5rem, 2vw, 1rem);
   box-shadow: 0 32px 64px rgb(0 20 80 / 35%);
 }
@@ -134,8 +134,8 @@
 .phoneFrame {
   position: absolute;
   left: 50%;
-  top: 42%;
-  width: min(42%, 11.5rem);
+  top: 52%;
+  width: min(38%, 10.5rem);
   aspect-ratio: 9 / 19;
   transform: translate(-50%, -50%);
   border: 2.5px solid rgb(255 255 255 / 92%);
@@ -356,8 +356,8 @@
   }
 
   .phoneFrame {
-    width: min(46%, 10rem);
-    top: 44%;
+    width: min(40%, 9.5rem);
+    top: 54%;
   }
 }
 
