@@ -1,0 +1,75 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { getAudioFilterGraph } from "../src/audio.js";
+import {
+  HOUSE_VOICE_V2_MASTER_FILTER,
+  buildHouseVoiceStage1Filter,
+  resolveHouseAudioPreset,
+} from "../src/houseAudio.js";
+import { parseEditRecipe } from "@cntnt/edit-recipe";
+
+const filtersDir = join(dirname(fileURLToPath(import.meta.url)), "../filters");
+
+describe("house audio v2 filters", () => {
+  it("resolveHouseAudioPreset defaults to v2 and honors rollback env", () => {
+    assert.equal(resolveHouseAudioPreset({}), "soshl_house_voice_v2");
+    assert.equal(
+      resolveHouseAudioPreset({ SOSHL_HOUSE_AUDIO_PRESET: "v1" }),
+      "soshl_house_voice_v1",
+    );
+  });
+
+  it("buildHouseVoiceStage1Filter matches reference main/outro chains", () => {
+    const models = "/opt/cntnt/rnnoise-models";
+    const main = buildHouseVoiceStage1Filter("main", models);
+    assert.match(main, /volume=8dB/);
+    assert.match(main, /arnndn=m=\/opt\/cntnt\/rnnoise-models\/bd\.rnnn:mix=0\.8/);
+    assert.match(main, /0\.15 afftdn sn start;1\.30 afftdn sn stop/);
+    assert.match(main, /afftdn=nr=6/);
+    assert.doesNotMatch(main, /sh\.rnnn/);
+
+    const outro = buildHouseVoiceStage1Filter("outro", models);
+    assert.match(outro, /volume=10dB/);
+    assert.match(outro, /bd\.rnnn:mix=1\.0/);
+    assert.match(outro, /sh\.rnnn:mix=0\.5/);
+    assert.match(outro, /afftdn=nr=8/);
+  });
+
+  it("soshl_house_voice_v2.ffgraph matches master helper", () => {
+    const file = readFileSync(
+      join(filtersDir, "soshl_house_voice_v2.ffgraph"),
+      "utf8",
+    ).trim();
+    assert.equal(file, HOUSE_VOICE_V2_MASTER_FILTER);
+  });
+
+  it("getAudioFilterGraph loads v2 mux preset", () => {
+    const recipe = parseEditRecipe({
+      schemaVersion: "1.0.0",
+      title: "t",
+      exportPreset: "instagram_reel_1080x1920",
+      fps: 30,
+      durationSec: 10,
+      width: 1080,
+      height: 1920,
+      textLayers: [
+        {
+          id: "cap",
+          composition: "BottomCaption",
+          zIndex: 1,
+          startSec: 0,
+          endSec: 2,
+          behindSubject: false,
+          props: { text: "hi", color: "#ffffff" },
+        },
+      ],
+      audio: { preset: "soshl_house_voice_v2" },
+    });
+    const graph = getAudioFilterGraph(recipe);
+    assert.match(graph, /loudnorm=I=-14/);
+    assert.match(graph, /alimiter=limit=0\.891/);
+  });
+});

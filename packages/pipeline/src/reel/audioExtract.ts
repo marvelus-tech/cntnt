@@ -2,6 +2,13 @@ import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import {
+  DEFAULT_RNNOISE_MODELS_DIR,
+  buildHouseVoiceStage1Filter,
+  houseVoiceStage1Available,
+  houseVoiceTakeVariant,
+  resolveHouseAudioPreset,
+} from "@cntnt/render-core";
 import type { MediaIngestPlan } from "./mediaIngest.js";
 
 export type AudioExtractStatus = "planned" | "ready" | "stub";
@@ -17,6 +24,12 @@ export interface AudioExtractResult {
 export interface RunAudioExtractOptions {
   /** When false, only return planned status (no ffmpeg attempt). */
   tryFfmpeg?: boolean;
+  /** House voice take id (`main`, `outro`, …) for stage-1 RNNoise when preset is v2. */
+  takeId?: string;
+  /** Directory containing `bd.rnnn` / `sh.rnnn` (Modal worker path). */
+  rnnoiseModelsDir?: string;
+  /** Override `SOSHL_HOUSE_AUDIO_PRESET` for tests. */
+  houseAudioPresetEnv?: NodeJS.ProcessEnv;
 }
 
 /**
@@ -45,10 +58,12 @@ export async function runAudioExtract(
     const outputPath = join(work, "out_48k.wav");
     await writeFile(inputPath, inputBytes);
 
-    const args = [
-      "-y",
-      "-i",
-      inputPath,
+    const args = ["-y", "-i", inputPath];
+    const stage1 = await resolveStage1Filter(options);
+    if (stage1) {
+      args.push("-af", stage1);
+    }
+    args.push(
       "-ac",
       "1",
       "-ar",
@@ -56,7 +71,7 @@ export async function runAudioExtract(
       "-sample_fmt",
       "flt",
       outputPath,
-    ];
+    );
     await execFile("ffmpeg", args);
     const wavBytes = await readFile(outputPath);
     return {
@@ -73,6 +88,21 @@ export async function runAudioExtract(
   } finally {
     await rm(work, { recursive: true, force: true });
   }
+}
+
+async function resolveStage1Filter(
+  options: RunAudioExtractOptions,
+): Promise<string | undefined> {
+  const preset = resolveHouseAudioPreset(options.houseAudioPresetEnv);
+  if (preset !== "soshl_house_voice_v2") return undefined;
+  const modelsDir =
+    options.rnnoiseModelsDir?.trim() ||
+    process.env.CNTNT_RNNOISE_MODELS_DIR?.trim() ||
+    DEFAULT_RNNOISE_MODELS_DIR;
+  if (!(await houseVoiceStage1Available(modelsDir))) return undefined;
+  const takeId = options.takeId ?? "main";
+  const variant = houseVoiceTakeVariant(takeId);
+  return buildHouseVoiceStage1Filter(variant, modelsDir);
 }
 
 function commandExists(cmd: string): Promise<boolean> {

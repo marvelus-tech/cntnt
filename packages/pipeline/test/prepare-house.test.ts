@@ -42,5 +42,20 @@ describe("prepareHouseReel orchestration", () => {
     assert.equal(result.ingest.length, 2);
     assert.match(result.ingest[0]!.extractPlan?.extractCommand ?? "", /48000/);
     assert.equal(result.stubPipeline, false);
+    assert.equal(result.recipe.audio.preset, "soshl_house_voice_v2");
+  });
+
+  it("honors SOSHL_HOUSE_AUDIO_PRESET=v1 rollback", async () => {
+    const result = await prepareHouseReel(
+      {
+        assets: [{ name: "main.m4a", mime: "audio/mp4" }],
+        brand: { name: "Acme", handle: "@acme" },
+      },
+      {
+        transcribeProvider: fixtureProvider,
+        env: { SOSHL_HOUSE_AUDIO_PRESET: "v1" },
+      },
+    );
+    assert.equal(result.recipe.audio.preset, "soshl_house_voice_v1");
   });
 });

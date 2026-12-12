@@ -26,7 +26,9 @@ House-style reels: see [reel-house-reference.md](./reel-house-reference.md).
 
 **Vision flavor (phase 4):** On prepare, when the user did not pass an explicit brand kit, the first reference still runs `analyzeStyleFlavor` (xAI vision when `XAI_API_KEY` and image bytes are present). Results land on `houseProject.styleFlavor`, `styleFlavorSource`, and `styleFlavorNotes` for a one-line Studio summary.
 
-**Out of scope (phase 1):** full RNNoise `arnndn` production chain; pixel-perfect Pillow port.
+**House audio v2 (phase 5):** New prepares default to `audio.preset: soshl_house_voice_v2`. Stage 1 (reference §8.1) runs on **48 kHz mono extract** when `ffmpeg` exposes `arnndn` and RNNoise weights are on disk (`CNTNT_RNNOISE_MODELS_DIR`, default `/opt/cntnt/rnnoise-models` on Modal). Main vs outro take chains differ (`bd.rnnn` only vs `bd` + `sh.rnnn`). Final mux uses `loudnorm` + `alimiter` from `soshl_house_voice_v2.ffgraph`. Roll back with `SOSHL_HOUSE_AUDIO_PRESET=v1` (Vercel env or Modal secret).
+
+**Out of scope (phase 1):** scipy tone-match / phrase assembly stages §8.2–8.4; pixel-perfect Pillow port.
 
 Vercel **cannot** run FFmpeg or long Remotion renders (timeout, no native FFmpeg). All MP4 export goes through Modal.
 
@@ -36,7 +38,8 @@ Target versions documented for reproducibility. Run `ffmpeg -version` on the wor
 
 | Tool | Target |
 | --- | --- |
-| FFmpeg | 6.x (`libx264`, `aac`, `loudnorm`) |
+| FFmpeg | 6.x+ (`libx264`, `aac`, `loudnorm`, `arnndn`, `afftdn`, `alimiter`) |
+| RNNoise weights | `bd.rnnn`, `sh.rnnn` under `/opt/cntnt/rnnoise-models` (see `apps/render-worker/rnnoise_models.json`) |
 | ffprobe | Bundled with FFmpeg |
 | Node | 22.x (matches repo `engines`) |
 | Chromium | Headless shell for Remotion |
@@ -58,10 +61,20 @@ Output: alpha matte sequence or video URL referenced on `EditRecipe.maskTrack`.
 FFmpeg filter presets in `packages/render-core/filters/`:
 
 - `reel_hook_v1`: highpass + light EQ + `loudnorm=I=-14:TP=-1:LRA=11`
-- `soshl_house_voice_v1`: dual highpass (80 Hz) + `loudnorm` MVP for house reels (RNNoise `arnndn` later; see reference §8)
+- `soshl_house_voice_v1`: dual highpass (80 Hz) + `loudnorm` MVP (rollback preset)
+- `soshl_house_voice_v2`: stage-1 RNNoise on extract (`buildHouseVoiceStage1Filter` in `@cntnt/render-core`) + master `loudnorm`/`alimiter` on mux
 - `podcast_v1`: wider speech EQ profile
 
-Recipe field: `audio.preset`.
+Recipe field: `audio.preset`. Builders: `packages/render-core/src/houseAudio.ts`.
+
+### RNNoise model provenance
+
+| File | Source | SHA-256 |
+| --- | --- | --- |
+| `bd.rnnn` | [GregorR/rnnoise-models](https://github.com/GregorR/rnnoise-models) `beguiling-drafter-2018-08-30` | `ae3f7411e1e6a884f839a4a145c394408398f09854dbc1216ee02faafc98a17b` |
+| `sh.rnnn` | same repo `somnolent-hogwash-2018-09-01` | `70bb6685eb0c2a1d18e2918dca3fbfbd39317010b1802eb1b6ea73a92f3fdec0` |
+
+Modal image build downloads and verifies these URLs (pinned in `apps/render-worker/rnnoise_models.json`). Local dev without models or `arnndn` still prepares reels: extract skips stage 1 and recipes stay on v2 for mux; set `SOSHL_HOUSE_AUDIO_PRESET=v1` to force the MVP chain end-to-end.
 
 ## Secrets
 

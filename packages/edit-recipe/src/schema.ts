@@ -22,6 +22,7 @@ export const AUDIO_PRESETS = [
   "reel_hook_v1",
   "podcast_v1",
   "soshl_house_voice_v1",
+  "soshl_house_voice_v2",
 ] as const;
 export const MASK_MODES = ["rembg_keyframes", "none"] as const;
 
