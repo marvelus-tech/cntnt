@@ -25,8 +25,21 @@ export function isVideoSource(file: File): boolean {
 
 export function isAudioSource(file: File): boolean {
   return (
-    file.type.startsWith("audio/") || /\.(m4a|wav|mp3|aac)$/i.test(file.name)
+    file.type.startsWith("audio/") ||
+    /\.(m4a|wav|mp3|aac|webm)$/i.test(file.name)
   );
+}
+
+export function voiceoverFileName(mime: string): string {
+  const normalized = mime.toLowerCase();
+  const ext = normalized.includes("webm")
+    ? "webm"
+    : normalized.includes("mp4") || normalized.includes("m4a")
+      ? "m4a"
+      : normalized.includes("wav")
+        ? "wav"
+        : "webm";
+  return `voiceover-${Date.now()}.${ext}`;
 }
 
 export function isAllowedSource(file: File): boolean {

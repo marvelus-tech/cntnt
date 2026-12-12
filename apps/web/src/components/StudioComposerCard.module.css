@@ -333,8 +333,22 @@ button.draftsLink:hover {
   border-radius: 0.65rem;
   background: transparent;
   color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.micBtn:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--composer-btn);
+}
+
+.micBtn:disabled {
   cursor: not-allowed;
   opacity: 0.45;
+}
+
+.micBtnActive {
+  color: var(--danger);
+  background: rgb(220 38 38 / 12%);
 }
 
 .submitBtn {

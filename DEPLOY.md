@@ -80,6 +80,10 @@ In **development**, `POST /api/auth/magic-link` returns `previewLink` in JSON wh
 
 Preview locally: `npm run preview:recipe -- packages/edit-recipe/fixtures/karen-style.json` then open `/studio/video`.
 
+## Studio voiceover (browser)
+
+In-browser microphone capture on `/generate` uses `getUserMedia` and requires a **secure context**: production HTTPS, or `localhost` / `127.0.0.1` for local dev. Plain HTTP on a LAN IP will block the mic; use `vite` locally or upload audio files instead.
+
 ## Smoke test after deploy
 
 1. Open `/` and `/generate` — static assets load.
