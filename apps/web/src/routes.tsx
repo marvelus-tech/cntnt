@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate } from "react-router-dom";
 import { AppShell } from "./components/AppShell";
 import { AuthCallbackPage } from "./pages/AuthCallbackPage";
+import { SignInPage } from "./pages/SignInPage";
 import { GeneratePage } from "./pages/GeneratePage";
 import { HomePage } from "./pages/HomePage";
 import { RunsPage } from "./pages/RunsPage";
@@ -16,6 +17,7 @@ export const router = createBrowserRouter([
       { path: "generate", element: <GeneratePage /> },
       { path: "studio/video", element: <VideoStudioPage /> },
       { path: "runs", element: <RunsPage /> },
+      { path: "sign-in", element: <SignInPage /> },
       { path: "work", element: <Navigate to="/runs" replace /> },
       { path: "auth/callback", element: <AuthCallbackPage /> },
       { path: "*", element: <Navigate to="/" replace /> },

@@ -8,6 +8,7 @@ describe("routes", () => {
       "/generate",
       "/studio/video",
       "/runs",
+      "/sign-in",
       "/work",
       "/auth/callback",
     ]);

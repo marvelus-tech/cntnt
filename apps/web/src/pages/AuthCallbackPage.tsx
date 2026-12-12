@@ -29,7 +29,8 @@ export function AuthCallbackPage() {
       ) : null}
       {status === "missing" ? (
         <p className={styles.warn}>
-          No token on this URL. Request a new magic link from Sign in.
+          No token on this URL.{" "}
+          <Link to="/sign-in">Request a new magic link</Link>.
         </p>
       ) : null}
       <Link to="/generate" className={styles.link}>
