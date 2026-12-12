@@ -42,6 +42,14 @@ export function hasReelMediaSources(files: File[]): boolean {
   return files.some((f) => isVideoSource(f) || isAudioSource(f));
 }
 
+/** Inferred studio output workflow (replaces manual Image/Reel toggle). */
+export type ComposerOutputMode = "image" | "video";
+
+/** Reel path when uploads include video or audio; otherwise caption/carousel. */
+export function inferComposerOutputMode(files: File[]): ComposerOutputMode {
+  return hasReelMediaSources(files) ? "video" : "image";
+}
+
 export function hasDocumentSources(files: File[]): boolean {
   return files.some(isDocumentSource);
 }

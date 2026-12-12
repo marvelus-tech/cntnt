@@ -7,7 +7,7 @@ import {
   type PlatformOutput,
   type StylePack,
 } from "@cntnt/pipeline";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { CaptionStack } from "../components/CaptionStack";
 import { DropboxConnect } from "../components/DropboxConnect";
@@ -20,13 +20,11 @@ import {
 } from "../components/StudioProgress";
 import { StudioCanvas } from "../components/StudioCanvas";
 import { StudioCoachMark } from "../components/StudioCoachMark";
-import {
-  StudioComposerCard,
-  type ComposerMediaMode,
-} from "../components/StudioComposerCard";
+import { StudioComposerCard } from "../components/StudioComposerCard";
 import {
   hasDocumentSources,
   hasReelMediaSources,
+  inferComposerOutputMode,
 } from "../lib/studioSourceFiles";
 import { generateViaApi } from "../lib/api/generateClient";
 import {
@@ -76,7 +74,6 @@ export function GeneratePage() {
   const [draftBanner, setDraftBanner] = useState<{
     savedAt: string;
   } | null>(null);
-  const [mediaMode, setMediaMode] = useState<ComposerMediaMode>("video");
   const [preparingReel, setPreparingReel] = useState(false);
   const [persistingReel, setPersistingReel] = useState(false);
   const copyFocusRef = useRef<(() => void) | null>(null);
@@ -93,6 +90,8 @@ export function GeneratePage() {
 
   const activeStep = computeActiveStep(files, brief, busy, result);
   const reelState: ReelStepState = result?.recipe ? "available" : "locked";
+  const outputMode = useMemo(() => inferComposerOutputMode(files), [files]);
+  const reelMediaReady = outputMode === "video" && hasReelMediaSources(files);
 
   useEffect(() => {
     const t = window.setInterval(() => {
@@ -368,11 +367,7 @@ export function GeneratePage() {
           setVariantIndex(0);
         }
         window.setTimeout(() => copyFocusRef.current?.(), 100);
-        if (
-          mediaMode === "video" &&
-          hasReelMediaSources(files) &&
-          out.recipe
-        ) {
+        if (reelMediaReady && out.recipe) {
           await runAnalyzeReel({ runId: out.runId, recipe: out.recipe });
         } else if (out.recipe) {
           document.getElementById("reel")?.scrollIntoView({ behavior: "smooth" });
@@ -386,7 +381,7 @@ export function GeneratePage() {
         setRegenerating(false);
       }
     },
-    [brief, files, loadStylePack, mediaMode, runAnalyzeReel],
+    [brief, files, loadStylePack, reelMediaReady, runAnalyzeReel],
   );
 
   async function onGenerate() {
@@ -511,8 +506,6 @@ export function GeneratePage() {
               onSubmit={() => void onGenerate()}
               busy={busy || regenerating}
               placeholder={`e.g. ${BRIEF_EXAMPLES[exampleIdx]}`}
-              mediaMode={mediaMode}
-              onMediaModeChange={setMediaMode}
               hasDraft={Boolean(draftBanner)}
               onDraftsAction={resumeDraft}
             />
@@ -524,7 +517,12 @@ export function GeneratePage() {
 
           <section
             className={`${styles.panelPreview} ${styles.columnOutput} ${mobileStep === 1 ? styles.hideMobile : ""}`}
+            aria-labelledby="studio-preview-heading"
           >
+            <h2 className={styles.previewHeading} id="studio-preview-heading">
+              Preview
+            </h2>
+            <div className={styles.previewBody}>
             <div
               className={`${styles.floatCard} ${styles.angleCard} ${mobileStep === 2 ? styles.angleShowMobile : styles.angleHideMobile}`}
             >
@@ -559,16 +557,10 @@ export function GeneratePage() {
             />
 
             <ReelExportCard
-              locked={
-                mediaMode === "video" && hasReelMediaSources(files)
-                  ? false
-                  : !result?.recipe
-              }
+              locked={reelMediaReady ? false : !result?.recipe}
               recipe={displayResult?.recipe ?? result?.recipe}
-              className={reelMobileClass}
-              canAnalyzeReel={
-                mediaMode === "video" && hasReelMediaSources(files)
-              }
+              className={`${reelMobileClass ?? ""} ${activeStep < 4 ? styles.exportSubordinate : ""}`.trim()}
+              canAnalyzeReel={reelMediaReady}
               analyzingReel={preparingReel}
               onAnalyzeReel={() => void runAnalyzeReel()}
               onTogglePhraseApproved={onTogglePhraseApproved}
@@ -578,6 +570,7 @@ export function GeneratePage() {
               onExportTierChange={onExportTierChange}
               reelReviewBusy={persistingReel}
             />
+            </div>
           </section>
         </div>
 
