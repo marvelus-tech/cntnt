@@ -1,5 +1,5 @@
 /**
- * Transcription hooks (reference §6). Workers run faster-whisper; API returns job handles.
+ * Transcription hooks (reference §6). Workers run faster-whisper; API uses xAI when keyed.
  */
 
 export interface TranscribeWord {
@@ -28,6 +28,11 @@ export type TranscribeProvider = (
   req: TranscribeRequest,
 ) => Promise<TranscribeResult>;
 
+/** Resolve audio bytes for a take (48 kHz WAV preferred). */
+export type TranscribeAudioReader = (
+  req: TranscribeRequest,
+) => Promise<Buffer | undefined>;
+
 /** Deterministic stub for unit tests and offline dev. */
 export const stubTranscribeProvider: TranscribeProvider = async (req) => ({
   takeId: req.takeId,
@@ -48,34 +53,88 @@ export async function transcribeVoiceTake(
   return provider(req);
 }
 
-/** Word timestamps from xAI when wired; deterministic stub offline or when audio API pending. */
+interface XaiVerboseJson {
+  words?: Array<{ word: string; start: number; end: number }>;
+  segments?: Array<{
+    start: number;
+    end: number;
+    text: string;
+  }>;
+  text?: string;
+}
+
+function wordsFromVerboseJson(body: XaiVerboseJson): TranscribeWord[] {
+  if (body.words?.length) {
+    return body.words.map((w) => ({
+      text: w.word,
+      start: w.start,
+      end: w.end,
+    }));
+  }
+  if (body.segments?.length) {
+    const out: TranscribeWord[] = [];
+    for (const seg of body.segments) {
+      const tokens = seg.text.trim().split(/\s+/).filter(Boolean);
+      if (tokens.length === 0) continue;
+      const dur = Math.max(seg.end - seg.start, 0.05);
+      const step = dur / tokens.length;
+      tokens.forEach((text, i) => {
+        const start = seg.start + i * step;
+        out.push({ text, start, end: start + step });
+      });
+    }
+    return out;
+  }
+  if (body.text?.trim()) {
+    const tokens = body.text.trim().split(/\s+/);
+    let t = 0.2;
+    return tokens.map((text) => {
+      const start = t;
+      const end = t + 0.32;
+      t = end + 0.08;
+      return { text, start, end };
+    });
+  }
+  return [];
+}
+
+/** Word timestamps from xAI when keyed; deterministic stub without XAI_API_KEY or audio bytes. */
 export function createTranscribeProvider(options?: {
   xaiApiKey?: string;
+  readAudio?: TranscribeAudioReader;
 }): TranscribeProvider {
   if (!options?.xaiApiKey) {
     return stubTranscribeProvider;
   }
   return async (req) => {
+    const audio = await options.readAudio?.(req);
+    if (!audio?.length) {
+      return hintOrStub(req, "no-audio-bytes");
+    }
     try {
+      const form = new FormData();
+      const blob = new Blob([Uint8Array.from(audio)], { type: "audio/wav" });
+      form.append("file", blob, `${req.takeId}.wav`);
+      form.append("model", "whisper-large-v3");
+      form.append("response_format", "verbose_json");
+      form.append("timestamp_granularities[]", "word");
+      if (req.vocabularyHint?.trim()) {
+        form.append("prompt", req.vocabularyHint.trim().slice(0, 800));
+      }
+
       const res = await fetch("https://api.x.ai/v1/audio/transcriptions", {
         method: "POST",
         headers: {
           Authorization: `Bearer ${options.xaiApiKey}`,
         },
-        body: JSON.stringify({
-          model: "whisper-large-v3",
-          file: req.wavPath,
-          response_format: "verbose_json",
-          timestamp_granularities: ["word"],
-        }),
+        body: form,
       });
       if (!res.ok) {
         throw new Error(`xAI transcribe ${res.status}`);
       }
-      const body = (await res.json()) as {
-        words?: Array<{ word: string; start: number; end: number }>;
-      };
-      if (!body.words?.length) {
+      const body = (await res.json()) as XaiVerboseJson;
+      const words = wordsFromVerboseJson(body);
+      if (!words.length) {
         throw new Error("xAI transcribe returned no words");
       }
       return {
@@ -83,34 +142,37 @@ export function createTranscribeProvider(options?: {
         model: "xai-whisper-large-v3",
         language: "en",
         stub: false,
-        words: body.words.map((w) => ({
-          text: w.word,
-          start: w.start,
-          end: w.end,
-        })),
+        words,
       };
     } catch {
-      const stub = await stubTranscribeProvider(req);
-      const hintWords = (req.vocabularyHint ?? "")
-        .split(/\s+/)
-        .filter(Boolean)
-        .slice(0, 8);
-      if (hintWords.length > 0) {
-        let t = 0.2;
-        const words = hintWords.map((text) => {
-          const start = t;
-          const end = t + 0.32;
-          t = end + 0.08;
-          return { text, start, end };
-        });
-        return {
-          ...stub,
-          model: "xai-stub-hint",
-          stub: true,
-          words,
-        };
-      }
-      return { ...stub, model: "xai-stub-fallback", stub: true };
+      return hintOrStub(req, "xai-stub-fallback");
     }
   };
+}
+
+async function hintOrStub(
+  req: TranscribeRequest,
+  model: string,
+): Promise<TranscribeResult> {
+  const stub = await stubTranscribeProvider(req);
+  const hintWords = (req.vocabularyHint ?? "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 8);
+  if (hintWords.length > 0) {
+    let t = 0.2;
+    const words = hintWords.map((text) => {
+      const start = t;
+      const end = t + 0.32;
+      t = end + 0.08;
+      return { text, start, end };
+    });
+    return {
+      ...stub,
+      model: model === "no-audio-bytes" ? "xai-stub-no-audio" : "xai-stub-hint",
+      stub: true,
+      words,
+    };
+  }
+  return { ...stub, model, stub: true };
 }

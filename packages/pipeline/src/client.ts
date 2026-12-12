@@ -1,0 +1,25 @@
+/** Browser-safe @cntnt/pipeline exports (no Node ffmpeg / prepare worker). */
+export * from "./types.js";
+export {
+  ingest,
+  MAX_INGEST_BYTES,
+  type IngestInput,
+} from "./ingest.js";
+export { chunkDocument, estimateTokens } from "./chunk.js";
+export { embedChunks } from "./embed.js";
+export { retrieveTopK, type ScoredChunk } from "./retrieve.js";
+export {
+  generateInstagramCaption,
+  enforceInstagramLimit,
+} from "./generate.js";
+export {
+  recipeFromSources,
+  type RecipeGenerateOptions,
+  type RecipeGenerateResult,
+} from "./recipe.js";
+export {
+  movePhraseInOrder,
+  type HouseProjectPersistInput,
+  type HouseProjectPersistResult,
+} from "./reel/houseProjectPatch.js";
+export type { CutListRow } from "./reel/cutList.js";

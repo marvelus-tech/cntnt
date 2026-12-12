@@ -36,6 +36,13 @@ export {
   type PrepareHouseReelResult,
   type HousePrepareAsset,
 } from "./reel/prepareHouseReel.js";
+export {
+  persistHouseProjectEdits,
+  movePhraseInOrder,
+  type HouseProjectPersistInput,
+  type HouseProjectPersistResult,
+} from "./reel/houseProjectPatch.js";
+export { pairShotsToPhrases } from "./reel/pairShots.js";
 export { buildPhrasesFromTranscript } from "./reel/phrasesFromTranscript.js";
 export {
   computeEnergyRegions,

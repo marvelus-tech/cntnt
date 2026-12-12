@@ -1,0 +1,1 @@
+highpass=f=80:poles=2,highpass=f=80:poles=2,loudnorm=I=-14:TP=-1:LRA=11

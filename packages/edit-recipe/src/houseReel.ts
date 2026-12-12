@@ -27,6 +27,9 @@ export const voiceSourceSchema = z.object({
   file: z.string().min(1),
   gainDb: z.number().optional(),
   quiet: z.tuple([z.number(), z.number()]).optional(),
+  /** 48 kHz mono WAV after ingest (blob URL or worker path). */
+  extractWavUrl: z.string().url().optional(),
+  extractStatus: z.enum(["planned", "ready", "queued", "stub"]).optional(),
 });
 
 export const clipSourceSchema = z.object({
