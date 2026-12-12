@@ -232,22 +232,23 @@ export function HomePage() {
 
           <div className={styles.heroStage} aria-hidden="true">
             <div className={styles.heroPhoneScene}>
-              {heroSrc ? (
-                <img
-                  className={styles.heroPhoneScenePhoto}
-                  src={heroSrc}
-                  alt=""
-                  width={1280}
-                  height={720}
-                  decoding="async"
-                />
-              ) : (
-                <div className={styles.heroPhoneScenePlaceholder} />
-              )}
               <div className={styles.phoneFrame}>
-                <div className={styles.phoneScreen} aria-hidden="true" />
+                <div className={styles.phoneScreen} aria-hidden="true">
+                  {heroSrc ? (
+                    <img
+                      className={styles.heroPhoneScreenPhoto}
+                      src={heroSrc}
+                      alt=""
+                      width={1280}
+                      height={720}
+                      decoding="async"
+                    />
+                  ) : (
+                    <div className={styles.heroPhoneScreenPlaceholder} />
+                  )}
+                </div>
                 <div className={styles.phoneInner}>
-                <div className={styles.phoneTopBar}>
+                  <div className={styles.phoneTopBar}>
                   {phoneBeat.liveRecording ? (
                     <>
                       <span
@@ -312,8 +313,8 @@ export function HomePage() {
                   <p className={styles.glassTitle}>{phoneBeat.title}</p>
                   <p className={styles.glassMeta}>{phoneBeat.meta}</p>
                 </div>
+                </div>
               </div>
-            </div>
             </div>
           </div>
         </div>
