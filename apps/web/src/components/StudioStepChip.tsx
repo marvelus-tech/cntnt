@@ -8,6 +8,7 @@ interface StudioStepChipProps {
   status: StepChipStatus;
   /** Step 4 only: show "locked" hint next to label */
   showLockedHint?: boolean;
+  /** Match Preview column uppercase mono section labels */
   mono?: boolean;
   className?: string;
 }
