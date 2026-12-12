@@ -66,17 +66,6 @@ export function FaqAccordion({ items }: FaqAccordionProps) {
                       <p key={`${item.id}-${index}`}>{paragraph}</p>
                     ))}
                   </div>
-                  <figure className={styles.figure}>
-                    <img
-                      className={styles.image}
-                      src={item.imageSrc}
-                      alt={item.imageAlt}
-                      width={1200}
-                      height={750}
-                      loading="lazy"
-                      decoding="async"
-                    />
-                  </figure>
                 </div>
               </div>
             </div>
