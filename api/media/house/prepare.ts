@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { put } from "@vercel/blob";
 import { parseEditRecipe, type PhraseEdl } from "@cntnt/edit-recipe";
+import { parseHouseVoiceAudioReports } from "@cntnt/render-core";
 import {
   persistHouseProjectEdits,
   prepareHouseReel,
@@ -23,6 +24,8 @@ interface PrepareBody {
   phrases?: PhraseEdl[];
   phraseOrder?: string[];
   cutListApproved?: boolean;
+  /** Modal `house_voice_stages23_web` reports to persist on voice rows. */
+  audioReports?: unknown;
 }
 
 export default async function handler(
@@ -132,6 +135,7 @@ export default async function handler(
         uploadExtractedWav: async (takeId, wavBytes) =>
           uploadVoiceWav(principal.userId, takeId, wavBytes, env),
         env,
+        audioReports: parseHouseVoiceAudioReports(body.audioReports),
       },
     );
 
@@ -156,6 +160,9 @@ export default async function handler(
         wordCount: t.words.length,
       })),
       stubPipeline: prepared.stubPipeline,
+      audioReports: prepared.houseProject.sources.voice
+        .filter((v) => v.audioProcess)
+        .map((v) => ({ takeId: v.id, ...v.audioProcess })),
     });
   } catch (e) {
     res.status(400).json({

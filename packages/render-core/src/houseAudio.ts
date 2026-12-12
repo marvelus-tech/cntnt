@@ -86,6 +86,47 @@ export function buildHouseVoiceStage1Filter(
   ].join(",");
 }
 
+/** Stage 3 per-take loudness target before `acompressor` (reference §8.3). */
+export const HOUSE_VOICE_STAGE3_TARGET_LUFS = -20;
+
+/** Stage 3 gentle compression (reference §8.3); applied on Modal after scipy de-ess + LUFS. */
+export const HOUSE_VOICE_STAGE3_COMPRESSOR_FILTER =
+  "acompressor=threshold=0.1:ratio=1.8:attack=12:release=180:knee=6:makeup=1";
+
 /** Master mux chain after assembly (reference §8.6 single-pass approximation). */
 export const HOUSE_VOICE_V2_MASTER_FILTER =
   "loudnorm=I=-14:TP=-1.0:LRA=11,alimiter=limit=0.891:attack=3:release=60:level=disabled";
+
+/** Modal / prepare pipeline report for stages 1–3. */
+export interface HouseVoiceAudioProcessReport {
+  takeId: string;
+  stage1?: boolean;
+  stage2?: boolean;
+  stage3?: boolean;
+  outroBandErrorDb?: number;
+  notes?: string[];
+}
+
+export function parseHouseVoiceAudioReports(
+  payload: unknown,
+): HouseVoiceAudioProcessReport[] {
+  const reports = Array.isArray(payload)
+    ? payload
+    : payload && typeof payload === "object"
+      ? (payload as { reports?: unknown }).reports
+      : undefined;
+  if (!Array.isArray(reports)) return [];
+  return reports.filter(
+    (r): r is HouseVoiceAudioProcessReport =>
+      Boolean(r) && typeof r === "object" && typeof (r as HouseVoiceAudioProcessReport).takeId === "string",
+  );
+}
+
+/** Env gate for Modal scipy stages (default on when not v1 rollback). */
+export function houseAudioStages23Enabled(
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  if (resolveHouseAudioPreset(env) !== "soshl_house_voice_v2") return false;
+  const raw = env.HOUSE_AUDIO_STAGES_23?.trim().toLowerCase();
+  return !(raw === "0" || raw === "false" || raw === "off");
+}

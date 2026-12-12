@@ -15,7 +15,9 @@ import {
   houseVoiceTakeVariant,
   resolveHouseAudioPreset,
 } from "@cntnt/render-core";
+import type { HouseVoiceAudioProcessReport } from "@cntnt/render-core";
 import { runAudioExtract } from "./audioExtract.js";
+import { applyHouseVoiceAudioReports } from "./houseVoiceAudioReports.js";
 import { buildCutListFromPhrases, type CutListRow } from "./cutList.js";
 import { planAudioExtract, probeMediaMetadata, type MediaIngestPlan, type MediaProbeResult } from "./mediaIngest.js";
 import { mergeHouseProjectIntoRecipe } from "./mergeHouseRecipe.js";
@@ -84,6 +86,8 @@ export interface PrepareHouseReelOptions {
   /** Process env for `SOSHL_HOUSE_AUDIO_PRESET` (defaults to v2). */
   env?: NodeJS.ProcessEnv;
   rnnoiseModelsDir?: string;
+  /** When Modal stages 2–3 ran, attach per-take reports (API may return in prepare response). */
+  audioReports?: HouseVoiceAudioProcessReport[];
 }
 
 function classifyAsset(asset: HousePrepareAsset): "voice" | "clip" | "still" | "skip" {
@@ -372,7 +376,7 @@ export async function prepareHouseReel(
     }
   }
 
-  const houseProject = parseHouseReelProject({
+  let houseProject = parseHouseReelProject({
     schemaVersion: "1.0.0",
     id: input.projectId ?? `house_${Date.now()}`,
     styleFlavor,
@@ -394,6 +398,10 @@ export async function prepareHouseReel(
     captions: [],
     cutListApproved: false,
   });
+
+  if (options.audioReports?.length) {
+    houseProject = applyHouseVoiceAudioReports(houseProject, options.audioReports);
+  }
 
   const cutList = buildCutListFromPhrases(houseProject.phrases);
   const baseRecipe =

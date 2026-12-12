@@ -20,6 +20,13 @@ jobs:
       - name: Install
         run: npm ci
 
+      - name: House audio DSP (Python stages 2–3)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          pip install scipy pyloudnorm numpy
+          cd apps/render-worker && python3 -m unittest test_house_audio_dsp.py
+
       - name: Lint
         run: npm run lint
 

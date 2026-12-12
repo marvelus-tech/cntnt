@@ -37,7 +37,7 @@ def _rnnoise_image_commands() -> list[str]:
 image = (
     modal.Image.debian_slim(python_version="3.11")
     .apt_install("ffmpeg", "curl", "ca-certificates")
-    .pip_install("rembg", "pillow", "numpy", "fastapi")
+    .pip_install("rembg", "pillow", "numpy", "fastapi", "scipy", "pyloudnorm")
     .run_commands(
         "curl -fsSL https://deb.nodesource.com/setup_22.x | bash -",
         "apt-get install -y nodejs",
@@ -66,6 +66,13 @@ _STAGE1_OUTRO = (
 def _house_audio_preset_v1() -> bool:
     raw = os.environ.get("SOSHL_HOUSE_AUDIO_PRESET", "").strip().lower()
     return raw in ("v1", "soshl_house_voice_v1")
+
+
+def _house_stages23_enabled() -> bool:
+    if _house_audio_preset_v1():
+        return False
+    raw = os.environ.get("HOUSE_AUDIO_STAGES_23", "1").strip().lower()
+    return raw not in ("0", "false", "off")
 
 
 def _house_stage1_filter(take_id: str) -> str | None:
@@ -425,8 +432,73 @@ def extract_audio_48k(
     ]
     subprocess.run(cmd, check=True)
     wav_b64 = base64.b64encode(output_path.read_bytes()).decode("ascii")
-    meta = {"stage1": bool(stage1), "takeId": take_id}
+    meta = {
+        "stage1": bool(stage1),
+        "takeId": take_id,
+        "stages23Available": _house_stages23_enabled(),
+    }
     return {"jobId": job_id, "status": "ready", "wavB64": wav_b64, **meta}
+
+
+@app.function(image=image, timeout=60 * 15, cpu=4, memory=8192)
+def process_house_voice_stages23(job_id: str, takes_payload: dict) -> dict:
+    """
+    Stages 2–3 (LTAS tone match + de-ess/compress) on stage-1 WAVs.
+    POST body: { takes: [{ takeId, wavB64 }] }
+    """
+    import base64
+
+    from house_audio_dsp import process_takes_stage23
+
+    if not _house_stages23_enabled():
+        return {
+            "jobId": job_id,
+            "status": "skipped",
+            "reason": "HOUSE_AUDIO_STAGES_23 disabled or SOSHL_HOUSE_AUDIO_PRESET=v1",
+            "audioReports": [],
+            "takes": [],
+        }
+
+    work = Path("/tmp") / f"st23_{job_id}"
+    work.mkdir(parents=True, exist_ok=True)
+    takes_in = takes_payload.get("takes") or []
+    paths: list[dict[str, str]] = []
+    for row in takes_in:
+        take_id = str(row.get("takeId") or "main")
+        wav_b64 = row.get("wavB64") or ""
+        if not wav_b64:
+            continue
+        path = work / f"{take_id}_stage1.wav"
+        path.write_bytes(base64.b64decode(wav_b64))
+        paths.append({"takeId": take_id, "wavPath": str(path)})
+
+    if not paths:
+        return {
+            "jobId": job_id,
+            "status": "error",
+            "error": "no takes with wavB64",
+            "audioReports": [],
+            "takes": [],
+        }
+
+    outputs, reports = process_takes_stage23(paths, work)
+    takes_out = []
+    for row in outputs:
+        wav_b64 = base64.b64encode(Path(row["wavPath"]).read_bytes()).decode("ascii")
+        takes_out.append({"takeId": row["takeId"], "wavB64": wav_b64})
+    return {
+        "jobId": job_id,
+        "status": "ready",
+        "takes": takes_out,
+        "audioReports": reports,
+    }
+
+
+@app.function(image=image)
+@modal.fastapi_endpoint(method="POST")
+def house_voice_stages23_web(payload: dict) -> dict:
+    job_id = payload.get("jobId", "st23_unknown")
+    return process_house_voice_stages23.remote(job_id, payload)
 
 
 @app.function(image=image)

@@ -5,8 +5,11 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getAudioFilterGraph } from "../src/audio.js";
 import {
+  HOUSE_VOICE_STAGE3_COMPRESSOR_FILTER,
   HOUSE_VOICE_V2_MASTER_FILTER,
   buildHouseVoiceStage1Filter,
+  houseAudioStages23Enabled,
+  parseHouseVoiceAudioReports,
   resolveHouseAudioPreset,
 } from "../src/houseAudio.js";
 import { parseEditRecipe } from "@cntnt/edit-recipe";
@@ -44,6 +47,31 @@ describe("house audio v2 filters", () => {
       "utf8",
     ).trim();
     assert.equal(file, HOUSE_VOICE_V2_MASTER_FILTER);
+  });
+
+  it("stage3 compressor string matches reference §8.3", () => {
+    assert.match(HOUSE_VOICE_STAGE3_COMPRESSOR_FILTER, /ratio=1\.8/);
+    assert.match(HOUSE_VOICE_STAGE3_COMPRESSOR_FILTER, /threshold=0\.1/);
+  });
+
+  it("houseAudioStages23Enabled respects v1 rollback", () => {
+    assert.equal(houseAudioStages23Enabled({}), true);
+    assert.equal(
+      houseAudioStages23Enabled({ SOSHL_HOUSE_AUDIO_PRESET: "v1" }),
+      false,
+    );
+    assert.equal(
+      houseAudioStages23Enabled({ HOUSE_AUDIO_STAGES_23: "0" }),
+      false,
+    );
+  });
+
+  it("parseHouseVoiceAudioReports accepts array payload", () => {
+    const rows = parseHouseVoiceAudioReports([
+      { takeId: "main", stage2: true },
+    ]);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0]!.takeId, "main");
   });
 
   it("getAudioFilterGraph loads v2 mux preset", () => {
