@@ -111,7 +111,12 @@ Handled by the same serverless function as `/api/auth/*` (Vercel Hobby 12-functi
 
 ## In-app billing UI
 
-`/settings/billing` (purchase buttons, history UI) ships in a later PR. Until then, use Checkout redirect URLs and `GET /api/billing/balance` for verification.
+Route **`/settings/billing`** (registered in `apps/web/src/routes.tsx`):
+
+- Shows balance from `GET /api/billing/balance`
+- Top-up buttons for `topup_mini` and `topup_boost` → `POST /api/billing/checkout` → Stripe redirect
+- Credit menu table and recent ledger activity
+- Header chip: signed-in users see `{n} credits` when balance loads
 
 ## Follow-up: Starter subscription
 

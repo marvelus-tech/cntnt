@@ -1,5 +1,6 @@
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { useAppSession } from "../hooks/useAppSession";
+import { useCreditBalance } from "../hooks/useCreditBalance";
 import { PRODUCT_DISPLAY_NAME } from "../lib/brand";
 import styles from "./AppShell.module.css";
 import { ProfileMenu } from "./ProfileMenu";
@@ -12,6 +13,7 @@ interface AccountNavProps {
   email?: string;
   loading: boolean;
   authenticated: boolean;
+  creditBalance: number | null;
   onSignOut: () => void;
 }
 
@@ -21,6 +23,7 @@ function AccountNav({
   email,
   loading,
   authenticated,
+  creditBalance,
   onSignOut,
 }: AccountNavProps) {
   const isHome = variant === "home";
@@ -36,6 +39,11 @@ function AccountNav({
         <Link className={linkClass} to="/runs">
           Your work
         </Link>
+        {creditBalance !== null ? (
+          <Link className={linkClass} to="/settings/billing">
+            {creditBalance.toLocaleString("en-AU")} credits
+          </Link>
+        ) : null}
         <ProfileMenu email={email} onSignOut={onSignOut} variant={variant} />
       </>
     );
@@ -62,6 +70,10 @@ export function AppShell() {
   const location = useLocation();
   const isHomeHero = location.pathname === "/";
   const { session, signOut } = useAppSession();
+  const { balance: creditBalance } = useCreditBalance(
+    session.authenticated,
+    session.loading,
+  );
 
   const handleSignOut = () => {
     void signOut();
@@ -81,6 +93,7 @@ export function AppShell() {
               email={session.email}
               loading={session.loading}
               authenticated={session.authenticated}
+              creditBalance={creditBalance}
               onSignOut={handleSignOut}
             />
           </nav>
@@ -96,6 +109,7 @@ export function AppShell() {
               email={session.email}
               loading={session.loading}
               authenticated={session.authenticated}
+              creditBalance={creditBalance}
               onSignOut={handleSignOut}
             />
           </nav>

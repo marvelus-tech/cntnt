@@ -73,6 +73,22 @@
   border-bottom: 1px solid var(--border);
 }
 
+.menuLink {
+  display: block;
+  width: 100%;
+  padding: 0.5rem 0.55rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  color: var(--ink);
+}
+
+.menuLink:hover {
+  background: var(--accent-soft);
+}
+
 .signOut {
   width: 100%;
   padding: 0.5rem 0.55rem;

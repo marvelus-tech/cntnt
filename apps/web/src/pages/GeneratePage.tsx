@@ -8,7 +8,7 @@ import {
   type StylePack,
 } from "@cntnt/pipeline";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { CaptionStack } from "../components/CaptionStack";
 import { DropboxConnect } from "../components/DropboxConnect";
 import { PromptBar } from "../components/PromptBar";
@@ -613,9 +613,14 @@ export function GeneratePage() {
         </div>
 
         {error && (
-          <p className={styles.error} role="alert">
-            {error}
-          </p>
+          <div className={styles.error} role="alert">
+            <p className={styles.errorText}>{error}</p>
+            {error.startsWith("Not enough credits") ? (
+              <Link className={styles.errorLink} to="/settings/billing">
+                Top up credits
+              </Link>
+            ) : null}
+          </div>
         )}
 
         {mobileStep !== 1 ? (
