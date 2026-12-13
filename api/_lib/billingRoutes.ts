@@ -191,6 +191,8 @@ export async function handleBillingCheckout(
     return;
   }
 
+  await upsertUser(session.userId, session.email, process.env);
+
   const stripe = stripeClient(process.env);
   if (!stripe) {
     res.status(503).json({ error: "Stripe is not configured" });
