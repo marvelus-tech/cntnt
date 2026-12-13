@@ -3,6 +3,7 @@ import { useAppSession } from "../hooks/useAppSession";
 import { useCreditBalance } from "../hooks/useCreditBalance";
 import { PRODUCT_DISPLAY_NAME } from "../lib/brand";
 import styles from "./AppShell.module.css";
+import { CreditBalanceNav } from "./CreditBalanceNav";
 import { ProfileMenu } from "./ProfileMenu";
 import { SiteFooter } from "./SiteFooter";
 
@@ -40,9 +41,7 @@ function AccountNav({
           Your work
         </Link>
         {creditBalance !== null ? (
-          <Link className={linkClass} to="/settings/billing">
-            {creditBalance.toLocaleString("en-AU")} credits
-          </Link>
+          <CreditBalanceNav balance={creditBalance} variant={variant} />
         ) : null}
         <ProfileMenu email={email} onSignOut={onSignOut} variant={variant} />
       </>

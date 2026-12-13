@@ -8,6 +8,10 @@ import {
   type LedgerRow,
 } from "../lib/api/billingClient";
 import { ApiResponseError } from "../lib/fetchJson";
+import {
+  CREDITS_PER_STUDIO_GENERATE,
+  creditBalanceState,
+} from "../lib/creditsConfig";
 import styles from "./BillingPage.module.css";
 
 const PACKS: { sku: BillingSku; name: string; price: string; credits: number }[] = [
@@ -142,6 +146,13 @@ export function BillingPage() {
     );
   }
 
+  const balanceForUi = balance ?? 0;
+  const balanceUiState =
+    balance !== null ? creditBalanceState(balanceForUi) : "ok";
+  const needsTopUp =
+    balance !== null &&
+    (balanceUiState === "empty" || balanceUiState === "low");
+
   if (auth === "out") {
     return (
       <div className={styles.page}>
@@ -181,6 +192,33 @@ export function BillingPage() {
         <p className={styles.error} role="alert">
           {error}
         </p>
+      ) : null}
+
+      {needsTopUp ? (
+        <section className={styles.emptyState} aria-labelledby="topup-heading">
+          <h2 id="topup-heading" className={styles.emptyTitle}>
+            {balanceUiState === "empty"
+              ? "You are out of credits"
+              : "Balance is too low for Studio"}
+          </h2>
+          <p className={styles.emptyLead}>
+            {balanceUiState === "empty"
+              ? "Add a credit pack to generate captions, recipes, and reel exports in Studio."
+              : `You have ${balanceForUi.toLocaleString("en-AU")} credits. A full Studio run needs ${CREDITS_PER_STUDIO_GENERATE}.`}
+          </p>
+          <button
+            type="button"
+            className={styles.emptyPrimaryBtn}
+            disabled={checkoutBusy !== null}
+            onClick={() => void onBuy("topup_mini")}
+          >
+            {checkoutBusy === "topup_mini" ? "Opening checkout…" : "Add credits ($5 pack)"}
+          </button>
+          <p className={styles.emptySecondary}>
+            Caption + recipe costs {CREDITS_PER_STUDIO_GENERATE} credits per run. Reel
+            renders cost more; see the menu below.
+          </p>
+        </section>
       ) : null}
 
       <section className={styles.balanceCard} aria-labelledby="balance-heading">

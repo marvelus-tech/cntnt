@@ -1,0 +1,67 @@
+.navLink {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink-muted);
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+  padding: 0.15rem 0.35rem;
+  margin: -0.15rem -0.35rem;
+}
+
+.navLink:hover {
+  color: var(--ink);
+}
+
+.linkHome {
+  composes: navLink;
+  color: rgb(255 255 255 / 82%);
+  text-shadow: 0 1px 8px rgb(0 20 80 / 25%);
+}
+
+.linkHome:hover {
+  color: #ffffff;
+}
+
+.amount {
+  font-variant-numeric: tabular-nums;
+}
+
+.unit {
+  font-weight: 500;
+}
+
+.cta {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.linkHome .cta {
+  color: rgb(255 255 255 / 95%);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.low {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, var(--border));
+}
+
+.empty {
+  background: color-mix(in srgb, #c44 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #c44 35%, var(--border));
+}
+
+.empty .cta {
+  color: var(--danger, #b42318);
+}
+
+.linkHome.empty {
+  background: rgb(180 40 40 / 22%);
+  box-shadow: inset 0 0 0 1px rgb(255 200 200 / 35%);
+}
+
+.linkHome.empty .cta {
+  color: #fff;
+}
