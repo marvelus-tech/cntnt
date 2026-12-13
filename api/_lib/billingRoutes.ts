@@ -9,7 +9,11 @@ import {
   purchasedTopupMetadata,
 } from "./credits.js";
 import { hasPostgres, sql } from "./postgres.js";
-import { parseJsonBody, readRawBody } from "./requestBody.js";
+import {
+  parseJsonBody,
+  readRawBody,
+  readStripeWebhookRawBody,
+} from "./requestBody.js";
 import { upsertUser } from "./users.js";
 
 export { readRawBody };
@@ -127,6 +131,11 @@ export async function fulfillCheckoutSession(
   if (credits == null) {
     return { fulfilled: false, reason: "missing_or_invalid_sku" };
   }
+
+  const email =
+    (session as { customer_details?: { email?: string | null } })
+      .customer_details?.email ?? undefined;
+  await upsertUser(userId, email, env);
 
   const result = await deps.grantCredits(
     {
@@ -350,7 +359,7 @@ export async function handleStripeWebhook(
 
   let event: Stripe.Event;
   try {
-    const raw = await readRawBody(req);
+    const raw = await readStripeWebhookRawBody(req);
     event = stripe.webhooks.constructEvent(raw, sig, webhookSecret);
   } catch (err) {
     console.error("Stripe webhook signature verification failed", err);

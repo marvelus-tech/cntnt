@@ -1,4 +1,5 @@
 import type { VercelRequest } from "@vercel/node";
+import getRawBody from "raw-body";
 
 export async function readRawBody(req: VercelRequest): Promise<Buffer> {
   if (typeof req.body === "string") {
@@ -17,6 +18,24 @@ export async function readRawBody(req: VercelRequest): Promise<Buffer> {
     chunks.push(typeof chunk === "string" ? Buffer.from(chunk) : chunk);
   }
   return Buffer.concat(chunks);
+}
+
+/** Stripe signature verification requires exact raw bytes (never re-serialized JSON). */
+export async function readStripeWebhookRawBody(
+  req: VercelRequest,
+): Promise<Buffer> {
+  if (req.body && typeof req.body === "object" && !Buffer.isBuffer(req.body)) {
+    throw new Error(
+      "Webhook body was parsed as JSON; enable bodyParser: false on the webhook route",
+    );
+  }
+  if (typeof req.body === "string") {
+    return Buffer.from(req.body, "utf8");
+  }
+  if (Buffer.isBuffer(req.body)) {
+    return req.body;
+  }
+  return getRawBody(req);
 }
 
 export async function parseJsonBody<T extends Record<string, unknown>>(
