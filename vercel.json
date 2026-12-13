@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "npm run build && node scripts/materialize-workspace-packages.mjs && node scripts/bundle-vercel-api.mjs",
+  "buildCommand": "node scripts/run-postgres-migrations.mjs && npm run build && node scripts/materialize-workspace-packages.mjs && node scripts/bundle-vercel-api.mjs",
   "devCommand": "npm run dev -w @cntnt/web",
   "installCommand": "npm ci",
   "outputDirectory": "apps/web/dist",
