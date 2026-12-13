@@ -318,7 +318,20 @@
 }
 
 .error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 1rem;
   margin: 0;
   font-size: 0.875rem;
   color: var(--danger);
+}
+
+.errorText {
+  margin: 0;
+}
+
+.errorLink {
+  font-weight: 600;
+  color: var(--accent);
 }

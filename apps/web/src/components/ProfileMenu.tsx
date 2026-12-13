@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import styles from "./ProfileMenu.module.css";
 
 export type ProfileMenuVariant = "default" | "home";
@@ -115,6 +116,14 @@ export function ProfileMenu({
           <p className={styles.email} role="presentation">
             {email}
           </p>
+          <Link
+            className={styles.menuLink}
+            role="menuitem"
+            to="/settings/billing"
+            onClick={close}
+          >
+            Billing & credits
+          </Link>
           <button
             type="button"
             className={styles.signOut}
