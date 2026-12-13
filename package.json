@@ -24,7 +24,8 @@
     "@neondatabase/serverless": "^1.2.2",
     "@vercel/blob": "^2.9.0",
     "mammoth": "^1.13.1",
-    "pdf-parse": "^2.4.5"
+    "pdf-parse": "^2.4.5",
+    "stripe": "^17.7.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
