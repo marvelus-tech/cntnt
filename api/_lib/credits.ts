@@ -20,6 +20,11 @@ export const CREDIT_MENU = {
   bundle: 40,
 } as const;
 
+/** Named menu lines for route metering (keep in sync with CREDIT_MENU / billing UI). */
+export const STUDIO_GENERATE_CREDITS = CREDIT_MENU.studio_generate;
+export const MEDIA_RENDER_CREDITS = CREDIT_MENU.render;
+export const BUNDLE_SESSION_CREDITS = CREDIT_MENU.bundle;
+
 export const MIN_CREDITS_PER_GENERATE = 5;
 export const RECIPE_LLM_SURCHARGE_CREDITS = 3;
 

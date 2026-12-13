@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   CREDIT_MENU,
+  MEDIA_RENDER_CREDITS,
   MIN_CREDITS_PER_GENERATE,
   RECIPE_LLM_SURCHARGE_CREDITS,
   STARTER_MONTHLY_CREDITS,
@@ -67,6 +68,7 @@ describe("locked SKUs", () => {
     assert.equal(STARTER_MONTHLY_CREDITS, 380);
     assert.equal(CREDIT_MENU.studio_generate, 12);
     assert.equal(CREDIT_MENU.render, 35);
+    assert.equal(MEDIA_RENDER_CREDITS, CREDIT_MENU.render);
     assert.equal(CREDIT_MENU.bundle, 40);
     assert.equal(CREDIT_MENU.studio_generate + CREDIT_MENU.render - CREDIT_MENU.bundle, 7);
   });
