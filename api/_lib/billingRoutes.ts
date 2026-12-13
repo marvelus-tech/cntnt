@@ -10,6 +10,7 @@ import {
 } from "./credits.js";
 import { hasPostgres, sql } from "./postgres.js";
 import { parseJsonBody, readRawBody } from "./requestBody.js";
+import { upsertUser } from "./users.js";
 
 export { readRawBody };
 
@@ -190,6 +191,8 @@ export async function handleBillingCheckout(
     return;
   }
 
+  await upsertUser(session.userId, session.email, process.env);
+
   const stripe = stripeClient(process.env);
   if (!stripe) {
     res.status(503).json({ error: "Stripe is not configured" });
@@ -305,6 +308,7 @@ export async function handleBillingBalance(
   }
 
   try {
+    await upsertUser(session.userId, session.email, process.env);
     const balance = await getWalletBalance(session.userId, process.env);
     const ledger = await listRecentLedger(session.userId, 20, process.env);
     res.status(200).json({ balance, ledger });
