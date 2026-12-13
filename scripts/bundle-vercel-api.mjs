@@ -33,6 +33,7 @@ const EXTERNAL = [
   "node:stream",
   "node:url",
   "node:util",
+  "raw-body",
 ];
 
 const handlerFiles = globSync("api/**/*.ts", {

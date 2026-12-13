@@ -11,16 +11,10 @@ import {
   handleBillingCatchAll,
 } from "../_lib/billingRoutes.js";
 
-/** Raw body for Stripe webhook (same lambda as auth; Hobby 12-function cap). */
-export const config = {
-  api: {
-    bodyParser: false,
-  },
-};
-
 /**
  * Auth lambda (Hobby cap): one path segment after /api/auth/ on Vercel — see vercel.json
- * billing rewrites (/api/billing/* → /api/auth/billing-*).
+ * billing rewrites (/api/billing/balance|checkout → /api/auth/billing-*).
+ * Stripe webhooks use `api/billing/webhook.ts` (raw body; not this catch-all).
  */
 export default async function handler(
   req: VercelRequest,
@@ -55,8 +49,7 @@ export default async function handler(
       await handleApiKeys(req, res, segments);
       return;
     case "billing-balance":
-    case "billing-checkout":
-    case "billing-webhook": {
+    case "billing-checkout": {
       res.setHeader("Content-Type", "application/json; charset=utf-8");
       const billingSub = head.slice("billing-".length);
       try {

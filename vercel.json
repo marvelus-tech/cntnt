@@ -25,10 +25,6 @@
       "destination": "/api/auth/billing-checkout"
     },
     {
-      "source": "/api/billing/webhook",
-      "destination": "/api/auth/billing-webhook"
-    },
-    {
       "source": "/api/runs",
       "destination": "/api/runs/_index"
     },
