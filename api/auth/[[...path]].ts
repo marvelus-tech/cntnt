@@ -6,7 +6,10 @@ import {
   handleMagicLink,
   handleSession,
 } from "../_lib/authRoutes.js";
-import { handleBillingCatchAll } from "../_lib/billingRoutes.js";
+import {
+  billingPathSegments,
+  handleBillingCatchAll,
+} from "../_lib/billingRoutes.js";
 
 /** Raw body for Stripe webhook (same lambda as auth; Hobby 12-function cap). */
 export const config = {
@@ -16,13 +19,25 @@ export const config = {
 };
 
 /**
- * Auth optional catch-all (Vercel: `[...path]` matches only one segment; billing and
- * DELETE /api/auth/keys/:id need two). magic-link, session, keys, billing — see vercel.json.
+ * Auth lambda (Hobby cap): one path segment after /api/auth/ on Vercel — see vercel.json
+ * billing rewrites (/api/billing/* → /api/auth/billing-*).
  */
 export default async function handler(
   req: VercelRequest,
   res: VercelResponse,
 ): Promise<void> {
+  const billingSegs = billingPathSegments(req.query, req.url);
+  if (billingSegs.length > 0) {
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    try {
+      await handleBillingCatchAll(req, res, billingSegs);
+    } catch (error) {
+      console.error("billing handler failed", error);
+      res.status(500).json({ error: "Billing request failed" });
+    }
+    return;
+  }
+
   const segments = authPathSegments(req.query, req.url);
   const head = segments[0] ?? "";
 
@@ -39,15 +54,19 @@ export default async function handler(
     case "keys":
       await handleApiKeys(req, res, segments);
       return;
-    case "billing":
+    case "billing-balance":
+    case "billing-checkout":
+    case "billing-webhook": {
       res.setHeader("Content-Type", "application/json; charset=utf-8");
+      const billingSub = head.slice("billing-".length);
       try {
-        await handleBillingCatchAll(req, res, segments.slice(1));
+        await handleBillingCatchAll(req, res, [billingSub]);
       } catch (error) {
         console.error("billing handler failed", error);
         res.status(500).json({ error: "Billing request failed" });
       }
       return;
+    }
     default:
       res.status(404).json({ error: "Not found" });
   }
