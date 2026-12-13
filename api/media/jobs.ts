@@ -6,6 +6,11 @@ import type {
   GenerationBrief,
   StylePack,
 } from "@cntnt/pipeline/types";
+import {
+  ensureMediaRenderAffordable,
+  rejectMediaRenderWithoutPostgres,
+  resolveMediaRenderPrincipal,
+} from "../_lib/mediaRenderBilling.js";
 import { createMediaJob, hasBlobToken } from "../_lib/mediaJobs.js";
 
 export default async function handler(
@@ -13,6 +18,11 @@ export default async function handler(
   res: VercelResponse,
 ): Promise<void> {
   if (req.method === "POST") {
+    const principal = await resolveMediaRenderPrincipal(req, res);
+    if (!principal) return;
+    if (rejectMediaRenderWithoutPostgres(res)) return;
+    if (!(await ensureMediaRenderAffordable(principal, res))) return;
+
     const body = req.body as {
       recipe?: unknown;
       stylePack?: StylePack;

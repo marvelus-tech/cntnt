@@ -8,6 +8,7 @@ R33L accounts use **credit wallets** in Neon Postgres. Every balance change is r
 
 - **One balance per account** (v1). Subscription and purchased grants are separate *kinds* in the ledger; expiry is stored in ledger `metadata` (`expiresAt`). Spending uses FIFO by expiry in a later release; v1 stores the metadata only.
 - **Debit on success:** `POST /api/generate` pre-checks balance, then spends after a successful run; failed generations do not charge.
+- **Render debit on queue:** `POST /api/media/jobs/{id}/render` pre-checks balance, then spends **35 credits** (`MEDIA_RENDER_CREDITS`) when the job is accepted for Modal (before the worker runs), so renders cannot start without payment. `POST /api/media/jobs` also requires sign-in and the same balance pre-check so draft jobs are not created on empty wallets. Spend idempotency keys include the job id, render scope (full vs partial sections), and the job `updatedAt` snapshot at billing time.
 - **No signup bonus** at launch: new wallets start at 0 unless you purchase or subscribe.
 - **Billing admins:** comma-separated `BILLING_ADMIN_EMAILS` skip spend checks in production tooling (still logged).
 

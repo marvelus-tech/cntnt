@@ -1,5 +1,11 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import {
+  ensureMediaRenderAffordable,
+  rejectMediaRenderWithoutPostgres,
+  resolveMediaRenderPrincipal,
+  spendMediaRenderCredits,
+} from "../../../_lib/mediaRenderBilling.js";
+import {
   getMediaJob,
   hasModalCredentials,
   updateMediaJob,
@@ -24,6 +30,10 @@ export default async function handler(
     res.status(405).json({ error: "Method not allowed" });
     return;
   }
+
+  const principal = await resolveMediaRenderPrincipal(req, res);
+  if (!principal) return;
+  if (rejectMediaRenderWithoutPostgres(res)) return;
 
   const job = await getMediaJob(id, process.env);
   if (!job) {
@@ -75,6 +85,24 @@ export default async function handler(
           partialRenderBaseUrl: job.outputMp4Url,
         }
       : recipeForRender;
+
+  if (!(await ensureMediaRenderAffordable(principal, res))) return;
+
+  const jobForBilling = (await getMediaJob(id, process.env)) ?? job;
+  if (
+    !(await spendMediaRenderCredits(
+      principal,
+      res,
+      {
+        jobId: id,
+        jobUpdatedAt: jobForBilling.updatedAt,
+        renderSections,
+      },
+      process.env,
+    ))
+  ) {
+    return;
+  }
 
   await updateMediaJob(id, { status: "queued" }, process.env);
 
