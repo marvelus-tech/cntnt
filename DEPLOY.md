@@ -46,7 +46,7 @@ Do **not** use legacy Vercel Postgres. Connect **Neon** via the Vercel Marketpla
    | `POSTGRES_URL` | **Yes** | Pooled connection string for serverless routes. If Neon only adds `DATABASE_URL`, duplicate its pooled value into `POSTGRES_URL`. |
    | `POSTGRES_URL_NON_POOLING` | Recommended | Direct connection for migrations / `psql`. |
 
-4. Neon **SQL editor** (or `psql "$POSTGRES_URL_NON_POOLING" -f scripts/postgres/001_agent_api.sql`): run `scripts/postgres/001_agent_api.sql`.
+4. Neon **SQL editor** (or `psql` with `POSTGRES_URL_NON_POOLING`): run `scripts/postgres/001_agent_api.sql`, then `scripts/postgres/002_credits_billing.sql` before credits enforcement.
 5. Redeploy. Smoke: sign in → `GET /api/auth/keys` → `200`; run `POST /api/generate` → row in `usage_events`.
 
 Local dev: copy `POSTGRES_URL` (and optional `POSTGRES_URL_NON_POOLING`) into `.env` from Vercel **Pull env** or Neon console.

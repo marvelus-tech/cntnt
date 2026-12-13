@@ -1,3 +1,4 @@
+import { ensureWallet } from "./credits.js";
 import { hasPostgres, sql } from "./postgres.js";
 
 export async function upsertUser(
@@ -12,4 +13,5 @@ export async function upsertUser(
     VALUES (${userId}, ${normalized})
     ON CONFLICT (id) DO UPDATE SET email = EXCLUDED.email
   `;
+  await ensureWallet(userId, env);
 }
