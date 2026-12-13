@@ -1,5 +1,6 @@
 import type { GenerateResult, RetrievalSnippet, StylePack } from "@cntnt/pipeline";
 import { runClientPipeline } from "../runPipeline";
+import { InsufficientCreditsError } from "./insufficientCredits";
 
 interface GenerateApiResponse {
   runId: string;
@@ -11,9 +12,12 @@ interface GenerateApiResponse {
   retrievalSnippets?: RetrievalSnippet[];
   error?: string;
   code?: string;
+  required?: number;
   balance?: number;
   buyUrl?: string;
 }
+
+export { InsufficientCreditsError, isInsufficientCreditsError } from "./insufficientCredits";
 
 function mapApiToResult(data: GenerateApiResponse): GenerateResult {
   if (!data.caption) {
@@ -79,19 +83,24 @@ export async function generateViaApi(
     const data = (await res.json()) as GenerateApiResponse;
     if (!res.ok) {
       if (res.status === 402 && data.code === "insufficient_credits") {
-        const bal =
-          typeof data.balance === "number" ? ` You have ${data.balance} credits.` : "";
-        const where =
-          data.buyUrl ? ` Open ${data.buyUrl} to buy a pack.` : " Open Settings → Billing to top up.";
-        throw new Error(`Not enough credits for a studio run.${bal}${where}`);
+        const balance = typeof data.balance === "number" ? data.balance : 0;
+        const required = typeof data.required === "number" ? data.required : 0;
+        const apiMessage =
+          data.error ??
+          `You need ${required} credits for this run; your balance is ${balance}.`;
+        throw new InsufficientCreditsError(
+          balance,
+          required,
+          data.buyUrl,
+          apiMessage,
+        );
       }
       throw new Error(data.error ?? "Generation failed. Check connection.");
     }
     return mapApiToResult(data);
   } catch (e) {
     if (import.meta.env.DEV) {
-      const msg = e instanceof Error ? e.message : "";
-      if (msg.startsWith("Not enough credits")) {
+      if (e instanceof InsufficientCreditsError) {
         throw e;
       }
       return runClientPipeline(files, briefText, stylePack);

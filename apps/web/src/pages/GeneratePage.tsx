@@ -8,7 +8,7 @@ import {
   type StylePack,
 } from "@cntnt/pipeline";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { CaptionStack } from "../components/CaptionStack";
 import { DropboxConnect } from "../components/DropboxConnect";
 import { PromptBar } from "../components/PromptBar";
@@ -30,7 +30,12 @@ import {
   hasReelMediaSources,
   inferComposerOutputMode,
 } from "../lib/studioSourceFiles";
-import { generateViaApi } from "../lib/api/generateClient";
+import {
+  generateViaApi,
+  isInsufficientCreditsError,
+} from "../lib/api/generateClient";
+import { InsufficientCreditsPanel } from "../components/InsufficientCreditsPanel";
+import type { InsufficientCreditsError } from "../lib/api/insufficientCredits";
 import {
   persistHouseProjectViaApi,
   prepareHouseReelViaApi,
@@ -71,6 +76,8 @@ export function GeneratePage() {
   const [captionVariants, setCaptionVariants] = useState<PlatformOutput[]>([]);
   const [variantIndex, setVariantIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [insufficientCredits, setInsufficientCredits] =
+    useState<InsufficientCreditsError | null>(null);
   const [busy, setBusy] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
   const [stylePack, setStylePack] = useState<StylePack | null>(null);
@@ -348,6 +355,7 @@ export function GeneratePage() {
   const runGenerate = useCallback(
     async (isRegenerate: boolean) => {
       setError(null);
+      setInsufficientCredits(null);
       if (isRegenerate) {
         setRegenerating(true);
       } else {
@@ -378,9 +386,15 @@ export function GeneratePage() {
           document.getElementById("reel")?.scrollIntoView({ behavior: "smooth" });
         }
       } catch (e) {
-        setError(
-          e instanceof Error ? e.message : "Generation failed. Check connection.",
-        );
+        if (isInsufficientCreditsError(e)) {
+          setInsufficientCredits(e);
+          setError(null);
+        } else {
+          setInsufficientCredits(null);
+          setError(
+            e instanceof Error ? e.message : "Generation failed. Check connection.",
+          );
+        }
       } finally {
         setBusy(false);
         setRegenerating(false);
@@ -612,16 +626,14 @@ export function GeneratePage() {
           </section>
         </div>
 
-        {error && (
+        {insufficientCredits ? (
+          <InsufficientCreditsPanel error={insufficientCredits} />
+        ) : null}
+        {error && !insufficientCredits ? (
           <div className={styles.error} role="alert">
             <p className={styles.errorText}>{error}</p>
-            {error.startsWith("Not enough credits") ? (
-              <Link className={styles.errorLink} to="/settings/billing">
-                Top up credits
-              </Link>
-            ) : null}
           </div>
-        )}
+        ) : null}
 
         {mobileStep !== 1 ? (
           <footer className={styles.footer}>
