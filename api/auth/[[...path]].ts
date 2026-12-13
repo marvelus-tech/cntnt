@@ -6,7 +6,10 @@ import {
   handleMagicLink,
   handleSession,
 } from "../_lib/authRoutes.js";
-import { handleBillingCatchAll } from "../_lib/billingRoutes.js";
+import {
+  billingPathSegments,
+  handleBillingCatchAll,
+} from "../_lib/billingRoutes.js";
 
 /** Raw body for Stripe webhook (same lambda as auth; Hobby 12-function cap). */
 export const config = {
@@ -23,6 +26,18 @@ export default async function handler(
   req: VercelRequest,
   res: VercelResponse,
 ): Promise<void> {
+  const billingSegs = billingPathSegments(req.query, req.url);
+  if (billingSegs.length > 0) {
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    try {
+      await handleBillingCatchAll(req, res, billingSegs);
+    } catch (error) {
+      console.error("billing handler failed", error);
+      res.status(500).json({ error: "Billing request failed" });
+    }
+    return;
+  }
+
   const segments = authPathSegments(req.query, req.url);
   const head = segments[0] ?? "";
 
