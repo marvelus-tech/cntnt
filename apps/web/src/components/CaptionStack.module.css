@@ -2,6 +2,14 @@
   min-height: 12rem;
 }
 
+.stackCompact {
+  min-height: 0;
+}
+
+.stackCompact .variantTabs {
+  margin-bottom: 0.5rem;
+}
+
 .stackFill {
   display: flex;
   flex: 1;
