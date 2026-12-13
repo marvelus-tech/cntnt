@@ -4,7 +4,9 @@ import { PRODUCT_DISPLAY_NAME } from "./brand.js";
 
 const RESEND_API = "https://api.resend.com/emails";
 
-export type ResendSendResult = { ok: true } | { ok: false; status: number };
+export type ResendSendResult =
+  | { ok: true }
+  | { ok: false; status: number; message?: string };
 
 export async function sendMagicLinkViaResend(
   params: {
@@ -36,5 +38,13 @@ export async function sendMagicLinkViaResend(
     }),
   });
   if (res.ok) return { ok: true };
-  return { ok: false, status: res.status };
+
+  let message: string | undefined;
+  try {
+    const data = (await res.json()) as { message?: string };
+    if (typeof data.message === "string") message = data.message;
+  } catch {
+    /* non-JSON error body */
+  }
+  return { ok: false, status: res.status, message };
 }

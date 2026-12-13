@@ -109,6 +109,15 @@ export async function handleMagicLink(
       apiKey: emailApiKey,
     });
     if (!sent.ok) {
+      const sandboxFrom = /@resend\.dev/i.test(emailFrom);
+      console.error("[magic-link] Resend send failed", {
+        status: sent.status,
+        message: sent.message,
+        fromDomain: emailFrom.includes("@")
+          ? emailFrom.replace(/^[^<]*<([^>]+)>$/, "$1").split("@")[1]
+          : undefined,
+        likelySandboxFrom: sandboxFrom,
+      });
       res.status(502).json({ error: "Could not send sign-in email" });
       return;
     }
