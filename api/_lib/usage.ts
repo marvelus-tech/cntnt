@@ -12,6 +12,7 @@ export interface UsageEventInput {
   latencyMs?: number;
   stub: boolean;
   source: UsageSource;
+  creditsCharged?: number;
 }
 
 export interface UsageEventRecord extends UsageEventInput {
@@ -29,6 +30,7 @@ export function usageEventToRow(event: UsageEventInput): {
   latency_ms: number | null;
   stub: boolean;
   source: UsageSource;
+  credits_charged: number;
 } {
   return {
     user_id: event.userId,
@@ -40,25 +42,27 @@ export function usageEventToRow(event: UsageEventInput): {
       event.latencyMs == null ? null : Math.max(0, Math.floor(event.latencyMs)),
     stub: event.stub,
     source: event.source,
+    credits_charged: Math.max(0, Math.floor(event.creditsCharged ?? 0)),
   };
 }
 
 export async function logUsageEvent(
   event: UsageEventInput,
   env: NodeJS.ProcessEnv = process.env,
-): Promise<void> {
-  if (!hasPostgres(env)) return;
+): Promise<string | null> {
+  if (!hasPostgres(env)) return null;
   const row = usageEventToRow(event);
   const id = `use_${randomBytes(8).toString("hex")}`;
   await sql`
     INSERT INTO usage_events (
       id, user_id, run_id, model, input_tokens, output_tokens,
-      latency_ms, stub, source
+      latency_ms, stub, source, credits_charged
     )
     VALUES (
       ${id}, ${row.user_id}, ${row.run_id}, ${row.model},
       ${row.input_tokens}, ${row.output_tokens}, ${row.latency_ms},
-      ${row.stub}, ${row.source}
+      ${row.stub}, ${row.source}, ${row.credits_charged}
     )
   `;
+  return id;
 }

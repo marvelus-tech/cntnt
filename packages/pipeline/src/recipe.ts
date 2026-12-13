@@ -5,7 +5,12 @@ import {
   parseEditRecipe,
   type EditRecipe,
 } from "@cntnt/edit-recipe";
-import type { EmbeddedChunk, GenerationBrief, StylePack } from "./types.js";
+import type {
+  EmbeddedChunk,
+  GenerationBrief,
+  StylePack,
+  TokenUsage,
+} from "./types.js";
 import { retrieveTopK } from "./retrieve.js";
 
 export interface RecipeGenerateOptions {
@@ -18,6 +23,7 @@ export interface RecipeGenerateResult {
   model: string;
   stub: boolean;
   retrievalIds: string[];
+  usage?: TokenUsage;
 }
 
 /**
@@ -38,7 +44,7 @@ export async function recipeFromSources(
 
   if (options.xaiApiKey) {
     try {
-      const recipe = await grokEditRecipe(
+      const grok = await grokEditRecipe(
         options.xaiApiKey,
         stylePack,
         brief,
@@ -46,10 +52,11 @@ export async function recipeFromSources(
         options.durationSec ?? 12,
       );
       return {
-        recipe,
+        recipe: grok.recipe,
         model: "grok-3-latest",
         stub: false,
         retrievalIds: retrieved.map((c) => c.id),
+        usage: grok.usage,
       };
     } catch {
       /* fall through to stub */
@@ -217,7 +224,8 @@ async function grokEditRecipe(
   brief: GenerationBrief,
   context: string,
   durationSec: number,
-): Promise<EditRecipe> {
+): Promise<{ recipe: EditRecipe; usage: TokenUsage }> {
+  const started = Date.now();
   const system = `You output only valid JSON matching EditRecipe schema 1.0.0 for instagram_reel_1080x1920. durationSec=${durationSec}, width 1080, height 1920, fps 30. Default visual preset soshl-house: cream #EFEAD8, accent #C8F55A, ink #10110E. Prefer HouseKineticCaption (word kinetic, Inter Black + Instrument Serif Italic) and EndCard (logo, name, handle). Also HookTypography, TypewriterLine, BottomCaption. Include visual.grade hints when using soshl-house. Respect style pack video constraints.`;
   const user = JSON.stringify({
     stylePack: pack,
@@ -247,8 +255,21 @@ async function grokEditRecipe(
   }
   const body = (await res.json()) as {
     choices?: Array<{ message?: { content?: string } }>;
+    usage?: {
+      prompt_tokens?: number;
+      completion_tokens?: number;
+    };
   };
   const content = body.choices?.[0]?.message?.content;
   if (!content) throw new Error("empty grok response");
-  return parseEditRecipe(JSON.parse(content));
+  const inputTokens = body.usage?.prompt_tokens ?? 0;
+  const outputTokens = body.usage?.completion_tokens ?? 0;
+  return {
+    recipe: parseEditRecipe(JSON.parse(content)),
+    usage: {
+      inputTokens,
+      outputTokens,
+      latencyMs: Date.now() - started,
+    },
+  };
 }
