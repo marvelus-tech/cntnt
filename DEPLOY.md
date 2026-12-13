@@ -26,18 +26,32 @@ The implementation plan referenced Cloudflare D1 + Vectorize. On Vercel, use:
 
 | Concern | Scaffold (now) | Recommended v1 |
 | --- | --- | --- |
-| Session / users | None (client stub) | **Vercel Postgres** tables `users`, `sessions` |
-| Job metadata | None | Postgres `projects`, `generation_runs` |
-| Vectors | In-memory pseudo-vectors in `@cntnt/pipeline` | **pgvector** extension on Vercel Postgres |
-| Uploaded files | Browser-only read | Vercel Blob + checksum in Postgres |
+| Session / users | Magic-link + `users` row on callback | **Neon Postgres** (`users`, sessions via cookie) |
+| Job metadata | Run history in Blob | Postgres `projects`, `generation_runs` (later) |
+| Vectors | In-memory pseudo-vectors in `@cntnt/pipeline` | **pgvector** on Neon (later) |
+| Uploaded files | Vercel Blob | Blob + checksum in Postgres (later) |
 
-### Postgres bootstrap (when wiring persistence)
+### Neon Postgres (required for API keys, usage, launch billing)
 
-1. Add Vercel Postgres integration; copy `POSTGRES_URL` secrets.
-2. Enable `pgvector` and create tables per `plans/cntnt-harness.plan.md` data model (trim to MVP entities).
-3. Move generate orchestration from the SPA to `api/generate.ts`, storing chunks and embeddings after ingest.
+Do **not** use legacy Vercel Postgres. Connect **Neon** via the Vercel Marketplace.
 
-Until then, `/generate` in the SPA runs the pipeline stub locally for demos; `POST /api/generate` returns `501`.
+**Owner checklist (dashboard, ~15 min):**
+
+1. Vercel → **cntnt** → **Storage** → **Connect Database** → **Neon**.
+2. Link the database to **Production** (and **Preview** if you want staging API keys / usage).
+3. **Environment variables** (Production + Preview as needed):
+
+   | Variable | Required | Notes |
+   | --- | --- | --- |
+   | `POSTGRES_URL` | **Yes** | Pooled connection string for serverless routes. If Neon only adds `DATABASE_URL`, duplicate its pooled value into `POSTGRES_URL`. |
+   | `POSTGRES_URL_NON_POOLING` | Recommended | Direct connection for migrations / `psql`. |
+
+4. Neon **SQL editor** (or `psql "$POSTGRES_URL_NON_POOLING" -f scripts/postgres/001_agent_api.sql`): run `scripts/postgres/001_agent_api.sql`.
+5. Redeploy. Smoke: sign in → `GET /api/auth/keys` → `200`; run `POST /api/generate` → row in `usage_events`.
+
+Local dev: copy `POSTGRES_URL` (and optional `POSTGRES_URL_NON_POOLING`) into `.env` from Vercel **Pull env** or Neon console.
+
+Credits / Stripe wiring is documented in `docs/billing.md` (separate PRs).
 
 ## Magic-link auth
 

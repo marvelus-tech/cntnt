@@ -33,7 +33,7 @@ const RUNS_LIST_API = "/api/runs/_index";
 /** Never surface deploy/SQL hints from the API on a user-facing page. */
 function userFacingKeysError(message: string | undefined): string {
   if (!message?.trim()) return "API keys are temporarily unavailable.";
-  if (/postgres|001_agent_api|vercel postgres/i.test(message)) {
+  if (/postgres|001_agent_api|neon|vercel postgres/i.test(message)) {
     return "API keys are temporarily unavailable.";
   }
   return message;

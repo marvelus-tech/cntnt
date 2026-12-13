@@ -21,8 +21,8 @@
   "dependencies": {
     "@cntnt/edit-recipe": "*",
     "@cntnt/pipeline": "*",
+    "@neondatabase/serverless": "^1.2.2",
     "@vercel/blob": "^2.9.0",
-    "@vercel/postgres": "^0.10.0",
     "mammoth": "^1.13.1",
     "pdf-parse": "^2.4.5"
   },
