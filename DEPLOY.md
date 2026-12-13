@@ -51,7 +51,19 @@ Do **not** use legacy Vercel Postgres. Connect **Neon** via the Vercel Marketpla
 
 Local dev: copy `POSTGRES_URL` (and optional `POSTGRES_URL_NON_POOLING`) into `.env` from Vercel **Pull env** or Neon console.
 
-Credits / Stripe wiring is documented in `docs/billing.md` (separate PRs).
+### Stripe (test mode, credit top-ups)
+
+1. [Stripe Dashboard](https://dashboard.stripe.com/test/products) → **Products** → create one-off prices (or two products):
+   - **Top-up Mini**: $5.00 USD one-time → copy **Price ID** (`price_…`) → `STRIPE_PRICE_TOPUP_MINI`
+   - **Top-up Boost**: $15.00 USD one-time → `STRIPE_PRICE_TOPUP_BOOST`
+2. **Developers → API keys** → **Secret key** (`sk_test_…`) → `STRIPE_SECRET_KEY` (Production + Preview).
+3. **Developers → Webhooks** → add endpoint `https://<your-domain>/api/billing/webhook` → events: `checkout.session.completed` → signing secret → `STRIPE_WEBHOOK_SECRET`.
+4. Local webhook testing: `stripe listen --forward-to localhost:3000/api/billing/webhook` (Stripe CLI) and use the CLI signing secret in `.env`.
+5. Redeploy. Smoke: sign in → `POST /api/billing/checkout` with `{ "sku": "topup_mini" }` → complete Checkout → `GET /api/billing/balance` shows +100 and a `purchase` ledger row.
+
+Checkout success/cancel URLs land on `/settings/billing` (billing UI ships in a later PR). Starter subscription (`$19/mo`, 380 credits on `invoice.paid`) is documented as follow-up in `docs/billing.md`.
+
+Full SKU rules and API shapes: `docs/billing.md`.
 
 ## Magic-link auth
 

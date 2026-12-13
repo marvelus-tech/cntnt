@@ -6,9 +6,18 @@ import {
   handleMagicLink,
   handleSession,
 } from "../_lib/authRoutes.js";
+import { handleBillingCatchAll } from "../_lib/billingRoutes.js";
+
+/** Raw body for Stripe webhook (same lambda as auth; Hobby 12-function cap). */
+export const config = {
+  api: {
+    bodyParser: false,
+  },
+};
 
 /**
- * Auth catch-all: magic-link, callback, session, api keys (Hobby function budget).
+ * Auth catch-all: magic-link, callback, session, api keys, billing (Hobby function budget).
+ * Public /api/billing/* URLs rewrite here — see vercel.json.
  */
 export default async function handler(
   req: VercelRequest,
@@ -29,6 +38,15 @@ export default async function handler(
       return;
     case "keys":
       await handleApiKeys(req, res, segments);
+      return;
+    case "billing":
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      try {
+        await handleBillingCatchAll(req, res, segments.slice(1));
+      } catch (error) {
+        console.error("billing handler failed", error);
+        res.status(500).json({ error: "Billing request failed" });
+      }
       return;
     default:
       res.status(404).json({ error: "Not found" });

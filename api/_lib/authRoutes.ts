@@ -15,6 +15,7 @@ import {
 import { sendMagicLinkViaResend } from "./magicLinkEmail.js";
 import { hasPostgres } from "./postgres.js";
 import { upsertUser } from "./users.js";
+import { parseJsonBody } from "./requestBody.js";
 
 const AUTH_API_PREFIX = "/api/auth";
 
@@ -68,10 +69,8 @@ export async function handleMagicLink(
     return;
   }
 
-  const email =
-    typeof req.body === "object" && req.body && "email" in req.body
-      ? String((req.body as { email?: string }).email ?? "")
-      : "";
+  const body = await parseJsonBody<{ email?: string }>(req);
+  const email = body && "email" in body ? String(body.email ?? "") : "";
 
   if (!email || !email.includes("@")) {
     res.status(400).json({ error: "Valid email required" });
@@ -244,9 +243,10 @@ export async function handleApiKeys(
   }
 
   if (!keyId && req.method === "POST") {
+    const createBody = await parseJsonBody<{ name?: string }>(req);
     const name =
-      typeof req.body === "object" && req.body && "name" in req.body
-        ? String((req.body as { name?: string }).name ?? "")
+      createBody && "name" in createBody
+        ? String(createBody.name ?? "")
         : "default";
     await upsertUser(session.userId, session.email, process.env);
     const created = await createApiKey(session.userId, name, process.env);
