@@ -83,6 +83,8 @@ Routes (Vercel serverless):
 
 In **development**, `POST /api/auth/magic-link` returns `previewLink` in JSON when `AUTH_EMAIL_API_KEY` is unset (non-production). In **production**, configured `AUTH_EMAIL_API_KEY` + `AUTH_EMAIL_FROM` send the link via [Resend](https://resend.com) REST API (`api/_lib/magicLinkEmail.ts`).
 
+**Do not use** `onboarding@resend.dev` (or any `@resend.dev` from address) in production: Resend only delivers those messages to the Resend account owner's email. Other recipients get API **403** and the app returns **502** `Could not send sign-in email`. Verify your own domain in Resend and set `AUTH_EMAIL_FROM` to an address on that domain (e.g. `R33L <hello@cntnt.app>`).
+
 ## xAI Grok
 
 1. Add `XAI_API_KEY` in Vercel (never `VITE_*`).
