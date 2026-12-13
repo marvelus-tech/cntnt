@@ -106,5 +106,9 @@ export async function updateMediaJob(
 }
 
 export function hasModalCredentials(env: NodeJS.ProcessEnv): boolean {
-  return Boolean(env.MODAL_TOKEN_ID && env.MODAL_TOKEN_SECRET);
+  return Boolean(
+    env.MODAL_TOKEN_ID?.trim() &&
+      env.MODAL_TOKEN_SECRET?.trim() &&
+      env.MODAL_RENDER_WEB_URL?.trim(),
+  );
 }

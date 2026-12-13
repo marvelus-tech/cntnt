@@ -2,11 +2,20 @@
  * Trigger Modal render worker when credentials are present.
  * Falls back to local-mock completion in dev/CI.
  */
+export interface ModalRenderTriggerResult {
+  ok: boolean;
+  modalCallId?: string;
+  stub?: boolean;
+  hint?: string;
+  status?: string;
+  outputMp4Url?: string;
+}
+
 export async function triggerModalRender(
   jobId: string,
   recipeJson: string,
   env: NodeJS.ProcessEnv,
-): Promise<{ ok: boolean; modalCallId?: string; stub?: boolean; hint?: string }> {
+): Promise<ModalRenderTriggerResult> {
   const appId = env.MODAL_RENDER_APP_ID ?? "cntnt-render";
   const fnName = env.MODAL_RENDER_FUNCTION ?? "render_recipe";
 
@@ -38,10 +47,35 @@ export async function triggerModalRender(
   });
 
   if (!res.ok) {
-    throw new Error(`Modal trigger failed: ${res.status}`);
+    const text = await res.text().catch(() => "");
+    throw new Error(
+      `Modal trigger failed: ${res.status}${text ? ` ${text.slice(0, 200)}` : ""}`,
+    );
   }
-  const body = (await res.json()) as { callId?: string };
-  return { ok: true, modalCallId: body.callId ?? `modal_${jobId}` };
+  const body = (await res.json()) as {
+    callId?: string;
+    status?: string;
+    outputMp4Url?: string | null;
+    jobId?: string;
+  };
+  const modalCallId = body.callId ?? `modal_${jobId}`;
+  if (body.status === "succeeded" && body.outputMp4Url) {
+    return {
+      ok: true,
+      modalCallId,
+      status: body.status,
+      outputMp4Url: body.outputMp4Url,
+    };
+  }
+  if (body.status === "succeeded") {
+    return {
+      ok: true,
+      modalCallId,
+      status: body.status,
+      hint: "Render finished on Modal but no outputMp4Url; set BLOB_READ_WRITE_TOKEN (and BLOB_ACCESS) on the Modal worker",
+    };
+  }
+  return { ok: true, modalCallId, status: body.status };
 }
 
 export async function mockRenderComplete(

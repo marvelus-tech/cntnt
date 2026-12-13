@@ -3,6 +3,7 @@ import {
   houseBrandColors,
   houseGradeHints,
   parseEditRecipe,
+  parseEditRecipeFromLlm,
   type EditRecipe,
 } from "@cntnt/edit-recipe";
 import type {
@@ -58,8 +59,11 @@ export async function recipeFromSources(
         retrievalIds: retrieved.map((c) => c.id),
         usage: grok.usage,
       };
-    } catch {
-      /* fall through to stub */
+    } catch (err) {
+      const hint = err instanceof Error ? err.message : "recipe parse failed";
+      if (process.env.CNTNT_DEBUG_RECIPE_LLM === "1") {
+        console.warn("recipeFromSources: Grok recipe failed, using stub:", hint);
+      }
     }
   }
 
@@ -226,7 +230,12 @@ async function grokEditRecipe(
   durationSec: number,
 ): Promise<{ recipe: EditRecipe; usage: TokenUsage }> {
   const started = Date.now();
-  const system = `You output only valid JSON matching EditRecipe schema 1.0.0 for instagram_reel_1080x1920. durationSec=${durationSec}, width 1080, height 1920, fps 30. Default visual preset soshl-house: cream #EFEAD8, accent #C8F55A, ink #10110E. Prefer HouseKineticCaption (word kinetic, Inter Black + Instrument Serif Italic) and EndCard (logo, name, handle). Also HookTypography, TypewriterLine, BottomCaption. Include visual.grade hints when using soshl-house. Respect style pack video constraints.`;
+  const system = `You output a single JSON object (no markdown) for EditRecipe schemaVersion "1.0.0".
+Required: exportPreset "instagram_reel_1080x1920", fps 30, durationSec=${durationSec}, width 1080, height 1920,
+textLayers (array, min 1), audio.preset one of reel_hook_v1|podcast_v1|soshl_house_voice_v1|soshl_house_voice_v2.
+All colors MUST be 6-digit hex like #EFEAD8. Layer endSec must be <= durationSec and > startSec.
+Do not set behindSubject true (no maskTrack). visual.preset: soshl-house or legacy.
+Prefer HouseKineticCaption + BottomCaption + EndCard for soshl-house; brand colors cream #EFEAD8, accent #C8F55A, ink #10110E.`;
   const user = JSON.stringify({
     stylePack: pack,
     brief,
@@ -264,8 +273,17 @@ async function grokEditRecipe(
   if (!content) throw new Error("empty grok response");
   const inputTokens = body.usage?.prompt_tokens ?? 0;
   const outputTokens = body.usage?.completion_tokens ?? 0;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(content);
+  } catch {
+    throw new Error("grok recipe response was not valid JSON");
+  }
   return {
-    recipe: parseEditRecipe(JSON.parse(content)),
+    recipe: parseEditRecipeFromLlm(parsed, {
+      stylePackId: pack.id,
+      durationSec,
+    }),
     usage: {
       inputTokens,
       outputTokens,

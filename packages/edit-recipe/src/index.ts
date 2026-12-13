@@ -5,6 +5,12 @@ export {
   houseGradeHints,
 } from "./houseDefaults.js";
 export {
+  coerceLlmEditRecipe,
+  parseEditRecipeFromLlm,
+  unwrapLlmRecipePayload,
+  type ParseLlmRecipeDefaults,
+} from "./llmRecipe.js";
+export {
   editRecipeSchema,
   parseEditRecipe,
   safeParseEditRecipe,
