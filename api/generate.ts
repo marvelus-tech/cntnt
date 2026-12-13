@@ -11,8 +11,25 @@ import type {
 } from "@cntnt/pipeline/types";
 import { appendRun } from "./_lib/runHistory.js";
 import { isApiKeyBearerSecret } from "./_lib/apiKeys.js";
+import {
+  CREDIT_MENU,
+  MIN_CREDITS_PER_GENERATE,
+  InsufficientCreditsError,
+  creditsForGenerateSuccess,
+  ensureWallet,
+  getWalletBalance,
+  isBillingAdmin,
+  spendCredits,
+} from "./_lib/credits.js";
+import { hasPostgres } from "./_lib/postgres.js";
 import { isApiKeyPrincipal, resolvePrincipal } from "./_lib/resolvePrincipal.js";
 import { logUsageEvent } from "./_lib/usage.js";
+
+const BILLING_PATH = "/settings/billing";
+
+function isProduction(env: NodeJS.ProcessEnv): boolean {
+  return env.NODE_ENV === "production";
+}
 
 interface GenerateBody {
   mode?: "caption" | "recipe";
@@ -56,6 +73,15 @@ export default async function handler(
     res.status(401).json({
       error: "Sign in required",
       hint: "Use session cookie or Authorization: Bearer soshl_… (cntnt_… still accepted)",
+    });
+    return;
+  }
+
+  const env = process.env;
+  if (isProduction(env) && !hasPostgres(env)) {
+    res.status(503).json({
+      error: "Billing database required in production",
+      hint: "Configure POSTGRES_URL (Neon) before serving generate",
     });
     return;
   }
@@ -109,6 +135,24 @@ export default async function handler(
   const chunks = ingested.flatMap((doc) => chunkDocument(doc));
   const embedded = await embedChunks(chunks);
 
+  const billingAdmin = isBillingAdmin(principal.email, env);
+  if (hasPostgres(env)) {
+    await ensureWallet(principal.userId, env);
+    if (!billingAdmin) {
+      const balance = await getWalletBalance(principal.userId, env);
+      if (balance < MIN_CREDITS_PER_GENERATE) {
+        res.status(402).json({
+          error: "Insufficient credits",
+          code: "insufficient_credits",
+          balance,
+          required: MIN_CREDITS_PER_GENERATE,
+          buyUrl: BILLING_PATH,
+        });
+        return;
+      }
+    }
+  }
+
   let result;
   try {
     result = await generateInstagramCaption(
@@ -160,6 +204,40 @@ export default async function handler(
       process.env,
     );
 
+    const creditsCharged = creditsForGenerateSuccess({
+      stub: result.stub,
+      usage: result.usage,
+    });
+
+    if (hasPostgres(env) && !billingAdmin && creditsCharged > 0) {
+      try {
+        await spendCredits(
+          {
+            userId: principal.userId,
+            credits: creditsCharged,
+            idempotencyKey: `spend:${result.runId}`,
+            metadata: {
+              runId: result.runId,
+              menu: CREDIT_MENU.studio_generate,
+            },
+          },
+          env,
+        );
+      } catch (e) {
+        if (e instanceof InsufficientCreditsError) {
+          res.status(402).json({
+            error: "Insufficient credits",
+            code: "insufficient_credits",
+            balance: e.balance,
+            required: e.required,
+            buyUrl: BILLING_PATH,
+          });
+          return;
+        }
+        throw e;
+      }
+    }
+
     await logUsageEvent(
       {
         userId: principal.userId,
@@ -170,8 +248,9 @@ export default async function handler(
         latencyMs: result.usage?.latencyMs,
         stub: result.stub,
         source,
+        creditsCharged,
       },
-      process.env,
+      env,
     );
   }
 

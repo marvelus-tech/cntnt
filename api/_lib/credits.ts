@@ -68,6 +68,19 @@ export function isBillingAdmin(
 }
 
 /** Hybrid token formula; tune from xAI invoices. Menu items may use fixed CREDIT_MENU instead. */
+/** Credits to charge after a successful /api/generate (deferred bundle: single studio line). */
+export function creditsForGenerateSuccess(params: {
+  stub: boolean;
+  usage?: TokenUsageLike;
+}): number {
+  if (params.stub) return 0;
+  const u = params.usage;
+  if (u && (u.inputTokens > 0 || u.outputTokens > 0)) {
+    return creditsForUsage(u);
+  }
+  return CREDIT_MENU.studio_generate;
+}
+
 export function creditsForUsage(
   usage: TokenUsageLike,
   opts: { includeRecipeSurcharge?: boolean } = {},
@@ -160,6 +173,18 @@ export async function ensureWallet(
     VALUES (${userId})
     ON CONFLICT (user_id) DO NOTHING
   `;
+}
+
+export async function getWalletBalance(
+  userId: string,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<number> {
+  if (!hasPostgres(env)) return 0;
+  await ensureWallet(userId, env);
+  const { rows } = await sql<{ balance_credits: number }>`
+    SELECT balance_credits FROM credit_wallets WHERE user_id = ${userId} LIMIT 1
+  `;
+  return Number(rows[0]?.balance_credits ?? 0);
 }
 
 export interface GrantCreditsParams {

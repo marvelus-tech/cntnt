@@ -10,6 +10,7 @@ export { retrieveTopK, type ScoredChunk } from "./retrieve.js";
 export {
   generateInstagramCaption,
   enforceInstagramLimit,
+  sumTokenUsage,
 } from "./generate.js";
 export {
   recipeFromSources,

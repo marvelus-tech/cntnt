@@ -6,10 +6,34 @@ import {
   RECIPE_LLM_SURCHARGE_CREDITS,
   STARTER_MONTHLY_CREDITS,
   TOPUP_MINI_CREDITS,
+  creditsForGenerateSuccess,
   creditsForUsage,
   idempotentLedgerResult,
   isBillingAdmin,
 } from "./credits.js";
+
+describe("creditsForGenerateSuccess", () => {
+  it("charges zero on stub runs", () => {
+    assert.equal(creditsForGenerateSuccess({ stub: true }), 0);
+  });
+
+  it("uses menu default when no token usage", () => {
+    assert.equal(
+      creditsForGenerateSuccess({ stub: false }),
+      CREDIT_MENU.studio_generate,
+    );
+  });
+
+  it("uses token formula when usage is present", () => {
+    assert.equal(
+      creditsForGenerateSuccess({
+        stub: false,
+        usage: { inputTokens: 10_000, outputTokens: 20_000 },
+      }),
+      creditsForUsage({ inputTokens: 10_000, outputTokens: 20_000 }),
+    );
+  });
+});
 
 describe("creditsForUsage", () => {
   it("applies floor when token cost is tiny", () => {

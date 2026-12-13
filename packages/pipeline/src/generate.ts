@@ -5,6 +5,7 @@ import type {
   PipelineContext,
   RetrievalSnippet,
   StylePack,
+  TokenUsage,
 } from "./types.js";
 import { retrieveTopK } from "./retrieve.js";
 import { recipeFromSources, type RecipeGenerateOptions } from "./recipe.js";
@@ -91,7 +92,23 @@ export async function generateInstagramCaption(
     retrievalSnippets,
     stub: stub || recipeResult.stub,
     recipe: recipeResult.recipe,
-    usage,
+    usage: sumTokenUsage(usage, recipeResult.usage),
+  };
+}
+
+/** Merge caption + recipe Grok usage for billing and usage_events. */
+export function sumTokenUsage(
+  a?: TokenUsage,
+  b?: TokenUsage,
+): TokenUsage | undefined {
+  if (!a && !b) return undefined;
+  const inputTokens = (a?.inputTokens ?? 0) + (b?.inputTokens ?? 0);
+  const outputTokens = (a?.outputTokens ?? 0) + (b?.outputTokens ?? 0);
+  const latencyMs = (a?.latencyMs ?? 0) + (b?.latencyMs ?? 0);
+  return {
+    inputTokens,
+    outputTokens,
+    ...(latencyMs > 0 ? { latencyMs } : {}),
   };
 }
 

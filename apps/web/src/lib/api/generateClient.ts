@@ -10,6 +10,9 @@ interface GenerateApiResponse {
   retrievalIds: string[];
   retrievalSnippets?: RetrievalSnippet[];
   error?: string;
+  code?: string;
+  balance?: number;
+  buyUrl?: string;
 }
 
 function mapApiToResult(data: GenerateApiResponse): GenerateResult {
@@ -73,13 +76,24 @@ export async function generateViaApi(
       body: JSON.stringify(payload),
       credentials: "include",
     });
-    const data = (await res.json()) as GenerateApiResponse & { error?: string };
+    const data = (await res.json()) as GenerateApiResponse;
     if (!res.ok) {
+      if (res.status === 402 && data.code === "insufficient_credits") {
+        const bal =
+          typeof data.balance === "number" ? ` You have ${data.balance} credits.` : "";
+        const where =
+          data.buyUrl ? ` Open ${data.buyUrl} to buy a pack.` : " Open Settings → Billing to top up.";
+        throw new Error(`Not enough credits for a studio run.${bal}${where}`);
+      }
       throw new Error(data.error ?? "Generation failed. Check connection.");
     }
     return mapApiToResult(data);
   } catch (e) {
     if (import.meta.env.DEV) {
+      const msg = e instanceof Error ? e.message : "";
+      if (msg.startsWith("Not enough credits")) {
+        throw e;
+      }
       return runClientPipeline(files, briefText, stylePack);
     }
     throw e instanceof Error
