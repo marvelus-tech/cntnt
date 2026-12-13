@@ -230,7 +230,7 @@ export async function handleApiKeys(
   if (!hasPostgres(process.env)) {
     res.status(503).json({
       error: "API keys require POSTGRES_URL",
-      hint: "Add Vercel Postgres and run scripts/postgres/001_agent_api.sql",
+      hint: "Connect Neon (Vercel Storage) and run scripts/postgres/001_agent_api.sql",
     });
     return;
   }

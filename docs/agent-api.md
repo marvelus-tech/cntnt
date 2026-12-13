@@ -63,4 +63,10 @@ Token usage is logged per user in Postgres when `POSTGRES_URL` is set.
 
 ## Database bootstrap
 
-Run `scripts/postgres/001_agent_api.sql` on your Vercel Postgres instance before creating keys.
+1. Vercel project → **Storage** → **Connect Database** → **Neon** (Marketplace). Link Production (and Preview if desired).
+2. In **Environment Variables**, ensure **`POSTGRES_URL`** is set to the **pooled** connection string (copy from the Neon integration if Vercel only added `DATABASE_URL`).
+3. Run `scripts/postgres/001_agent_api.sql` in the Neon SQL editor, or:  
+   `psql "$POSTGRES_URL_NON_POOLING" -f scripts/postgres/001_agent_api.sql`
+4. Redeploy. Signed-in `GET /api/auth/keys` should return `200` (not `503`).
+
+Neon replaces deprecated Vercel Postgres; the app uses `@neondatabase/serverless` with `POSTGRES_URL`.

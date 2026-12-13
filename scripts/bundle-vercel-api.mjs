@@ -21,7 +21,7 @@ if (process.env.VERCEL !== "1") {
 
 const EXTERNAL = [
   "@vercel/blob",
-  "@vercel/postgres",
+  "@neondatabase/serverless",
   "buffer",
   "crypto",
   "fs",
