@@ -13,4 +13,13 @@ describe("bundle-vercel-api stub preserves Vercel config", () => {
     assert.match(scriptSource, /vercelConfigStubFromSource/);
     assert.match(scriptSource, /stubBody\(bundleRel, source\)/);
   });
+
+  it("Stripe webhook uses Web Request fetch (not bodyParser config)", () => {
+    const webhookSource = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), "../api/billing/webhook.ts"),
+      "utf8",
+    );
+    assert.match(webhookSource, /async fetch\(request: Request\)/);
+    assert.doesNotMatch(webhookSource, /bodyParser:\s*false/);
+  });
 });

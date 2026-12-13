@@ -82,6 +82,7 @@ export interface CheckoutSessionLike {
   metadata?: Stripe.Metadata | null;
   payment_status?: string | null;
   payment_intent?: string | Stripe.PaymentIntent | null;
+  customer_details?: Stripe.Checkout.Session.CustomerDetails | null;
 }
 
 export function userIdFromCheckoutSession(session: CheckoutSessionLike): string | null {
@@ -132,9 +133,7 @@ export async function fulfillCheckoutSession(
     return { fulfilled: false, reason: "missing_or_invalid_sku" };
   }
 
-  const email =
-    (session as { customer_details?: { email?: string | null } })
-      .customer_details?.email ?? undefined;
+  const email = session.customer_details?.email ?? undefined;
   await upsertUser(userId, email, env);
 
   const result = await deps.grantCredits(
@@ -329,44 +328,10 @@ export async function handleBillingBalance(
   }
 }
 
-export async function handleStripeWebhook(
-  req: VercelRequest,
-  res: VercelResponse,
-): Promise<void> {
-  if (req.method !== "POST") {
-    res.setHeader("Allow", "POST");
-    res.status(405).json({ error: "Method not allowed" });
-    return;
-  }
-
-  if (!hasPostgres(process.env)) {
-    res.status(503).json({ error: "Billing is not configured" });
-    return;
-  }
-
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim();
-  const stripe = stripeClient(process.env);
-  if (!stripe || !webhookSecret) {
-    res.status(503).json({ error: "Stripe webhook is not configured" });
-    return;
-  }
-
-  const sig = req.headers["stripe-signature"];
-  if (!sig || Array.isArray(sig)) {
-    res.status(400).json({ error: "Missing stripe-signature" });
-    return;
-  }
-
-  let event: Stripe.Event;
-  try {
-    const raw = await readStripeWebhookRawBody(req);
-    event = stripe.webhooks.constructEvent(raw, sig, webhookSecret);
-  } catch (err) {
-    console.error("Stripe webhook signature verification failed", err);
-    res.status(400).json({ error: "Invalid webhook signature" });
-    return;
-  }
-
+async function dispatchStripeWebhookEvent(
+  event: Stripe.Event,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<{ status: number; body: Record<string, unknown> }> {
   try {
     if (event.type === "checkout.session.completed") {
       const session = event.data.object as Stripe.Checkout.Session;
@@ -377,8 +342,9 @@ export async function handleStripeWebhook(
           metadata: session.metadata,
           payment_status: session.payment_status,
           payment_intent: session.payment_intent,
+          customer_details: session.customer_details,
         },
-        process.env,
+        env,
       );
       if (!outcome.fulfilled) {
         console.warn("checkout.session.completed not fulfilled", {
@@ -389,11 +355,128 @@ export async function handleStripeWebhook(
     }
   } catch (err) {
     console.error("Stripe webhook handler failed", err);
-    res.status(500).json({ error: "Webhook handler failed" });
+    return { status: 500, body: { error: "Webhook handler failed" } };
+  }
+
+  return { status: 200, body: { received: true } };
+}
+
+function webhookConfigError(
+  env: NodeJS.ProcessEnv,
+): { status: number; body: Record<string, unknown> } | null {
+  if (!hasPostgres(env)) {
+    return { status: 503, body: { error: "Billing is not configured" } };
+  }
+  const webhookSecret = env.STRIPE_WEBHOOK_SECRET?.trim();
+  const stripe = stripeClient(env);
+  if (!stripe || !webhookSecret) {
+    return { status: 503, body: { error: "Stripe webhook is not configured" } };
+  }
+  return null;
+}
+
+async function constructStripeEvent(
+  raw: Buffer,
+  sig: string,
+  env: NodeJS.ProcessEnv,
+): Promise<
+  | { ok: true; event: Stripe.Event }
+  | { ok: false; status: number; body: Record<string, unknown> }
+> {
+  const webhookSecret = env.STRIPE_WEBHOOK_SECRET?.trim();
+  const stripe = stripeClient(env);
+  if (!stripe || !webhookSecret) {
+    return {
+      ok: false,
+      status: 503,
+      body: { error: "Stripe webhook is not configured" },
+    };
+  }
+
+  try {
+    const event = stripe.webhooks.constructEvent(raw, sig, webhookSecret);
+    return { ok: true, event };
+  } catch (err) {
+    console.error("Stripe webhook signature verification failed", err);
+    return {
+      ok: false,
+      status: 400,
+      body: { error: "Invalid webhook signature" },
+    };
+  }
+}
+
+/** Production webhook entry (unparsed body via standard Request). */
+export async function handleStripeWebhookRequest(
+  request: Request,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<Response> {
+  if (request.method !== "POST") {
+    return Response.json(
+      { error: "Method not allowed" },
+      { status: 405, headers: { Allow: "POST" } },
+    );
+  }
+
+  const configErr = webhookConfigError(env);
+  if (configErr) {
+    return Response.json(configErr.body, { status: configErr.status });
+  }
+
+  const sig = request.headers.get("stripe-signature");
+  if (!sig) {
+    return Response.json({ error: "Missing stripe-signature" }, { status: 400 });
+  }
+
+  const raw = Buffer.from(await request.arrayBuffer());
+  const built = await constructStripeEvent(raw, sig, env);
+  if (!built.ok) {
+    return Response.json(built.body, { status: built.status });
+  }
+
+  const outcome = await dispatchStripeWebhookEvent(built.event, env);
+  return Response.json(outcome.body, { status: outcome.status });
+}
+
+export async function handleStripeWebhook(
+  req: VercelRequest,
+  res: VercelResponse,
+): Promise<void> {
+  if (req.method !== "POST") {
+    res.setHeader("Allow", "POST");
+    res.status(405).json({ error: "Method not allowed" });
     return;
   }
 
-  res.status(200).json({ received: true });
+  const configErr = webhookConfigError(process.env);
+  if (configErr) {
+    res.status(configErr.status).json(configErr.body);
+    return;
+  }
+
+  const sig = req.headers["stripe-signature"];
+  if (!sig || Array.isArray(sig)) {
+    res.status(400).json({ error: "Missing stripe-signature" });
+    return;
+  }
+
+  let raw: Buffer;
+  try {
+    raw = await readStripeWebhookRawBody(req);
+  } catch (err) {
+    console.error("Stripe webhook signature verification failed", err);
+    res.status(400).json({ error: "Invalid webhook signature" });
+    return;
+  }
+
+  const built = await constructStripeEvent(raw, sig, process.env);
+  if (!built.ok) {
+    res.status(built.status).json(built.body);
+    return;
+  }
+
+  const outcome = await dispatchStripeWebhookEvent(built.event, process.env);
+  res.status(outcome.status).json(outcome.body);
 }
 
 export async function handleBillingCatchAll(

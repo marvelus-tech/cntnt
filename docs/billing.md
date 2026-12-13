@@ -101,7 +101,7 @@ Returns up to 20 recent ledger rows, newest first.
 
 ### `POST /api/billing/webhook`
 
-Dedicated handler `api/billing/webhook.ts` (`bodyParser: false`, raw body via `raw-body`). Balance and checkout still rewrite to `/api/auth/billing-*` on the Hobby function cap; the webhook is separate so Stripe signature verification gets exact request bytes (optional catch-all auth lambdas did not honor `bodyParser: false` after the API bundle stub).
+Dedicated handler `api/billing/webhook.ts` (Web `Request` / `fetch` handler, raw body via `request.arrayBuffer()`). Standalone Vercel `/api` functions do not apply Next.js `bodyParser: false`; balance and checkout still rewrite to `/api/auth/billing-*` on the Hobby function cap.
 
 - **No session auth.** Raw body + `Stripe-Signature` header.
 - Configure `STRIPE_WEBHOOK_SECRET` from the Stripe endpoint or Stripe CLI (`stripe listen`).
