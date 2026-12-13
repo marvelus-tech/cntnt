@@ -9,6 +9,9 @@ import {
   purchasedTopupMetadata,
 } from "./credits.js";
 import { hasPostgres, sql } from "./postgres.js";
+import { parseJsonBody, readRawBody } from "./requestBody.js";
+
+export { readRawBody };
 
 const BILLING_API_PREFIX = "/api/billing";
 
@@ -160,19 +163,10 @@ function priceIdForSku(
   return env.STRIPE_PRICE_TOPUP_BOOST?.trim() || null;
 }
 
-function parseCheckoutBody(req: VercelRequest): { sku?: string } {
-  const body = req.body;
-  if (body && typeof body === "object" && !Array.isArray(body)) {
-    return body as { sku?: string };
-  }
-  if (typeof body === "string" && body.trim()) {
-    try {
-      return JSON.parse(body) as { sku?: string };
-    } catch {
-      return {};
-    }
-  }
-  return {};
+async function parseCheckoutBody(
+  req: VercelRequest,
+): Promise<{ sku?: string }> {
+  return (await parseJsonBody<{ sku?: string }>(req)) ?? {};
 }
 
 export async function handleBillingCheckout(
@@ -202,7 +196,7 @@ export async function handleBillingCheckout(
     return;
   }
 
-  const { sku: rawSku } = parseCheckoutBody(req);
+  const { sku: rawSku } = await parseCheckoutBody(req);
   const sku = rawSku?.trim();
   if (sku !== TOPUP_SKU_MINI && sku !== TOPUP_SKU_BOOST) {
     res.status(400).json({
@@ -320,25 +314,6 @@ export async function handleBillingBalance(
   }
 }
 
-export async function readRawBody(req: VercelRequest): Promise<Buffer> {
-  if (typeof req.body === "string") {
-    return Buffer.from(req.body, "utf8");
-  }
-  if (Buffer.isBuffer(req.body)) {
-    return req.body;
-  }
-  if (req.body && typeof req.body === "object") {
-    return Buffer.from(JSON.stringify(req.body), "utf8");
-  }
-
-  const chunks: Buffer[] = [];
-  const readable = req as unknown as AsyncIterable<Buffer | string>;
-  for await (const chunk of readable) {
-    chunks.push(typeof chunk === "string" ? Buffer.from(chunk) : chunk);
-  }
-  return Buffer.concat(chunks);
-}
-
 export async function handleStripeWebhook(
   req: VercelRequest,
   res: VercelResponse,
@@ -418,6 +393,9 @@ export async function handleBillingCatchAll(
       return;
     case "balance":
       await handleBillingBalance(req, res);
+      return;
+    case "webhook":
+      await handleStripeWebhook(req, res);
       return;
     default:
       res.status(404).json({ error: "Not found" });

@@ -17,6 +17,10 @@
   },
   "rewrites": [
     {
+      "source": "/api/billing/:path*",
+      "destination": "/api/auth/billing/:path*"
+    },
+    {
       "source": "/api/runs",
       "destination": "/api/runs/_index"
     },
