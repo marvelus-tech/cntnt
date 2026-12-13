@@ -100,7 +100,7 @@ Returns up to 20 recent ledger rows, newest first.
 
 ### `POST /api/billing/webhook`
 
-Handled by the same serverless function as `/api/auth/*` (Vercel Hobby 12-function limit); `vercel.json` rewrites `/api/billing/*` → `/api/auth/billing/*`.
+Handled by the same serverless function as `/api/auth/*` (Vercel Hobby 12-function limit). `vercel.json` rewrites each public billing URL to a single-segment auth path (e.g. `/api/billing/balance` → `/api/auth/billing-balance`) because Vercel matches only one dynamic segment per `api/` handler.
 
 - **No session auth.** Raw body + `Stripe-Signature` header.
 - Configure `STRIPE_WEBHOOK_SECRET` from the Stripe endpoint or Stripe CLI (`stripe listen`).
