@@ -8,6 +8,7 @@ import {
 import type { HousePrepareAsset } from "@cntnt/pipeline/reel/prepare";
 import { prepareHouseReel } from "@cntnt/pipeline/reel/prepare";
 import { persistHouseProjectEdits } from "@cntnt/pipeline/reel/patch";
+import { blobAccess } from "../../_lib/blobAccess.js";
 import { hasBlobToken } from "../../_lib/mediaJobs.js";
 import { updateRun } from "../../_lib/runHistory.js";
 import { resolvePrincipal } from "../../_lib/resolvePrincipal.js";
@@ -191,7 +192,7 @@ async function uploadVoiceWav(
   if (!hasBlobToken(env)) return undefined;
   const path = `house-audio/${userId}/${takeId}_${Date.now()}.wav`;
   const blob = await put(path, wavBytes, {
-    access: "private",
+    access: blobAccess(env),
     contentType: "audio/wav",
     allowOverwrite: true,
   });

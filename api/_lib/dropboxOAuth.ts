@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { get, put } from "@vercel/blob";
+import { blobAccess } from "./blobAccess.js";
 import { hasBlobToken } from "./mediaJobs.js";
 
 const STATE_COOKIE = "cntnt_dropbox_oauth";
@@ -69,7 +70,7 @@ export async function storeDropboxToken(
   const payload = JSON.stringify({ accessToken, savedAt: new Date().toISOString() });
   if (hasBlobToken(env)) {
     await put(`${TOKEN_PREFIX}${userKey}.json`, payload, {
-      access: "private",
+      access: blobAccess(env),
       contentType: "application/json",
       allowOverwrite: true,
     });
@@ -85,7 +86,7 @@ export async function getDropboxToken(
   if (hasBlobToken(env)) {
     try {
       const result = await get(`${TOKEN_PREFIX}${userKey}.json`, {
-        access: "private",
+        access: blobAccess(env),
       });
       if (!result?.stream) return null;
       const text = await new Response(result.stream).text();
