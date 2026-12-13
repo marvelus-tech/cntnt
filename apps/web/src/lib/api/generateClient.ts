@@ -100,7 +100,6 @@ export async function generateViaApi(
     return mapApiToResult(data);
   } catch (e) {
     if (import.meta.env.DEV) {
-      const msg = e instanceof Error ? e.message : "";
       if (e instanceof InsufficientCreditsError) {
         throw e;
       }

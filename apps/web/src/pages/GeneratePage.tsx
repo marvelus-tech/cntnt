@@ -8,7 +8,7 @@ import {
   type StylePack,
 } from "@cntnt/pipeline";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { CaptionStack } from "../components/CaptionStack";
 import { DropboxConnect } from "../components/DropboxConnect";
 import { PromptBar } from "../components/PromptBar";
