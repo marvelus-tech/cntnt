@@ -14,8 +14,23 @@ import {
 } from "./credits.js";
 
 describe("creditsForGenerateSuccess", () => {
-  it("charges zero on stub runs", () => {
+  it("charges zero on offline stub runs with no xAI usage", () => {
     assert.equal(creditsForGenerateSuccess({ stub: true }), 0);
+    assert.equal(
+      creditsForGenerateSuccess({
+        stub: true,
+        usage: { inputTokens: 0, outputTokens: 0 },
+      }),
+      0,
+    );
+  });
+
+  it("charges token usage when stub true but caption hit xAI", () => {
+    const usage = { inputTokens: 400, outputTokens: 60 };
+    assert.equal(
+      creditsForGenerateSuccess({ stub: true, usage }),
+      creditsForUsage(usage),
+    );
   });
 
   it("uses menu default when no token usage", () => {
