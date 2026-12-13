@@ -98,12 +98,15 @@ export function ProfileMenu({
         aria-expanded={open}
         aria-haspopup="menu"
         aria-controls={menuId}
+        aria-label={`Account menu for ${email}`}
         onClick={toggle}
       >
         <span className={styles.avatar} aria-hidden="true">
           {emailInitial(email)}
         </span>
-        <span className="sr-only">Account menu for {email}</span>
+        <span className={styles.identityLabel} title={email}>
+          {email}
+        </span>
       </button>
       {open ? (
         <div

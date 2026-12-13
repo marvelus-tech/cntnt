@@ -4,13 +4,14 @@
 }
 
 .trigger {
-  display: grid;
-  place-items: center;
-  width: 2.25rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: min(16rem, 42vw);
   height: 2.25rem;
-  padding: 0;
+  padding: 0 0.65rem 0 0;
   border: 1px solid var(--border);
-  border-radius: 50%;
+  border-radius: 999px;
   background: var(--bg-elevated);
   cursor: pointer;
   transition: border-color 120ms ease, box-shadow 120ms ease;
@@ -33,11 +34,35 @@
 }
 
 .avatar {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  margin: -1px 0 -1px -1px;
+  border-radius: 50%;
   font-size: 0.8125rem;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--ink);
   user-select: none;
+}
+
+.identityLabel {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rootHome .identityLabel {
+  color: #fff;
+  text-shadow: 0 1px 8px rgb(0 20 80 / 25%);
 }
 
 .rootHome .avatar {
