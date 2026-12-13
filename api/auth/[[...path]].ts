@@ -16,8 +16,8 @@ export const config = {
 };
 
 /**
- * Auth catch-all: magic-link, callback, session, api keys, billing (Hobby function budget).
- * Public /api/billing/* URLs rewrite here — see vercel.json.
+ * Auth optional catch-all (Vercel: `[...path]` matches only one segment; billing and
+ * DELETE /api/auth/keys/:id need two). magic-link, session, keys, billing — see vercel.json.
  */
 export default async function handler(
   req: VercelRequest,
