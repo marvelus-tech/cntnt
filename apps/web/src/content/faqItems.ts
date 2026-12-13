@@ -5,15 +5,17 @@ export interface FaqItem {
   body: string[];
 }
 
+import { PRODUCT_DISPLAY_NAME } from "../lib/brand";
+
 export const FAQ_INTRO =
-  "Quick answers about dropping your media into Studio, getting a styled reel with captions, and exporting to post. No jargon, just how Soshl works today.";
+  `Quick answers about dropping your media into Studio, getting a styled reel with captions, and exporting to post. No jargon, just how ${PRODUCT_DISPLAY_NAME} works today.`;
 
 export const FAQ_ITEMS: FaqItem[] = [
   {
-    id: "what-is-soshl",
-    title: "What is Soshl?",
+    id: "what-is-r33l",
+    title: `What is ${PRODUCT_DISPLAY_NAME}?`,
     body: [
-      "Soshl is a social video studio. You add clips, stills, voiceover or soundtrack, plus a short brief. We generate an edit recipe with on-brand captions and timing you can preview in the browser.",
+      `${PRODUCT_DISPLAY_NAME} is a social video studio. You add clips, stills, voiceover or soundtrack, plus a short brief. We generate an edit recipe with on-brand captions and timing you can preview in the browser.`,
       "When you are happy with it, export a vertical MP4 for Instagram and similar feeds. Your uploads and brief stay the source of truth for each run.",
     ],
   },

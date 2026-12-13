@@ -52,7 +52,7 @@ describe("HouseReelProject golden fixture", () => {
       audio: { preset: "reel_hook_v1" },
     });
     assert.equal(recipe.renderPreset, "soshl-house");
-    assert.equal(recipe.houseProject?.brand.name, "Soshl");
+    assert.equal(recipe.houseProject?.brand.name, "R33L");
   });
 
   it("builds default B-roll ffmpeg grade filter", () => {

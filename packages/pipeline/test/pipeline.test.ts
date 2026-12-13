@@ -11,7 +11,7 @@ import {
 
 const stylePack: StylePack = {
   id: "soshl-house-default",
-  name: "Soshl house",
+  name: "R33L house",
   locale: "en-AU",
   voice: {
     tone: ["direct", "warm"],
@@ -23,7 +23,7 @@ const stylePack: StylePack = {
   },
   video: {
     visualPreset: "soshl-house",
-    defaultBrand: { name: "Soshl", handle: "@soshl" },
+    defaultBrand: { name: "R33L", handle: "@r33l" },
   },
   banned: ["game-changer", "unlock"],
 };

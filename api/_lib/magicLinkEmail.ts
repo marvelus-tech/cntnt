@@ -1,5 +1,7 @@
 /** Resend REST API — no SDK dep. See https://resend.com/docs/api-reference/emails/send-email */
 
+import { PRODUCT_DISPLAY_NAME } from "./brand.js";
+
 const RESEND_API = "https://api.resend.com/emails";
 
 export type ResendSendResult = { ok: true } | { ok: false; status: number };
@@ -24,13 +26,13 @@ export async function sendMagicLinkViaResend(
     body: JSON.stringify({
       from: params.from,
       to: [params.to],
-      subject: "Your Soshl sign-in link",
+      subject: `Your ${PRODUCT_DISPLAY_NAME} sign-in link`,
       html: [
-        "<p>Click the link below to sign in to Soshl. It expires in 20 minutes.</p>",
+        `<p>Click the link below to sign in to ${PRODUCT_DISPLAY_NAME}. It expires in 20 minutes.</p>`,
         `<p><a href="${safeLink}">Sign in</a></p>`,
         `<p style="color:#666;font-size:14px">If you did not request this, you can ignore this email.</p>`,
       ].join(""),
-      text: `Sign in to Soshl (expires in 20 minutes):\n\n${params.link}\n`,
+      text: `Sign in to ${PRODUCT_DISPLAY_NAME} (expires in 20 minutes):\n\n${params.link}\n`,
     }),
   });
   if (res.ok) return { ok: true };

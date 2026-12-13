@@ -1,4 +1,4 @@
-# Soshl house style (default reel spec)
+# R33L house style (default reel spec)
 
 Canonical pipeline reference: [reel-house-reference.md](./reel-house-reference.md) (full build prompt, ffmpeg/Pillow reference reel). Product vision: [project-context.md](./project-context.md).
 

@@ -1,4 +1,4 @@
-# Deploying Soshl on Vercel
+# Deploying R33L on Vercel
 
 Primary target is **Vercel** (not Cloudflare). MVP UI is **Instagram captions only**; auth is **magic-link email**.
 

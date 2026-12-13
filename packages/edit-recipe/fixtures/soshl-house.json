@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "id": "fixture-soshl-house",
-  "title": "Soshl house default reel",
+  "title": "R33L house default reel",
   "exportPreset": "instagram_reel_1080x1920",
   "fps": 30,
   "durationSec": 12,
@@ -55,8 +55,8 @@
       "startSec": 10,
       "endSec": 12,
       "props": {
-        "brandName": "Soshl",
-        "handle": "@soshl",
+        "brandName": "R33L",
+        "handle": "@r33l",
         "textColor": "#EFEAD8",
         "accentColor": "#C8F55A",
         "inkColor": "#10110E"

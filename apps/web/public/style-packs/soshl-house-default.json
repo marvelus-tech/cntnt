@@ -1,6 +1,6 @@
 {
   "id": "soshl-house-default",
-  "name": "Soshl house (default reel)",
+  "name": "R33L house (default reel)",
   "locale": "en-AU",
   "voice": {
     "tone": ["direct", "warm", "credible"],
@@ -30,8 +30,8 @@
     "audioPreset": "reel_hook_v1",
     "maxDurationSec": 90,
     "defaultBrand": {
-      "name": "Soshl",
-      "handle": "@soshl"
+      "name": "R33L",
+      "handle": "@r33l"
     }
   },
   "banned": [

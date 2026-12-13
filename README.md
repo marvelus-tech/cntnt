@@ -1,4 +1,4 @@
-# Soshl
+# R33L
 
 Harness + SPA for on-brand Instagram captions and short-form **EditRecipe** video (Remotion preview, Modal MP4 render).
 

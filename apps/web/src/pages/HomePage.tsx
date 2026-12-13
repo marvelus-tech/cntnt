@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { FaqAccordion } from "../components/FaqAccordion";
 import { FAQ_INTRO, FAQ_ITEMS } from "../content/faqItems";
+import { PRODUCT_DISPLAY_NAME } from "../lib/brand";
 import styles from "./HomePage.module.css";
 
 const PHONE_BEAT_MS = 4_500;
@@ -221,7 +222,7 @@ export function HomePage() {
             </h1>
             <p className={styles.heroLead}>
               Bring clips, stills, voiceover, or soundtrack, plus a short brief.
-              Soshl edits and captions a reel you can preview and export.
+              {PRODUCT_DISPLAY_NAME} edits and captions a reel you can preview and export.
             </p>
             <div className={styles.heroActions}>
               <Link className={styles.heroCta} to="/generate">
@@ -335,7 +336,7 @@ export function HomePage() {
             </div>
           </div>
           <p className={styles.heroSocial}>
-            10k+ creators ship Reels weekly with Soshl
+            10k+ creators ship Reels weekly with {PRODUCT_DISPLAY_NAME}
           </p>
         </footer>
       </section>

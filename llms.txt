@@ -1,4 +1,4 @@
-# Soshl
+# R33L
 
 > Social content harness: Instagram captions from uploaded sources, optional Reel export, magic-link auth, and signed-in run history.
 > Repo: marvelus-tech/cntnt (package scope `@cntnt/*`).
@@ -14,7 +14,7 @@
 - README.md — local dev
 - DEPLOY.md — Vercel, secrets, Blob/Postgres path
 - docs/reel-house-reference.md — canonical house reel build reference (energy cuts, grade, EDL)
-- docs/soshl-house-style-reel-spec.md — default Soshl house style summary
+- docs/soshl-house-style-reel-spec.md — default R33L house style summary
 - .env.example — server-side secrets (no VITE_* for keys)
 
 ## Routes (SPA — register in apps/web/src/routes.tsx)

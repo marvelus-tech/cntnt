@@ -1,5 +1,6 @@
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { useAppSession } from "../hooks/useAppSession";
+import { PRODUCT_DISPLAY_NAME } from "../lib/brand";
 import styles from "./AppShell.module.css";
 import { ProfileMenu } from "./ProfileMenu";
 import { SiteFooter } from "./SiteFooter";
@@ -72,7 +73,7 @@ export function AppShell() {
         <header className={`${styles.header} ${styles.headerHome}`}>
           <div className={styles.navHomeStart} aria-hidden="true" />
           <Link to="/" className={styles.wordmarkHome}>
-            soshl
+            {PRODUCT_DISPLAY_NAME}
           </Link>
           <nav className={styles.navHomeEnd} aria-label="Account">
             <AccountNav
@@ -87,7 +88,7 @@ export function AppShell() {
       ) : (
         <header className={styles.header}>
           <Link to="/" className={styles.wordmark}>
-            Soshl
+            {PRODUCT_DISPLAY_NAME}
           </Link>
           <nav className={styles.nav} aria-label="Account">
             <AccountNav

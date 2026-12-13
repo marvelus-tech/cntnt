@@ -111,9 +111,9 @@ function buildOfflineCaption(
 
 function buildHashtags(pack: StylePack): string {
   if (pack.platformRules.instagram.hashtagPolicy === "minimal") {
-    return "#soshl #instagram";
+    return "#r33l #instagram";
   }
-  return "#soshl #content #instagram";
+  return "#r33l #content #instagram";
 }
 
 async function grokInstagramCaption(
