@@ -85,6 +85,8 @@ In **development**, `POST /api/auth/magic-link` returns `previewLink` in JSON wh
 
 **Do not use** `onboarding@resend.dev` (or any `@resend.dev` from address) in production: Resend only delivers those messages to the Resend account owner's email. Other recipients get API **403** and the app returns **502** `Could not send sign-in email`. Verify your own domain in Resend and set `AUTH_EMAIL_FROM` to an address on that domain (e.g. `R33L <hello@cntnt.app>`).
 
+The Resend **inbox display name** always comes from `PRODUCT_DISPLAY_NAME` (`R33L`); `AUTH_EMAIL_FROM` only supplies the verified mailbox (plain `auth@your.domain` or `R33L <auth@your.domain>` are both fine).
+
 ## xAI Grok
 
 1. Add `XAI_API_KEY` in Vercel (never `VITE_*`).

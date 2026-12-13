@@ -4,6 +4,20 @@ import { PRODUCT_DISPLAY_NAME } from "./brand.js";
 
 const RESEND_API = "https://api.resend.com/emails";
 
+/** Address from `AUTH_EMAIL_FROM` (`Name <a@b>` or plain `a@b`). */
+export function authEmailAddressFromEnv(rawFrom: string): string {
+  const trimmed = rawFrom.trim();
+  const angle = trimmed.match(/^[^<]*<([^>]+)>$/);
+  return (angle ? angle[1] : trimmed).trim();
+}
+
+/** Resend inbox display name always matches product brand; address stays on verified domain. */
+export function magicLinkResendFrom(rawFrom: string): string {
+  const email = authEmailAddressFromEnv(rawFrom);
+  if (!email.includes("@")) return rawFrom.trim();
+  return `${PRODUCT_DISPLAY_NAME} <${email}>`;
+}
+
 export type ResendSendResult =
   | { ok: true }
   | { ok: false; status: number; message?: string };
@@ -26,7 +40,7 @@ export async function sendMagicLinkViaResend(
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      from: params.from,
+      from: magicLinkResendFrom(params.from),
       to: [params.to],
       subject: `Your ${PRODUCT_DISPLAY_NAME} sign-in link`,
       html: [

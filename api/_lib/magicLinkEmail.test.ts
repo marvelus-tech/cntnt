@@ -1,6 +1,25 @@
 import { describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
-import { sendMagicLinkViaResend } from "./magicLinkEmail.js";
+import {
+  magicLinkResendFrom,
+  sendMagicLinkViaResend,
+} from "./magicLinkEmail.js";
+
+describe("magicLinkResendFrom", () => {
+  it("rewrites legacy Soshl display name to R33L", () => {
+    assert.equal(
+      magicLinkResendFrom("Soshl <auth@info.enpassant.cam>"),
+      "R33L <auth@info.enpassant.cam>",
+    );
+  });
+
+  it("adds R33L when env is bare email", () => {
+    assert.equal(
+      magicLinkResendFrom("auth@info.enpassant.cam"),
+      "R33L <auth@info.enpassant.cam>",
+    );
+  });
+});
 
 describe("sendMagicLinkViaResend", () => {
   it("POSTs to Resend with bearer key and recipient", async () => {
@@ -30,6 +49,23 @@ describe("sendMagicLinkViaResend", () => {
     assert.match(body.subject, /R33L sign-in link/);
     assert.deepEqual(body.to, ["User@Example.com"]);
     assert.match(body.html, /callback\?token=abc/);
+  });
+
+  it("forces R33L from when env still says Soshl", async () => {
+    const calls: { init?: RequestInit }[] = [];
+    const fetchFn = mock.fn(async (_url, init?: RequestInit) => {
+      calls.push({ init });
+      return new Response(JSON.stringify({ id: "email_1" }), { status: 200 });
+    });
+    await sendMagicLinkViaResend({
+      to: "a@b.com",
+      link: "https://example.com/l",
+      from: "Soshl <auth@info.enpassant.cam>",
+      apiKey: "re_test_key",
+      fetchFn: fetchFn as unknown as typeof fetch,
+    });
+    const body = JSON.parse(String(calls[0]?.init?.body));
+    assert.equal(body.from, "R33L <auth@info.enpassant.cam>");
   });
 
   it("returns failure status when Resend errors", async () => {
