@@ -78,11 +78,12 @@ export function creditsForGenerateSuccess(params: {
   stub: boolean;
   usage?: TokenUsageLike;
 }): number {
-  if (params.stub) return 0;
   const u = params.usage;
+  // Live xAI calls accrue usage even when recipe path stubs (overall stub: true).
   if (u && (u.inputTokens > 0 || u.outputTokens > 0)) {
     return creditsForUsage(u);
   }
+  if (params.stub) return 0;
   return CREDIT_MENU.studio_generate;
 }
 
