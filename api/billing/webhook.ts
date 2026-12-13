@@ -1,21 +1,11 @@
-import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { handleStripeWebhook } from "../_lib/billingRoutes.js";
+import { handleStripeWebhookRequest } from "../_lib/billingRoutes.js";
 
 /**
- * Dedicated Stripe webhook lambda (not the auth catch-all).
- * Vercel does not reliably apply `bodyParser: false` on optional catch-all routes
- * after api bundle stubs; this static entry keeps the raw body for signature verification.
+ * Stripe webhook on the Web Request API so the body stays unparsed (Vercel standalone
+ * /api functions do not honor Next.js `export const config.api.bodyParser`).
  */
-export const config = {
-  api: {
-    bodyParser: false,
+export default {
+  async fetch(request: Request): Promise<Response> {
+    return handleStripeWebhookRequest(request);
   },
 };
-
-export default async function handler(
-  req: VercelRequest,
-  res: VercelResponse,
-): Promise<void> {
-  res.setHeader("Content-Type", "application/json; charset=utf-8");
-  await handleStripeWebhook(req, res);
-}

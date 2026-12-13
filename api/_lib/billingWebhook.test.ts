@@ -5,6 +5,7 @@ import {
   TOPUP_SKU_MINI,
   creditsForTopupSku,
   fulfillCheckoutSession,
+  handleStripeWebhookRequest,
   skuFromCheckoutSession,
   stripeCheckoutIdempotencyKey,
   userIdFromCheckoutSession,
@@ -25,6 +26,34 @@ const FIXTURE_BOOST = {
   metadata: { userId: "user_fixture_02", sku: TOPUP_SKU_BOOST },
   payment_status: "paid",
 } as const;
+
+describe("handleStripeWebhookRequest", () => {
+  it("rejects non-POST", async () => {
+    const res = await handleStripeWebhookRequest(
+      new Request("https://example.test/api/billing/webhook", { method: "GET" }),
+      {} as NodeJS.ProcessEnv,
+    );
+    assert.equal(res.status, 405);
+  });
+
+  it("requires stripe-signature on POST", async () => {
+    const res = await handleStripeWebhookRequest(
+      new Request("https://example.test/api/billing/webhook", {
+        method: "POST",
+        body: "{}",
+        headers: { "content-type": "application/json" },
+      }),
+      {
+        POSTGRES_URL: "postgres://local/test",
+        STRIPE_SECRET_KEY: "sk_test_x",
+        STRIPE_WEBHOOK_SECRET: "whsec_test",
+      },
+    );
+    assert.equal(res.status, 400);
+    const json = (await res.json()) as { error?: string };
+    assert.equal(json.error, "Missing stripe-signature");
+  });
+});
 
 describe("creditsForTopupSku", () => {
   it("maps locked R33L home SKUs", () => {
