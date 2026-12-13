@@ -7,6 +7,8 @@ interface InstagramOutputCardProps {
   stub: boolean;
   onCopyReady?: (focusCopy: () => void) => void;
   successPulse?: boolean;
+  /** Tighter layout for Studio results mode */
+  compact?: boolean;
 }
 
 export function InstagramOutputCard({
@@ -14,6 +16,7 @@ export function InstagramOutputCard({
   stub,
   onCopyReady,
   successPulse,
+  compact,
 }: InstagramOutputCardProps) {
   const [copied, setCopied] = useState(false);
   const copyBtnRef = useRef<HTMLButtonElement>(null);
@@ -37,7 +40,11 @@ export function InstagramOutputCard({
 
   return (
     <article
-      className={[styles.card, successPulse ? styles.cardSuccess : ""]
+      className={[
+        styles.card,
+        compact ? styles.cardCompact : "",
+        successPulse ? styles.cardSuccess : "",
+      ]
         .filter(Boolean)
         .join(" ")}
     >

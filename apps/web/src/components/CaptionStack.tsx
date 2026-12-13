@@ -13,6 +13,8 @@ interface CaptionStackProps {
   onRegenerate?: () => void;
   onCopyReady?: (focusCopy: () => void) => void;
   className?: string;
+  compact?: boolean;
+  hideRegenerate?: boolean;
 }
 
 export function CaptionStack({
@@ -25,8 +27,12 @@ export function CaptionStack({
   onRegenerate,
   onCopyReady,
   className,
+  compact,
+  hideRegenerate,
 }: CaptionStackProps) {
-  const rootClass = [styles.stack, className].filter(Boolean).join(" ");
+  const rootClass = [styles.stack, compact ? styles.stackCompact : "", className]
+    .filter(Boolean)
+    .join(" ");
 
   if (busy && !result) {
     return (
@@ -105,10 +111,11 @@ export function CaptionStack({
             stub={result.stub}
             onCopyReady={onCopyReady}
             successPulse
+            compact={compact}
           />
         ) : null}
       </div>
-      {onRegenerate ? (
+      {onRegenerate && !hideRegenerate ? (
         <button
           type="button"
           className={styles.regenBtn}

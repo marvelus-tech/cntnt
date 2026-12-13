@@ -55,6 +55,8 @@ const BRIEF_EXAMPLES = [
 
 const MAX_CAPTION_VARIANTS = 3;
 
+type StudioPhase = "drafting" | "results";
+
 function computeActiveStep(
   files: File[],
   brief: string,
@@ -81,6 +83,7 @@ export function GeneratePage() {
   const [busy, setBusy] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
   const [stylePack, setStylePack] = useState<StylePack | null>(null);
+  const [studioPhase, setStudioPhase] = useState<StudioPhase>("drafting");
   const [mobileStep, setMobileStep] = useState<StudioStep>(1);
   const [exampleIdx, setExampleIdx] = useState(0);
   const [draftBanner, setDraftBanner] = useState<{
@@ -116,6 +119,7 @@ export function GeneratePage() {
     const stepParam = searchParams.get("step");
     if (stepParam === "4") {
       setMobileStep(4);
+      setStudioPhase("results");
     }
     if (window.location.hash === "#reel") {
       window.setTimeout(() => {
@@ -162,6 +166,7 @@ export function GeneratePage() {
         setCaptionVariants([data.run.caption]);
         setVariantIndex(0);
         setMobileStep(data.run.recipe ? 4 : 3);
+        setStudioPhase("results");
       } catch {
         /* ignore */
       }
@@ -360,6 +365,7 @@ export function GeneratePage() {
         setRegenerating(true);
       } else {
         setBusy(true);
+        setStudioPhase("results");
         setMobileStep(3);
       }
       try {
@@ -411,7 +417,18 @@ export function GeneratePage() {
     await runGenerate(true);
   }
 
+  function backToEdit() {
+    setStudioPhase("drafting");
+    setMobileStep(1);
+    const next = new URLSearchParams(searchParams);
+    next.delete("step");
+    setSearchParams(next, { replace: true });
+  }
+
   function goToStep(step: StudioStep) {
+    if (step >= 3) {
+      setStudioPhase("results");
+    }
     setMobileStep(step);
     const next = new URLSearchParams(searchParams);
     if (step === 4) {
@@ -434,6 +451,8 @@ export function GeneratePage() {
     if (draft.meta.result) {
       setResult(draft.meta.result);
       setCaptionVariants(draft.meta.result.outputs);
+      setStudioPhase("results");
+      setMobileStep(draft.meta.result.recipe ? 4 : 3);
     }
     setDraftBanner(null);
   }
@@ -454,8 +473,17 @@ export function GeneratePage() {
     });
   }
 
+  const inResults = studioPhase === "results";
+
   const reelMobileClass =
-    mobileStep === 4 ? styles.reelShowMobile : styles.reelHideMobile;
+    inResults || mobileStep === 4
+      ? styles.reelShowMobile
+      : styles.reelHideMobile;
+
+  const captionMobileHidden =
+    !inResults && (mobileStep === 2 || mobileStep === 4)
+      ? styles.captionHideMobile
+      : undefined;
 
   const displayResult =
     result && captionVariants.length
@@ -502,31 +530,61 @@ export function GeneratePage() {
           ) : null}
         </div>
 
-        <header className={styles.pageHead}>
-          <h1 className={styles.title}>Studio</h1>
-          <p className={styles.sub}>
-            {coachVisible
-              ? "Turn your media into a house-style reel."
-              : "Add clips, stills, or audio, set your brief, preview the edit, and export MP4 when you approve."}
-          </p>
+        <header
+          className={`${styles.pageHead} ${inResults ? styles.pageHeadCompact : ""}`}
+        >
+          {inResults ? (
+            <div className={styles.resultsToolbar}>
+              <button
+                type="button"
+                className={styles.backToEditBtn}
+                onClick={backToEdit}
+              >
+                Back to edit
+              </button>
+              <h1 className={styles.resultsTitle}>Studio</h1>
+              <button
+                type="button"
+                className={styles.resultsRegenBtn}
+                disabled={!result || busy || regenerating}
+                onClick={() => void onRegenerate()}
+              >
+                {regenerating ? "Regenerating…" : "Regenerate"}
+              </button>
+            </div>
+          ) : (
+            <>
+              <h1 className={styles.title}>Studio</h1>
+              <p className={styles.sub}>
+                {coachVisible
+                  ? "Turn your media into a house-style reel."
+                  : "Add clips, stills, or audio, set your brief, preview the edit, and export MP4 when you approve."}
+              </p>
+            </>
+          )}
         </header>
 
-        <div className={styles.mobileWorkflowNav}>
-          <StudioProgress
-            mobileStep={mobileStep}
-            onMobileStepChange={goToStep}
-            canAdvanceFromStep1={files.length > 0}
-            hasResult={Boolean(result)}
-          />
-        </div>
+        {!inResults ? (
+          <div className={styles.mobileWorkflowNav}>
+            <StudioProgress
+              mobileStep={mobileStep}
+              onMobileStepChange={goToStep}
+              canAdvanceFromStep1={files.length > 0}
+              hasResult={Boolean(result)}
+            />
+          </div>
+        ) : null}
 
         {coachVisible ? (
           <StudioCoachMark onDismiss={dismissCoach} />
         ) : null}
 
-        <div className={styles.workspace}>
+        <div
+          className={`${styles.workspace} ${inResults ? styles.workspaceResults : ""}`}
+        >
           <section
-            className={`${styles.panelCompose} ${styles.columnSources} ${mobileStep !== 1 ? styles.hideMobile : ""}`}
+            className={`${styles.panelCompose} ${styles.columnSources} ${inResults ? styles.composeHidden : ""} ${!inResults && mobileStep !== 1 ? styles.hideMobile : ""}`}
+            aria-hidden={inResults}
           >
             <h2 id="sources-heading" className="sr-only">
               Sources
@@ -552,18 +610,26 @@ export function GeneratePage() {
           </section>
 
           <section
-            className={`${styles.panelPreview} ${styles.columnOutput} ${mobileStep === 1 ? styles.hideMobile : ""}`}
+            className={`${styles.panelPreview} ${styles.columnOutput} ${inResults ? styles.panelResults : ""} ${!inResults && mobileStep === 1 ? styles.hideMobile : ""}`}
             aria-labelledby="studio-preview-heading"
           >
-            <h2 className={styles.previewHeadingRow} id="studio-preview-heading">
-              <StudioStepChip
-                step={3}
-                label="Preview"
-                status={getStepChipStatus(3, activeStep, reelState)}
-                mono
-              />
-            </h2>
-            <div className={styles.previewBody}>
+            {!inResults ? (
+              <h2 className={styles.previewHeadingRow} id="studio-preview-heading">
+                <StudioStepChip
+                  step={3}
+                  label="Preview"
+                  status={getStepChipStatus(3, activeStep, reelState)}
+                  mono
+                />
+              </h2>
+            ) : (
+              <h2 className="sr-only" id="studio-preview-heading">
+                Preview and export
+              </h2>
+            )}
+            <div
+              className={`${styles.previewBody} ${inResults ? styles.previewBodyResults : ""}`}
+            >
               <div className={styles.previewMain}>
                 <div
                   className={`${styles.floatCard} ${styles.angleCard} ${mobileStep === 2 ? styles.angleShowMobile : styles.angleHideMobile}`}
@@ -586,16 +652,16 @@ export function GeneratePage() {
                   activeVariantIndex={variantIndex}
                   onSelectVariant={setVariantIndex}
                   onRegenerate={
-                    result && !busy ? () => void onRegenerate() : undefined
+                    result && !busy && !inResults
+                      ? () => void onRegenerate()
+                      : undefined
                   }
                   onCopyReady={(focusCopy) => {
                     copyFocusRef.current = focusCopy;
                   }}
-                  className={
-                    mobileStep === 2 || mobileStep === 4
-                      ? styles.captionHideMobile
-                      : undefined
-                  }
+                  className={captionMobileHidden}
+                  compact={inResults}
+                  hideRegenerate={inResults}
                 />
               </div>
 
@@ -635,7 +701,7 @@ export function GeneratePage() {
           </div>
         ) : null}
 
-        {mobileStep !== 1 ? (
+        {!inResults && mobileStep !== 1 ? (
           <footer className={styles.footer}>
             <PromptBar
               id="studio-brief-footer"

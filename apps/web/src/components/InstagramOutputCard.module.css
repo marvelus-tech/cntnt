@@ -6,6 +6,29 @@
   box-shadow: var(--shadow-float);
 }
 
+.cardCompact {
+  padding: 0.65rem 0.75rem;
+  box-shadow: none;
+  border-color: rgb(18 17 16 / 10%);
+}
+
+.cardCompact .head {
+  margin-bottom: 0.45rem;
+}
+
+.cardCompact .platform {
+  font-size: 0.8125rem;
+}
+
+.cardCompact .caption {
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.cardCompact .offlineNote {
+  margin-bottom: 0.45rem;
+}
+
 .head {
   display: flex;
   align-items: flex-start;
