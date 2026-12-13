@@ -17,8 +17,16 @@
   },
   "rewrites": [
     {
-      "source": "/api/billing/:path*",
-      "destination": "/api/auth/billing/:path*"
+      "source": "/api/billing/balance",
+      "destination": "/api/auth/billing-balance"
+    },
+    {
+      "source": "/api/billing/checkout",
+      "destination": "/api/auth/billing-checkout"
+    },
+    {
+      "source": "/api/billing/webhook",
+      "destination": "/api/auth/billing-webhook"
     },
     {
       "source": "/api/runs",
