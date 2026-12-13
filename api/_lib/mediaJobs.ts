@@ -4,6 +4,7 @@ import type {
   HouseRenderSection,
 } from "@cntnt/edit-recipe";
 import { get, put } from "@vercel/blob";
+import { blobAccess } from "./blobAccess.js";
 
 export type MediaJobStatus =
   | "draft"
@@ -39,7 +40,7 @@ export function hasBlobToken(env: NodeJS.ProcessEnv): boolean {
 
 async function readJobFromBlob(id: string): Promise<MediaJob | undefined> {
   try {
-    const result = await get(jobBlobPath(id), { access: "private" });
+    const result = await get(jobBlobPath(id), { access: blobAccess() });
     if (!result?.stream) return undefined;
     const text = await new Response(result.stream).text();
     return JSON.parse(text) as MediaJob;
@@ -51,7 +52,7 @@ async function readJobFromBlob(id: string): Promise<MediaJob | undefined> {
 async function writeJob(job: MediaJob, env: NodeJS.ProcessEnv): Promise<MediaJob> {
   if (hasBlobToken(env)) {
     await put(jobBlobPath(job.id), JSON.stringify(job), {
-      access: "private",
+      access: blobAccess(env),
       contentType: "application/json",
       allowOverwrite: true,
     });

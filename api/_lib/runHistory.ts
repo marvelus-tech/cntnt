@@ -1,5 +1,6 @@
 import { get, put } from "@vercel/blob";
 import type { EditRecipe } from "@cntnt/edit-recipe";
+import { blobAccess } from "./blobAccess.js";
 import { hasBlobToken } from "./mediaJobs.js";
 export interface RunOwner {
   userId: string;
@@ -36,7 +37,7 @@ function runPath(userId: string, runId: string): string {
 
 async function readJson<T>(pathname: string): Promise<T | undefined> {
   try {
-    const result = await get(pathname, { access: "private" });
+    const result = await get(pathname, { access: blobAccess() });
     if (!result?.stream) return undefined;
     const text = await new Response(result.stream).text();
     return JSON.parse(text) as T;
@@ -48,7 +49,7 @@ async function readJson<T>(pathname: string): Promise<T | undefined> {
 async function writeJson(pathname: string, data: unknown, env: NodeJS.ProcessEnv) {
   if (hasBlobToken(env)) {
     await put(pathname, JSON.stringify(data), {
-      access: "private",
+      access: blobAccess(env),
       contentType: "application/json",
       allowOverwrite: true,
     });
