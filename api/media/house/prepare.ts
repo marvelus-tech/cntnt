@@ -172,6 +172,7 @@ export default async function handler(
         wordCount: t.words.length,
       })),
       stubPipeline: prepared.stubPipeline,
+      reelTrimmedToTarget: prepared.reelTrimmedToTarget ?? false,
       audioReports: prepared.houseProject.sources.voice
         .filter((v) => v.audioProcess)
         .map((v) => ({ takeId: v.id, ...v.audioProcess })),

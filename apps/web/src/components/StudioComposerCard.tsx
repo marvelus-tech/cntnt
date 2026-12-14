@@ -9,10 +9,9 @@ import {
   isImageSource,
   isVideoSource,
   MAX_SOURCE_FILES,
-  maxMediaMb,
-  maxDocumentMb,
   SOURCE_ACCEPT,
   studioFileRejectMessage,
+  studioMediaLimitsSummary,
   validateStudioFileAdd,
 } from "../lib/studioSourceFiles";
 import { useVoiceoverRecorder } from "../hooks/useVoiceoverRecorder";
@@ -245,7 +244,7 @@ export function StudioComposerCard({
   onSubmit,
   onAnalyzeReel,
   busy,
-  placeholder = "Describe the angle and audience. House style targets about a 60 second reel.",
+  placeholder = "Describe the angle, audience, or what to make from your sources.",
   onDraftsAction,
   hasDraft,
   activeStep,
@@ -259,6 +258,7 @@ export function StudioComposerCard({
   const outputMode = inferComposerOutputMode(files);
   const reelMediaReady = hasReelMediaSources(files);
   const [statusHint, setStatusHint] = useState<string | null>(null);
+  const [mediaAlert, setMediaAlert] = useState<string | null>(null);
   const docsReady = hasDocumentSources(files);
   const onlyMedia =
     files.length > 0 &&
@@ -293,9 +293,9 @@ export function StudioComposerCard({
       hint = studioFileRejectMessage(Array.from(list)[0]!, "type");
     }
     if (hint) {
-      setStatusHint(hint);
+      setMediaAlert(hint);
     } else if (next.length > files.length) {
-      setStatusHint(null);
+      setMediaAlert(null);
     }
     onFilesChange(next);
   }
@@ -370,7 +370,7 @@ export function StudioComposerCard({
 
   function clearAllMedia() {
     onFilesChange([]);
-    setStatusHint(null);
+    setMediaAlert(null);
   }
 
   return (
@@ -419,9 +419,15 @@ export function StudioComposerCard({
           ) : null}
         </div>
         <p className={styles.sectionHint}>
-          Your assets for this reel: clips, stills, voiceover audio, and reference
-          documents.
+          Clips, stills, voiceover audio, and brief documents for this reel.
         </p>
+        <p className={styles.mediaLimits}>{studioMediaLimitsSummary()}</p>
+
+        {mediaAlert ? (
+          <p className={styles.mediaAlert} role="alert" aria-live="assertive">
+            {mediaAlert}
+          </p>
+        ) : null}
 
         {files.length > 0 ? (
           <div className={styles.mediaAttached} role="status" aria-live="polite">
@@ -671,8 +677,7 @@ function ComposerDropZone({
       </span>
       <span className={styles.dropTitle}>or drop media here</span>
       <span className={styles.dropDetail}>
-        Up to {MAX_SOURCE_FILES} files, about 60s reel. Media up to {maxMediaMb()}{" "}
-        MB each ({maxDocumentMb()} MB for documents).
+        {studioMediaLimitsSummary()}
       </span>
     </div>
   );

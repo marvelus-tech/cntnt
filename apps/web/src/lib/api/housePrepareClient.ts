@@ -21,6 +21,7 @@ export interface HousePrepareResponse {
   cutList: CutListRow[];
   recipe: EditRecipe;
   stubPipeline?: boolean;
+  reelTrimmedToTarget?: boolean;
   error?: string;
 }
 

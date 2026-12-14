@@ -2,6 +2,7 @@ import {
   MAX_STUDIO_DOCUMENT_BYTES,
   MAX_STUDIO_MEDIA_BYTES,
   MAX_STUDIO_MEDIA_TOTAL_BYTES,
+  TARGET_REEL_SECONDS,
   mbFromBytes,
 } from "@cntnt/pipeline";
 
@@ -59,6 +60,15 @@ export function validateStudioFileAdd(
     }
   }
   return { ok: true };
+}
+
+export function studioMediaLimitsSummary(): string {
+  return [
+    `Up to ${MAX_SOURCE_FILES} files.`,
+    `Video and audio: ${maxMediaMb()} MB per file, ${maxMediaTotalMb()} MB total.`,
+    `House reel about ${TARGET_REEL_SECONDS} seconds.`,
+    `Documents: ${maxDocumentMb()} MB each.`,
+  ].join(" ");
 }
 
 export function studioFileRejectMessage(

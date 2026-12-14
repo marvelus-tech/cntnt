@@ -97,6 +97,8 @@ export interface PrepareHouseReelResult {
   ingest: AssetIngestRow[];
   transcribe: TranscribeResult[];
   stubPipeline: boolean;
+  /** True when phrase EDL was shortened to MAX_EXPORT_SECONDS. */
+  reelTrimmedToTarget?: boolean;
 }
 
 export interface PrepareHouseReelOptions {
@@ -390,7 +392,8 @@ export async function prepareHouseReel(
     throw new Error("Transcription produced no phrases. Check audio levels and try again.");
   }
 
-  const { phrases: trimmedPhrases } = trimPhrasesToTargetReelDuration(phrases);
+  const trimResult = trimPhrasesToTargetReelDuration(phrases);
+  const trimmedPhrases = trimResult.phrases;
 
   const storyboard =
     clips.length > 0
@@ -510,5 +513,6 @@ export async function prepareHouseReel(
     ingest,
     transcribe,
     stubPipeline,
+    reelTrimmedToTarget: trimResult.trimmed,
   };
 }

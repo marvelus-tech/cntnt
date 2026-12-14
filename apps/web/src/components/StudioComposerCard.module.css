@@ -66,6 +66,25 @@
   color: var(--ink-muted);
 }
 
+.mediaLimits {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.mediaAlert {
+  margin: 0;
+  padding: 0.55rem 0.65rem;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--danger);
+  background: rgb(192 57 43 / 8%);
+  border: 1px solid rgb(192 57 43 / 25%);
+  border-radius: var(--radius-sm);
+}
+
 .mediaAttached {
   display: flex;
   flex-direction: column;

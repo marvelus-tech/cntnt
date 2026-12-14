@@ -28,6 +28,7 @@ interface ReelExportCardProps {
   analyzingReel?: boolean;
   /** 0–100 while large clips upload to storage before analysis. */
   reelUploadPercent?: number | null;
+  reelTrimNotice?: string | null;
   onAnalyzeReel?: () => void;
   onTogglePhraseApproved?: (phraseId: string, approved: boolean) => void;
   onMovePhrase?: (phraseId: string, direction: "up" | "down") => void;
@@ -45,6 +46,7 @@ export function ReelExportCard({
   canAnalyzeReel,
   analyzingReel,
   reelUploadPercent,
+  reelTrimNotice,
   onAnalyzeReel,
   onTogglePhraseApproved,
   onMovePhrase,
@@ -275,6 +277,12 @@ export function ReelExportCard({
               value={Math.round(reelUploadPercent)}
             />
           ) : null}
+        </p>
+      ) : null}
+
+      {reelTrimNotice && recipe.houseProject ? (
+        <p className={styles.trimNotice} role="status" aria-live="polite">
+          {reelTrimNotice}
         </p>
       ) : null}
 

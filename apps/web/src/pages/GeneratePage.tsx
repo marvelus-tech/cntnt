@@ -91,6 +91,7 @@ export function GeneratePage() {
   const [reelUploadPercent, setReelUploadPercent] = useState<number | null>(
     null,
   );
+  const [reelTrimNotice, setReelTrimNotice] = useState<string | null>(null);
   const [persistingReel, setPersistingReel] = useState(false);
   const copyFocusRef = useRef<(() => void) | null>(null);
   const runLoadedRef = useRef(false);
@@ -210,6 +211,7 @@ export function GeneratePage() {
       }
       setPreparingReel(true);
       setReelUploadPercent(null);
+      setReelTrimNotice(null);
       setError(null);
       try {
         const prepared = await prepareHouseReelViaApi(files, {
@@ -219,6 +221,11 @@ export function GeneratePage() {
           onUploadProgress: (p) => setReelUploadPercent(p.percentage),
         });
         mergeRecipe(prepared.recipe);
+        if (prepared.reelTrimmedToTarget) {
+          setReelTrimNotice(
+            "Your reel is trimmed to about 60 seconds for a tight house cut.",
+          );
+        }
         setMobileStep(4);
         document.getElementById("reel")?.scrollIntoView({ behavior: "smooth" });
       } catch (e) {
@@ -675,6 +682,7 @@ export function GeneratePage() {
                       canAnalyzeReel={reelMediaReady}
                       analyzingReel={preparingReel}
                       reelUploadPercent={reelUploadPercent}
+                      reelTrimNotice={reelTrimNotice}
                       onAnalyzeReel={() => void runAnalyzeReel()}
                       onTogglePhraseApproved={onTogglePhraseApproved}
                       onMovePhrase={onMovePhrase}
