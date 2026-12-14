@@ -39,33 +39,110 @@ interface StudioComposerCardProps {
   mobileDraftStep?: 1 | 2;
 }
 
-function Thumbnail({ file }: { file: File }) {
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(bytes < 10_240 ? 1 : 0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function mediaKindLabel(file: File): string {
+  if (isVideoSource(file)) return "Video";
+  if (isImageSource(file)) return "Image";
+  if (isAudioSource(file)) return "Audio";
+  if (isDocumentSource(file)) return "Document";
+  return "File";
+}
+
+function MediaThumbnail({ file }: { file: File }) {
   const [url, setUrl] = useState<string | null>(null);
+  const visual = isImageSource(file) || isVideoSource(file);
+  const [visualReady, setVisualReady] = useState(!visual);
 
   useEffect(() => {
-    if (!isImageSource(file) && !isVideoSource(file)) {
+    if (!visual) {
       setUrl(null);
+      setVisualReady(true);
       return;
     }
+    setVisualReady(false);
     const objectUrl = URL.createObjectURL(file);
     setUrl(objectUrl);
     return () => URL.revokeObjectURL(objectUrl);
-  }, [file]);
+  }, [file, visual]);
 
-  if (isImageSource(file) && url) {
-    return <img className={styles.thumbMedia} src={url} alt="" />;
-  }
-
-  if (isVideoSource(file) && url) {
-    return (
-      <video className={styles.thumbMedia} src={url} muted playsInline preload="metadata" />
-    );
-  }
+  const Icon = isAudioSource(file) ? AudioTypeIcon : DocumentTypeIcon;
 
   return (
-    <span className={styles.thumbDoc} aria-hidden>
-      {isDocumentSource(file) ? "DOC" : isAudioSource(file) ? "AUDIO" : "FILE"}
+    <span className={styles.mediaPreviewFrame}>
+      {visual && !visualReady ? (
+        <span className={styles.mediaPreviewPending} aria-hidden>
+          <span className={styles.mediaPreviewSpinner} />
+        </span>
+      ) : null}
+      {isImageSource(file) && url ? (
+        <img
+          className={styles.mediaPreviewVisual}
+          src={url}
+          alt=""
+          onLoad={() => setVisualReady(true)}
+        />
+      ) : null}
+      {isVideoSource(file) && url ? (
+        <video
+          className={styles.mediaPreviewVisual}
+          src={url}
+          muted
+          playsInline
+          preload="metadata"
+          onLoadedData={() => setVisualReady(true)}
+        />
+      ) : null}
+      {!visual ? (
+        <span className={styles.mediaPreviewIcon} aria-hidden>
+          <Icon />
+          <span className={styles.mediaPreviewIconLabel}>
+            {isAudioSource(file) ? "Audio" : "Doc"}
+          </span>
+        </span>
+      ) : null}
     </span>
+  );
+}
+
+function MediaPreviewCard({
+  file,
+  busy,
+  onRemove,
+}: {
+  file: File;
+  busy: boolean;
+  onRemove: () => void;
+}) {
+  const kind = mediaKindLabel(file);
+  return (
+    <li className={styles.mediaCard}>
+      <div className={styles.mediaCardVisual}>
+        <MediaThumbnail file={file} />
+        <span className={styles.mediaCardBadge} title="Ready to use">
+          Ready
+        </span>
+        <button
+          type="button"
+          className={styles.mediaCardRemove}
+          onClick={onRemove}
+          disabled={busy}
+          aria-label={`Remove ${file.name}`}
+        >
+          ×
+        </button>
+      </div>
+      <p className={styles.mediaCardName} title={file.name}>
+        {file.name}
+      </p>
+      <p className={styles.mediaCardMeta}>
+        {kind} · {formatFileSize(file.size)}
+      </p>
+    </li>
   );
 }
 
@@ -248,8 +325,28 @@ export function StudioComposerCard({
           documents.
         </p>
 
+        {files.length > 0 ? (
+          <div className={styles.mediaAttached} role="status" aria-live="polite">
+            <p className={styles.mediaCount}>
+              {files.length} {files.length === 1 ? "file" : "files"} attached
+            </p>
+            <ul className={styles.mediaGrid} aria-label="Selected media previews">
+              {files.map((file) => (
+                <MediaPreviewCard
+                  key={`${file.name}-${file.size}-${file.lastModified}`}
+                  file={file}
+                  busy={busy}
+                  onRemove={() => removeFile(file)}
+                />
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
         <ComposerDropZone
           busy={busy}
+          compact={files.length > 0}
+          attachedCount={files.length}
           onDropFiles={addFiles}
           onPickFiles={() => inputRef.current?.click()}
         />
@@ -260,27 +357,6 @@ export function StudioComposerCard({
           onUseTake={addRecordedVoiceover}
           onUploadAudio={() => inputRef.current?.click()}
         />
-
-        {files.length > 0 ? (
-          <ul className={styles.thumbStrip} aria-label="Uploaded media">
-            {files.map((file) => (
-              <li key={`${file.name}-${file.size}-${file.lastModified}`}>
-                <div className={styles.thumb}>
-                  <Thumbnail file={file} />
-                  <button
-                    type="button"
-                    className={styles.thumbRemove}
-                    onClick={() => removeFile(file)}
-                    disabled={busy}
-                    aria-label={`Remove ${file.name}`}
-                  >
-                    ×
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : null}
       </section>
 
       <section
@@ -381,16 +457,73 @@ export function StudioComposerCard({
 
 function ComposerDropZone({
   busy,
+  compact,
+  attachedCount,
   onDropFiles,
   onPickFiles,
 }: {
   busy: boolean;
+  compact?: boolean;
+  attachedCount: number;
   onDropFiles: (list: FileList | null) => void;
   onPickFiles: () => void;
 }) {
   const [dragOver, setDragOver] = useState(false);
+  const atLimit = attachedCount >= MAX_SOURCE_FILES;
 
   if (busy) return null;
+
+  if (compact) {
+    return (
+      <div
+        className={[
+          styles.dropHintCompact,
+          dragOver ? styles.dropHintActive : "",
+          atLimit ? styles.dropHintCompactDisabled : "",
+        ]
+          .filter(Boolean)
+          .join(" ")}
+        onDragOver={(e) => {
+          if (atLimit) return;
+          e.preventDefault();
+          setDragOver(true);
+        }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={(e) => {
+          if (atLimit) return;
+          e.preventDefault();
+          setDragOver(false);
+          onDropFiles(e.dataTransfer.files);
+        }}
+        onClick={() => {
+          if (!atLimit) onPickFiles();
+        }}
+        onKeyDown={(e) => {
+          if (atLimit) return;
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onPickFiles();
+          }
+        }}
+        role="button"
+        tabIndex={atLimit ? -1 : 0}
+        aria-disabled={atLimit}
+        aria-label={
+          atLimit
+            ? `Maximum of ${MAX_SOURCE_FILES} files reached`
+            : "Add more files or drop them here"
+        }
+      >
+        <UploadIcon />
+        <span className={styles.dropCompactLabel}>
+          {atLimit ? "File limit reached" : "Add more files"}
+        </span>
+        <span className={styles.dropCompactMeta}>
+          {attachedCount} of {MAX_SOURCE_FILES}
+        </span>
+      </div>
+    );
+  }
 
   return (
     <div
