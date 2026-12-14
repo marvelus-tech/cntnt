@@ -104,7 +104,7 @@ The Resend **inbox display name** always comes from `PRODUCT_DISPLAY_NAME` (`R33
 
 1. Deploy worker: `cd apps/render-worker && modal deploy modal_app.py`
 2. Set `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET`, and `MODAL_RENDER_WEB_URL` (from Modal dashboard).
-3. Set `BLOB_READ_WRITE_TOKEN` for recipe/MP4 persistence.
+3. Set `BLOB_READ_WRITE_TOKEN` for recipe/MP4 persistence on Vercel **and** the same token (plus matching `BLOB_ACCESS`) as Modal secrets so `render_web` can upload `media-outputs/{jobId}.mp4`.
 4. API routes: `POST /api/media/jobs`, `GET /api/media/jobs/:id`, `POST /api/media/jobs/:id/render`.
 5. Without Modal/Blob secrets, render route returns **501 local-mock** with a placeholder MP4 URL.
 

@@ -148,12 +148,44 @@ def render_recipe(job_id: str, recipe: dict) -> dict:
     else:
         _stub_mux(recipe, out_mp4, None)
 
+    output_mp4_url = _upload_mp4_to_vercel_blob(job_id, out_mp4)
+
     return {
         "jobId": job_id,
         "outputPath": str(out_mp4),
+        "outputMp4Url": output_mp4_url,
         "status": "succeeded",
         "plan": plan,
     }
+
+
+def _upload_mp4_to_vercel_blob(job_id: str, mp4_path: Path) -> str | None:
+    """Upload rendered MP4 to Vercel Blob when BLOB_READ_WRITE_TOKEN is on the worker."""
+    token = os.environ.get("BLOB_READ_WRITE_TOKEN", "").strip()
+    if not token or not mp4_path.is_file():
+        return None
+    access = os.environ.get("BLOB_ACCESS", "public").strip().lower()
+    if access not in ("public", "private"):
+        access = "public"
+    pathname = f"media-outputs/{job_id}.mp4"
+    data = mp4_path.read_bytes()
+    try:
+        req = urllib.request.Request(
+            f"https://blob.vercel-storage.com/{pathname}",
+            data=data,
+            method="PUT",
+            headers={
+                "Authorization": f"Bearer {token}",
+                "x-vercel-blob-access": access,
+                "Content-Type": "video/mp4",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+        url = body.get("url")
+        return url if isinstance(url, str) else None
+    except Exception:
+        return None
 
 
 def _run_rembg_keyframes(plan: dict, work: Path) -> None:

@@ -132,6 +132,20 @@ export default async function handler(
       JSON.stringify(modalRecipe),
       process.env,
     );
+    if (triggered.ok && triggered.outputMp4Url) {
+      const done = await updateMediaJob(
+        id,
+        {
+          status: "succeeded",
+          outputMp4Url: triggered.outputMp4Url,
+          modalCallId: triggered.modalCallId,
+          error: undefined,
+        },
+        process.env,
+      );
+      res.status(200).json({ job: done });
+      return;
+    }
     if (!triggered.ok) {
       const mock = await mockRenderComplete(id);
       const done = await updateMediaJob(
@@ -152,6 +166,26 @@ export default async function handler(
       return;
     }
 
+    if (triggered.hint && triggered.status === "succeeded") {
+      const mock = await mockRenderComplete(id);
+      const done = await updateMediaJob(
+        id,
+        {
+          status: "succeeded",
+          outputMp4Url: mock.outputMp4Url,
+          modalCallId: triggered.modalCallId,
+          error: triggered.hint,
+        },
+        process.env,
+      );
+      res.status(501).json({
+        stub: true,
+        job: done,
+        hint: triggered.hint,
+      });
+      return;
+    }
+
     const pending = await updateMediaJob(
       id,
       {
@@ -160,7 +194,7 @@ export default async function handler(
       },
       process.env,
     );
-    res.status(202).json({ job: pending });
+    res.status(202).json({ job: pending, hint: triggered.hint });
   } catch (e) {
     await updateMediaJob(
       id,

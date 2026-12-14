@@ -13,6 +13,13 @@ modal deploy modal_app.py
 
 After deploy, set `MODAL_RENDER_WEB_URL` on Vercel to the `render_web` endpoint URL from Modal.
 
+On the Modal app, create secrets matching Vercel Blob:
+
+- `BLOB_READ_WRITE_TOKEN` (same token as Vercel)
+- `BLOB_ACCESS` (`public` or `private`, must match the connected store)
+
+Without these, `render_web` still returns `status: succeeded` but no `outputMp4Url`; Vercel falls back to the local-mock placeholder URL.
+
 ## Environment (Modal secret)
 
 | Variable | Purpose |
