@@ -1,18 +1,18 @@
-import { MAX_INGEST_BYTES } from "@cntnt/pipeline";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   hasDocumentSources,
   hasReelMediaSources,
   inferComposerOutputMode,
-  isAllowedSource,
   isDocumentSource,
   isAudioSource,
   isImageSource,
   isVideoSource,
   MAX_SOURCE_FILES,
-  maxIngestMb,
   SOURCE_ACCEPT,
+  studioFileRejectMessage,
+  studioMediaLimitsSummary,
+  validateStudioFileAdd,
 } from "../lib/studioSourceFiles";
 import { useVoiceoverRecorder } from "../hooks/useVoiceoverRecorder";
 import { StudioStepChip } from "./StudioStepChip";
@@ -258,7 +258,7 @@ export function StudioComposerCard({
   const outputMode = inferComposerOutputMode(files);
   const reelMediaReady = hasReelMediaSources(files);
   const [statusHint, setStatusHint] = useState<string | null>(null);
-  const maxMb = maxIngestMb();
+  const [mediaAlert, setMediaAlert] = useState<string | null>(null);
   const docsReady = hasDocumentSources(files);
   const onlyMedia =
     files.length > 0 &&
@@ -269,29 +269,33 @@ export function StudioComposerCard({
 
   function addFiles(list: FileList | File[] | null) {
     if (!list?.length) return;
-    let rejected = false;
+    let typeRejected = false;
+    let hint: string | null = null;
     const next = [...files];
     for (const file of Array.from(list)) {
-      if (next.length >= MAX_SOURCE_FILES) break;
-      if (!isAllowedSource(file)) {
-        rejected = true;
-        continue;
+      if (next.length >= MAX_SOURCE_FILES) {
+        hint = studioFileRejectMessage(file, "count");
+        break;
       }
-      if (file.size > MAX_INGEST_BYTES) {
-        setStatusHint(
-          `${file.name} is over ${maxMb} MB. Screen recordings and clips must be ${maxMb} MB or less each.`,
-        );
+      const check = validateStudioFileAdd(file, next);
+      if (!check.ok) {
+        if (check.reason === "type") {
+          typeRejected = true;
+        } else {
+          hint = studioFileRejectMessage(file, check.reason);
+        }
         continue;
       }
       const dup = next.some((f) => f.name === file.name && f.size === file.size);
       if (!dup) next.push(file);
     }
-    if (rejected) {
-      setStatusHint(
-        "Use images, video (including .mp4 and .mov), audio, or text documents (.txt, .md, .pdf, .docx).",
-      );
-    } else if (!statusHint?.includes("MB")) {
-      setStatusHint(null);
+    if (typeRejected && !hint) {
+      hint = studioFileRejectMessage(Array.from(list)[0]!, "type");
+    }
+    if (hint) {
+      setMediaAlert(hint);
+    } else if (next.length > files.length) {
+      setMediaAlert(null);
     }
     onFilesChange(next);
   }
@@ -366,7 +370,7 @@ export function StudioComposerCard({
 
   function clearAllMedia() {
     onFilesChange([]);
-    setStatusHint(null);
+    setMediaAlert(null);
   }
 
   return (
@@ -415,9 +419,15 @@ export function StudioComposerCard({
           ) : null}
         </div>
         <p className={styles.sectionHint}>
-          Your assets for this reel: clips, stills, voiceover audio, and reference
-          documents.
+          Clips, stills, voiceover audio, and brief documents for this reel.
         </p>
+        <p className={styles.mediaLimits}>{studioMediaLimitsSummary()}</p>
+
+        {mediaAlert ? (
+          <p className={styles.mediaAlert} role="alert" aria-live="assertive">
+            {mediaAlert}
+          </p>
+        ) : null}
 
         {files.length > 0 ? (
           <div className={styles.mediaAttached} role="status" aria-live="polite">
@@ -667,7 +677,7 @@ function ComposerDropZone({
       </span>
       <span className={styles.dropTitle}>or drop media here</span>
       <span className={styles.dropDetail}>
-        Up to {MAX_SOURCE_FILES} files. Documents add brief context.
+        {studioMediaLimitsSummary()}
       </span>
     </div>
   );

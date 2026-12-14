@@ -24,7 +24,8 @@ export const FAQ_ITEMS: FaqItem[] = [
     title: "What can I upload?",
     body: [
       "Studio accepts images, video, and audio, plus text documents (plain text, Markdown, PDF, DOCX) that give context for your brief.",
-      "Drag files into the upload zone or pick them from your device. Each file can be up to 5 MB. Unsupported types or oversize files are blocked before a run starts.",
+      "Drag files into the upload zone or pick them from your device. Video and audio can be up to 100 MB each, up to 250 MB total per reel. Text documents for brief context are up to 10 MB each. Unsupported types or oversize files are blocked before a run starts.",
+      "Large clips upload to secure storage when you run Make reel. Refreshing the page may drop very large files from your browser draft; keep the tab open until analysis finishes.",
       "To generate a post caption from scratch, include at least one text document. For a reel from video or audio only, use Make reel or Analyze reel in Preview after you add media.",
     ],
   },

@@ -88,6 +88,10 @@ export function GeneratePage() {
     savedAt: string;
   } | null>(null);
   const [preparingReel, setPreparingReel] = useState(false);
+  const [reelUploadPercent, setReelUploadPercent] = useState<number | null>(
+    null,
+  );
+  const [reelTrimNotice, setReelTrimNotice] = useState<string | null>(null);
   const [persistingReel, setPersistingReel] = useState(false);
   const copyFocusRef = useRef<(() => void) | null>(null);
   const runLoadedRef = useRef(false);
@@ -206,14 +210,22 @@ export function GeneratePage() {
         return;
       }
       setPreparingReel(true);
+      setReelUploadPercent(null);
+      setReelTrimNotice(null);
       setError(null);
       try {
         const prepared = await prepareHouseReelViaApi(files, {
           runId: opts?.runId ?? result?.runId,
           recipe: opts?.recipe ?? result?.recipe,
           brief,
+          onUploadProgress: (p) => setReelUploadPercent(p.percentage),
         });
         mergeRecipe(prepared.recipe);
+        if (prepared.reelTrimmedToTarget) {
+          setReelTrimNotice(
+            "Your reel is trimmed to about 60 seconds for a tight house cut.",
+          );
+        }
         setMobileStep(4);
         document.getElementById("reel")?.scrollIntoView({ behavior: "smooth" });
       } catch (e) {
@@ -222,6 +234,7 @@ export function GeneratePage() {
         );
       } finally {
         setPreparingReel(false);
+        setReelUploadPercent(null);
       }
     },
     [brief, files, mergeRecipe, result?.recipe, result?.runId],
@@ -668,6 +681,8 @@ export function GeneratePage() {
                       className={`${reelMobileClass ?? ""} ${styles.exportDockCard} ${activeStep < 4 ? styles.exportSubordinate : ""}`.trim()}
                       canAnalyzeReel={reelMediaReady}
                       analyzingReel={preparingReel}
+                      reelUploadPercent={reelUploadPercent}
+                      reelTrimNotice={reelTrimNotice}
                       onAnalyzeReel={() => void runAnalyzeReel()}
                       onTogglePhraseApproved={onTogglePhraseApproved}
                       onMovePhrase={onMovePhrase}

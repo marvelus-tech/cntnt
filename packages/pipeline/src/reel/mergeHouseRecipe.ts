@@ -7,6 +7,7 @@ import {
   type HouseReelProject,
   type PhraseEdl,
 } from "@cntnt/edit-recipe";
+import { MAX_EXPORT_SECONDS } from "../studioLimits.js";
 
 function durationFromPhrases(phrases: PhraseEdl[]): number {
   const spans = phraseOutputSpans(phrases);
@@ -99,7 +100,10 @@ export function mergeHouseProjectIntoRecipe(
   houseProject: HouseReelProject,
 ): EditRecipe {
   const minDuration = durationFromPhrases(houseProject.phrases);
-  const durationSec = Math.max(recipe.durationSec, minDuration);
+  const durationSec = Math.min(
+    Math.max(recipe.durationSec, minDuration),
+    MAX_EXPORT_SECONDS,
+  );
   const textLayers = syncHouseTextLayers(recipe, houseProject, durationSec);
   const exportTier = houseProject.exportProfile?.tier ?? "master";
   return parseEditRecipe({

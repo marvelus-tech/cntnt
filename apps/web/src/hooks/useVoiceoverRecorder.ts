@@ -1,6 +1,6 @@
-import { MAX_INGEST_BYTES } from "@cntnt/pipeline";
+import { MAX_STUDIO_MEDIA_BYTES } from "@cntnt/pipeline";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { voiceoverFileName } from "../lib/studioSourceFiles";
+import { maxMediaMb, voiceoverFileName } from "../lib/studioSourceFiles";
 
 /** Soft cap for a single voiceover take (v1). */
 export const MAX_VOICEOVER_DURATION_MS = 10 * 60 * 1000;
@@ -170,10 +170,9 @@ export function useVoiceoverRecorder(): UseVoiceoverRecorderResult {
   const finishBlob = useCallback((blob: Blob, mime: string) => {
     releaseStream();
 
-    if (blob.size > MAX_INGEST_BYTES) {
-      const maxMb = Math.round(MAX_INGEST_BYTES / (1024 * 1024));
+    if (blob.size > MAX_STUDIO_MEDIA_BYTES) {
       setErrorMessage(
-        `Recording is too large (over ${maxMb} MB). Record a shorter take or upload audio from your device.`,
+        `Recording is too large (over ${maxMediaMb()} MB). Record a shorter take or upload audio from your device.`,
       );
       setPhase("idle");
       return;

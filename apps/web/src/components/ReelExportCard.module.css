@@ -32,6 +32,25 @@
   color: var(--ink-muted);
 }
 
+.uploadProgress {
+  display: block;
+  width: 100%;
+  max-width: 18rem;
+  margin-top: 0.5rem;
+  height: 0.35rem;
+}
+
+.trimNotice {
+  margin: 0 0 0.75rem;
+  padding: 0.55rem 0.65rem;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--ink);
+  background: rgb(18 17 16 / 5%);
+  border: 1px solid rgb(18 17 16 / 12%);
+  border-radius: var(--radius-sm);
+}
+
 .head {
   display: flex;
   flex-wrap: wrap;
