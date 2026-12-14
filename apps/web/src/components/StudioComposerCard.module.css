@@ -177,6 +177,10 @@
   color: #fff;
 }
 
+.mediaCardBadgeLoading {
+  background: rgb(30 64 175 / 88%);
+}
+
 .mediaCardRemove {
   position: absolute;
   top: 0.3rem;

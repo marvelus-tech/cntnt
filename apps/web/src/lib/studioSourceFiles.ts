@@ -3,7 +3,7 @@ import { MAX_INGEST_BYTES } from "@cntnt/pipeline";
 export const MAX_SOURCE_FILES = 6;
 
 export const SOURCE_ACCEPT =
-  "image/*,video/*,audio/*,.txt,.md,.pdf,.docx,.m4a,.wav,.mp3,.aac,text/plain,text/markdown,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  "image/*,video/*,video/quicktime,audio/*,.txt,.md,.pdf,.docx,.mp4,.mov,.m4v,.webm,.m4a,.wav,.mp3,.aac,text/plain,text/markdown,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 export function isDocumentSource(file: File): boolean {
   return (
