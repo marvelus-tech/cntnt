@@ -40,6 +40,13 @@ export async function uploadStudioMediaToBlob(
   file: File,
   onProgress?: StudioUploadProgress,
 ): Promise<{ blobUrl: string; contentLength: number }> {
+  onProgress?.({
+    fileName: file.name,
+    loaded: 0,
+    total: file.size,
+    percentage: 0,
+  });
+
   const prefix = await studioUploadPrefix();
   const safeName = file.name.replace(/[^\w.\-()+ ]+/g, "_").slice(0, 180);
   const pathname = `${prefix}${Date.now()}-${safeName}`;

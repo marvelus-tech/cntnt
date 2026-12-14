@@ -188,6 +188,13 @@ export function GeneratePage() {
     return () => window.clearTimeout(t);
   }, [brief, files, stylePack, result]);
 
+  useEffect(() => {
+    if (!error) return;
+    document
+      .querySelector("[data-studio-error]")
+      ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [error]);
+
   const mergeRecipe = useCallback((nextRecipe: EditRecipe) => {
     setResult((prev) =>
       prev
@@ -209,8 +216,10 @@ export function GeneratePage() {
         setError("Upload video or audio to analyze the reel");
         return;
       }
+      setStudioPhase("results");
+      setMobileStep(4);
       setPreparingReel(true);
-      setReelUploadPercent(null);
+      setReelUploadPercent(0);
       setReelTrimNotice(null);
       setError(null);
       try {
@@ -604,7 +613,10 @@ export function GeneratePage() {
               onBriefChange={setBrief}
               onSubmit={() => void onGenerate()}
               onAnalyzeReel={() => void runAnalyzeReel()}
-              busy={busy || regenerating}
+              busy={busy || regenerating || preparingReel}
+              preparingReel={preparingReel}
+              reelUploadPercent={reelUploadPercent}
+              alertMessage={studioPhase === "drafting" ? error : null}
               placeholder={`e.g. ${BRIEF_EXAMPLES[exampleIdx]}`}
               hasDraft={Boolean(draftBanner)}
               onDraftsAction={resumeDraft}
@@ -707,7 +719,12 @@ export function GeneratePage() {
           <InsufficientCreditsPanel error={insufficientCredits} />
         ) : null}
         {error && !insufficientCredits ? (
-          <div className={styles.error} role="alert">
+          <div
+            className={styles.error}
+            role="alert"
+            aria-live="assertive"
+            data-studio-error
+          >
             <p className={styles.errorText}>{error}</p>
           </div>
         ) : null}

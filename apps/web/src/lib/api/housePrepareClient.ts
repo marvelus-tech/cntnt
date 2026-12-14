@@ -54,38 +54,47 @@ export async function prepareHouseReelViaApi(
     throw new Error("Upload video, audio, or stills to analyze the reel");
   }
 
-  const assets = await Promise.all(
-    media.map(async (file) => {
-      const mime = file.type || "application/octet-stream";
-      const needsBytes = isAudioSource(file) || isVideoSource(file);
+  const assetForFile = async (file: File) => {
+    const mime = file.type || "application/octet-stream";
+    const needsBytes = isAudioSource(file) || isVideoSource(file);
 
-      if (needsBytes && shouldBlobUploadMedia(file)) {
-        const uploaded = await uploadStudioMediaToBlob(
-          file,
-          options.onUploadProgress,
-        );
-        return {
-          name: file.name,
-          mime,
-          blobUrl: uploaded.blobUrl,
-          contentLength: uploaded.contentLength,
-        };
-      }
-
-      const base64 = needsBytes ? await fileToBase64(file) : undefined;
-      if (needsBytes && !base64 && file.size > MAX_STUDIO_INLINE_BYTES) {
-        throw new Error(
-          `${file.name} is too large to upload inline. Sign in so Studio can stream it to storage.`,
-        );
-      }
+    if (needsBytes && shouldBlobUploadMedia(file)) {
+      const uploaded = await uploadStudioMediaToBlob(
+        file,
+        options.onUploadProgress,
+      );
       return {
         name: file.name,
         mime,
-        ...(base64 ? { base64 } : {}),
-        ...(needsBytes && !base64 ? { contentLength: file.size } : {}),
+        blobUrl: uploaded.blobUrl,
+        contentLength: uploaded.contentLength,
       };
-    }),
+    }
+
+    const base64 = needsBytes ? await fileToBase64(file) : undefined;
+    if (needsBytes && !base64 && file.size > MAX_STUDIO_INLINE_BYTES) {
+      throw new Error(
+        `${file.name} is too large to upload inline. Sign in so Studio can stream it to storage.`,
+      );
+    }
+    return {
+      name: file.name,
+      mime,
+      ...(base64 ? { base64 } : {}),
+      ...(needsBytes && !base64 ? { contentLength: file.size } : {}),
+    };
+  };
+
+  // Upload large clips one at a time so progress % maps to a single file (e.g. ~50 MB screen recordings).
+  const blobFirst = [...media].sort(
+    (a, b) =>
+      Number(shouldBlobUploadMedia(b)) - Number(shouldBlobUploadMedia(a)) ||
+      b.size - a.size,
   );
+  const assets = [];
+  for (const file of blobFirst) {
+    assets.push(await assetForFile(file));
+  }
 
   const res = await fetch("/api/media/house/prepare", {
     method: "POST",

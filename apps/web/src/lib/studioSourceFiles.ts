@@ -107,15 +107,18 @@ export function isImageSource(file: File): boolean {
   return file.type.startsWith("image/") || /\.(png|jpe?g|gif|webp|avif|svg)$/i.test(file.name);
 }
 
-export function isVideoSource(file: File): boolean {
-  return file.type.startsWith("video/") || /\.(mp4|webm|mov|m4v)$/i.test(file.name);
-}
-
 export function isAudioSource(file: File): boolean {
   return (
     file.type.startsWith("audio/") ||
-    /\.(m4a|wav|mp3|aac|webm)$/i.test(file.name)
+    /^voiceover-/i.test(file.name) ||
+    /\.(m4a|wav|mp3|aac)$/i.test(file.name)
   );
+}
+
+/** Video only; audio/webm voiceover takes are not video. */
+export function isVideoSource(file: File): boolean {
+  if (isAudioSource(file)) return false;
+  return file.type.startsWith("video/") || /\.(mp4|webm|mov|m4v)$/i.test(file.name);
 }
 
 export function voiceoverFileName(mime: string): string {

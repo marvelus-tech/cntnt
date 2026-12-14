@@ -30,6 +30,9 @@ interface StudioComposerCardProps {
   onSubmit: () => void;
   onAnalyzeReel?: () => void;
   busy: boolean;
+  preparingReel?: boolean;
+  reelUploadPercent?: number | null;
+  alertMessage?: string | null;
   placeholder?: string;
   onDraftsAction?: () => void;
   hasDraft?: boolean;
@@ -46,9 +49,9 @@ function formatFileSize(bytes: number): string {
 }
 
 function mediaKindLabel(file: File): string {
+  if (isAudioSource(file)) return "Audio";
   if (isVideoSource(file)) return "Video";
   if (isImageSource(file)) return "Image";
-  if (isAudioSource(file)) return "Audio";
   if (isDocumentSource(file)) return "Document";
   return "File";
 }
@@ -244,6 +247,9 @@ export function StudioComposerCard({
   onSubmit,
   onAnalyzeReel,
   busy,
+  preparingReel = false,
+  reelUploadPercent = null,
+  alertMessage = null,
   placeholder = "Describe the angle, audience, or what to make from your sources.",
   onDraftsAction,
   hasDraft,
@@ -264,6 +270,11 @@ export function StudioComposerCard({
     files.length > 0 &&
     !docsReady &&
     files.every((f) => isImageSource(f) || isVideoSource(f));
+  const imageOnlyNoReel =
+    files.length > 0 &&
+    !docsReady &&
+    files.every((f) => isImageSource(f)) &&
+    !reelMediaReady;
 
   const voiceover = useVoiceoverRecorder();
 
@@ -337,7 +348,7 @@ export function StudioComposerCard({
   }
 
   function onComposerSubmit() {
-    if (busy) return;
+    if (busy || preparingReel) return;
     if (outputMode === "video" && reelMediaReady && !docsReady) {
       if (onAnalyzeReel) {
         onAnalyzeReel();
@@ -366,7 +377,17 @@ export function StudioComposerCard({
   const submitDisabled = busy || (!docsReady && !canSubmitReel);
   const primaryActionIsReel =
     outputMode === "video" && reelMediaReady && !docsReady && canSubmitReel;
-  const submitCtaLabel = primaryActionIsReel ? "Make reel" : "Generate";
+  const submitCtaLabel = preparingReel
+    ? typeof reelUploadPercent === "number"
+      ? `Uploading ${Math.round(reelUploadPercent)}%…`
+      : "Making reel…"
+    : primaryActionIsReel
+      ? "Make reel"
+      : "Generate";
+  const reelProgressLabel =
+    typeof reelUploadPercent === "number"
+      ? `Uploading clips… ${Math.round(reelUploadPercent)}%`
+      : "Planning your house cut from uploads…";
 
   function clearAllMedia() {
     onFilesChange([]);
@@ -493,10 +514,17 @@ export function StudioComposerCard({
           aria-busy={busy}
         />
 
-        {onlyMedia ? (
+        {imageOnlyNoReel ? (
+          <p className={styles.inlineHint} role="status">
+            Stills alone cannot drive a reel. Add video or audio, or record voiceover
+            and tap Use on your take.
+          </p>
+        ) : null}
+
+        {onlyMedia && !imageOnlyNoReel ? (
           <p className={styles.inlineHint} role="status">
             {outputMode === "video"
-              ? "Add a text document to generate a caption, or open Preview and use Analyze reel on your uploads."
+              ? "Add a text document to generate a caption, or use Make reel for uploads only."
               : "Add a text document (.txt, .md, .pdf, or .docx) to generate a caption."}
           </p>
         ) : null}
@@ -536,12 +564,31 @@ export function StudioComposerCard({
             type="button"
             className={`${styles.submitBtn} ${styles.submitBtnPrimary}`}
             onClick={onComposerSubmit}
-            disabled={submitDisabled}
-            aria-label={busy ? "Working" : submitCtaLabel}
+            disabled={submitDisabled || preparingReel}
+            aria-busy={preparingReel}
+            aria-label={preparingReel || busy ? "Working" : submitCtaLabel}
           >
             <span className={styles.submitLabel}>{submitCtaLabel}</span>
           </button>
         </div>
+        {alertMessage ? (
+          <p className={styles.mediaAlert} role="alert" aria-live="assertive">
+            {alertMessage}
+          </p>
+        ) : null}
+        {preparingReel ? (
+          <p className={styles.reelProgress} role="status" aria-live="assertive">
+            {reelProgressLabel}
+            {typeof reelUploadPercent === "number" ? (
+              <progress
+                className={styles.reelProgressBar}
+                max={100}
+                value={Math.round(reelUploadPercent)}
+                aria-label="Upload progress"
+              />
+            ) : null}
+          </p>
+        ) : null}
       </div>
 
       <input
