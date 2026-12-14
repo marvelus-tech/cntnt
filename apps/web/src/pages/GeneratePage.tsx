@@ -525,6 +525,12 @@ export function GeneratePage() {
         }
       : result;
 
+  const recipeForExport = displayResult?.recipe ?? result?.recipe;
+  const houseProjectReady = Boolean(recipeForExport?.houseProject);
+  const showReelExportCard =
+    (reelMediaReady || result?.recipe) &&
+    (houseProjectReady || !preparingReel);
+
   return (
     <StudioCanvas>
       <div className={styles.studio}>
@@ -678,22 +684,24 @@ export function GeneratePage() {
                     className={captionMobileHidden}
                     compact
                     hideRegenerate
+                    preparingReel={preparingReel}
+                    reelUploadPercent={reelUploadPercent}
                   />
                 </div>
 
                 <div
+                  id="reel"
                   className={[styles.exportDock, exportMobileHidden]
                     .filter(Boolean)
                     .join(" ")}
                 >
-                  {reelMediaReady || result?.recipe ? (
+                  {showReelExportCard ? (
                     <ReelExportCard
                       locked={reelMediaReady ? false : !result?.recipe}
-                      recipe={displayResult?.recipe ?? result?.recipe}
+                      recipe={recipeForExport}
                       className={`${reelMobileClass ?? ""} ${styles.exportDockCard} ${activeStep < 4 ? styles.exportSubordinate : ""}`.trim()}
                       canAnalyzeReel={reelMediaReady}
                       analyzingReel={preparingReel}
-                      reelUploadPercent={reelUploadPercent}
                       reelTrimNotice={reelTrimNotice}
                       onAnalyzeReel={() => void runAnalyzeReel()}
                       onTogglePhraseApproved={onTogglePhraseApproved}
@@ -707,6 +715,11 @@ export function GeneratePage() {
                   ) : (
                     <StudioExportLocked
                       status={getStepChipStatus(4, activeStep, reelState)}
+                      hint={
+                        preparingReel
+                          ? "Upload and analysis run in preview. Export unlocks when your reel is ready."
+                          : undefined
+                      }
                     />
                   )}
                 </div>

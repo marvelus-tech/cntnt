@@ -4,9 +4,13 @@ import type { StepChipStatus } from "./studioStepUtils";
 
 interface StudioExportLockedProps {
   status: StepChipStatus;
+  hint?: string;
 }
 
-export function StudioExportLocked({ status }: StudioExportLockedProps) {
+export function StudioExportLocked({
+  status,
+  hint = "Generate a preview first. Export unlocks after captions or reel analysis.",
+}: StudioExportLockedProps) {
   return (
     <section
       className={styles.wrap}
@@ -24,7 +28,7 @@ export function StudioExportLocked({ status }: StudioExportLockedProps) {
         mono
       />
       <p id="studio-export-locked-hint" className={styles.hint} role="status">
-        Generate a preview first. Export unlocks after captions or reel analysis.
+        {hint}
       </p>
     </section>
   );

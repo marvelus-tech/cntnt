@@ -77,6 +77,24 @@
   color: var(--ink);
 }
 
+.reelPrepare {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  width: 100%;
+  padding: 1.25rem;
+  text-align: center;
+}
+
+.uploadProgress {
+  display: block;
+  width: 100%;
+  max-width: 12rem;
+  height: 0.35rem;
+}
+
 @keyframes pulse {
   0%,
   100% {
