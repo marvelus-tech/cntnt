@@ -53,60 +53,138 @@ function mediaKindLabel(file: File): string {
   return "File";
 }
 
-function MediaThumbnail({ file }: { file: File }) {
+type VisualPreviewPhase = "loading" | "ready" | "fallback";
+
+function MediaThumbnail({
+  file,
+  onPhaseChange,
+}: {
+  file: File;
+  onPhaseChange?: (phase: VisualPreviewPhase) => void;
+}) {
   const [url, setUrl] = useState<string | null>(null);
-  const visual = isImageSource(file) || isVideoSource(file);
-  const [visualReady, setVisualReady] = useState(!visual);
+  const isImage = isImageSource(file);
+  const isVideo = isVideoSource(file);
+  const visual = isImage || isVideo;
+  const [phase, setPhase] = useState<VisualPreviewPhase>(
+    visual ? "loading" : "ready",
+  );
+
+  useEffect(() => {
+    onPhaseChange?.(phase);
+  }, [onPhaseChange, phase]);
 
   useEffect(() => {
     if (!visual) {
       setUrl(null);
-      setVisualReady(true);
+      setPhase("ready");
       return;
     }
-    setVisualReady(false);
+    setPhase("loading");
     const objectUrl = URL.createObjectURL(file);
     setUrl(objectUrl);
-    return () => URL.revokeObjectURL(objectUrl);
+    const watchdog = window.setTimeout(() => {
+      setPhase((p) => (p === "loading" ? "fallback" : p));
+    }, 15_000);
+    return () => {
+      window.clearTimeout(watchdog);
+      URL.revokeObjectURL(objectUrl);
+    };
   }, [file, visual]);
 
-  const Icon = isAudioSource(file) ? AudioTypeIcon : DocumentTypeIcon;
+  function markReady() {
+    setPhase("ready");
+  }
+
+  function markFallback() {
+    setPhase("fallback");
+  }
+
+  function onVideoLoadedMetadata(e: React.SyntheticEvent<HTMLVideoElement>) {
+    const el = e.currentTarget;
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      markReady();
+    };
+    const failSafe = window.setTimeout(finish, 2_500);
+    el.addEventListener(
+      "seeked",
+      () => {
+        window.clearTimeout(failSafe);
+        finish();
+      },
+      { once: true },
+    );
+    try {
+      const t =
+        Number.isFinite(el.duration) && el.duration > 0
+          ? Math.min(0.08, el.duration / 20)
+          : 0;
+      if (t > 0) {
+        el.currentTime = t;
+      } else {
+        window.clearTimeout(failSafe);
+        finish();
+      }
+    } catch {
+      window.clearTimeout(failSafe);
+      finish();
+    }
+  }
+
+  const showSpinner = visual && phase === "loading";
+  const Icon = isAudioSource(file)
+    ? AudioTypeIcon
+    : isVideo
+      ? VideoTypeIcon
+      : DocumentTypeIcon;
 
   return (
     <span className={styles.mediaPreviewFrame}>
-      {visual && !visualReady ? (
+      {showSpinner ? (
         <span className={styles.mediaPreviewPending} aria-hidden>
           <span className={styles.mediaPreviewSpinner} />
         </span>
       ) : null}
-      {isImageSource(file) && url ? (
+      {isImage && url && phase !== "fallback" ? (
         <img
           className={styles.mediaPreviewVisual}
           src={url}
           alt=""
-          onLoad={() => setVisualReady(true)}
+          onLoad={markReady}
+          onError={markFallback}
         />
       ) : null}
-      {isVideoSource(file) && url ? (
+      {isVideo && url && phase !== "fallback" ? (
         <video
           className={styles.mediaPreviewVisual}
           src={url}
           muted
           playsInline
           preload="metadata"
-          onLoadedData={() => setVisualReady(true)}
+          onLoadedMetadata={onVideoLoadedMetadata}
+          onLoadedData={markReady}
+          onError={markFallback}
         />
       ) : null}
-      {!visual ? (
+      {!visual || phase === "fallback" ? (
         <span className={styles.mediaPreviewIcon} aria-hidden>
           <Icon />
           <span className={styles.mediaPreviewIconLabel}>
-            {isAudioSource(file) ? "Audio" : "Doc"}
+            {isAudioSource(file) ? "Audio" : isVideo ? "Video" : "Doc"}
           </span>
         </span>
       ) : null}
     </span>
   );
+}
+
+function previewBadgeLabel(phase: VisualPreviewPhase): string {
+  if (phase === "loading") return "Loading";
+  if (phase === "fallback") return "Attached";
+  return "Ready";
 }
 
 function MediaPreviewCard({
@@ -119,12 +197,24 @@ function MediaPreviewCard({
   onRemove: () => void;
 }) {
   const kind = mediaKindLabel(file);
+  const [thumbPhase, setThumbPhase] = useState<VisualPreviewPhase>(
+    isImageSource(file) || isVideoSource(file) ? "loading" : "ready",
+  );
+  const badge = previewBadgeLabel(thumbPhase);
   return (
-    <li className={styles.mediaCard}>
+    <li className={styles.mediaCard} aria-label={`${kind}: ${file.name}`}>
       <div className={styles.mediaCardVisual}>
-        <MediaThumbnail file={file} />
-        <span className={styles.mediaCardBadge} title="Ready to use">
-          Ready
+        <MediaThumbnail file={file} onPhaseChange={setThumbPhase} />
+        <span
+          className={[
+            styles.mediaCardBadge,
+            thumbPhase === "loading" ? styles.mediaCardBadgeLoading : "",
+          ]
+            .filter(Boolean)
+            .join(" ")}
+          title={thumbPhase === "loading" ? "Generating preview" : "Attached for this reel"}
+        >
+          {badge}
         </span>
         <button
           type="button"
@@ -188,14 +278,18 @@ export function StudioComposerCard({
         continue;
       }
       if (file.size > MAX_INGEST_BYTES) {
-        setStatusHint(`Each file must be ${maxMb} MB or less.`);
+        setStatusHint(
+          `${file.name} is over ${maxMb} MB. Screen recordings and clips must be ${maxMb} MB or less each.`,
+        );
         continue;
       }
       const dup = next.some((f) => f.name === file.name && f.size === file.size);
       if (!dup) next.push(file);
     }
     if (rejected) {
-      setStatusHint("Use images, video, or text documents (.txt, .md, .pdf, .docx).");
+      setStatusHint(
+        "Use images, video (including .mp4 and .mov), audio, or text documents (.txt, .md, .pdf, .docx).",
+      );
     } else if (!statusHint?.includes("MB")) {
       setStatusHint(null);
     }
