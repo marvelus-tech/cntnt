@@ -178,47 +178,66 @@
   }
 }
 
-.pageHeadCompact {
-  gap: 0;
-  margin-bottom: -0.15rem;
+.resultsReelCard {
+  flex: 1;
+  min-height: 0;
 }
 
-.resultsToolbar {
+@media (max-width: 899px) {
+  .resultsReelCard {
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-elevated);
+    box-shadow: var(--shadow-float);
+  }
+
+  .previewBodyResults.resultsReelCard {
+    gap: 0;
+  }
+}
+
+.resultsPanelToolbar {
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 0.5rem 0.75rem;
-  width: 100%;
-}
-
-.resultsTitle {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 1rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  text-align: center;
+  flex-shrink: 0;
+  padding: 0.55rem 0.65rem;
+  border-bottom: 1px solid rgb(18 17 16 / 8%);
 }
 
 @media (min-width: 900px) {
-  .resultsTitle {
-    font-size: 1.0625rem;
+  .resultsPanelToolbar {
+    margin: -0.15rem -0.25rem 0;
+    padding: 0.35rem 0.25rem 0.65rem;
+    border-bottom-color: rgb(18 17 16 / 10%);
   }
 }
 
-.backToEditBtn,
+.resultsReelTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-align: center;
+  color: var(--ink);
+}
+
+.editBtn,
 .resultsRegenBtn {
   padding: 0.4rem 0.65rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg-elevated);
+  background: var(--bg);
   font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
   color: var(--ink);
 }
 
-.backToEditBtn:hover,
+.editBtn:hover,
 .resultsRegenBtn:hover:not(:disabled) {
   border-color: var(--ink);
   background: var(--accent-soft);
@@ -229,13 +248,17 @@
   cursor: not-allowed;
 }
 
-@media (min-width: 900px) {
-  .resultsToolbar {
-    position: sticky;
-    top: 0;
-    z-index: 5;
-    padding: 0.35rem 0 0.65rem;
-    background: var(--bg);
+@media (max-width: 899px) {
+  .resultsReelCard .previewMain,
+  .resultsReelCard .exportDock {
+    padding-left: 0.65rem;
+    padding-right: 0.65rem;
+  }
+
+  .resultsReelCard .exportDock {
+    padding-bottom: 0.65rem;
+    border-top: none;
+    margin-top: 0;
   }
 }
 

@@ -16,7 +16,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     title: `What is ${PRODUCT_DISPLAY_NAME}?`,
     body: [
       `${PRODUCT_DISPLAY_NAME} is a social video studio. You add clips, stills, voiceover or a soundtrack, plus a short brief. We build a timed reel plan with on-brand captions you can preview in the browser.`,
-      "When you are happy with it, export a vertical MP4 for Instagram and similar feeds. Your uploads and brief stay tied to each run so you can reopen and refine it later.",
+      "When you are happy with it, download a vertical video for Instagram and similar feeds. Your uploads and brief stay tied to each run so you can reopen and refine it later.",
     ],
   },
   {
@@ -33,7 +33,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     title: "How do credits work?",
     body: [
       "Signed-in accounts use credits for billable Studio work. Your balance appears in the header and on Settings → Billing, where you can buy top-ups ($5 for 100 credits or $15 for 350). Purchased credits last 12 months.",
-      "Typical costs: 12 credits for a caption plus reel plan, 35 credits to render a reel up to about 12 seconds, or 40 credits if you generate and render in the same session (a small bundle discount).",
+      "Typical costs: 12 credits for a caption plus reel plan, 35 credits to export a reel up to about 12 seconds, or 40 credits if you generate and export in the same session (a small bundle discount).",
       "Generation only spends credits after a successful run. If Studio says you are short on credits, open Billing to top up before you try again.",
     ],
   },
@@ -58,9 +58,9 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: "export-reel",
     title: "What is reel export?",
     body: [
-      "Export turns your reel plan into a short vertical MP4 with styled captions. You scrub and check timing in the browser preview before you commit.",
-      "When you export, Studio renders the full-resolution file in the background. Progress shows in Studio and the download appears when the render finishes.",
-      "Rendering costs 35 credits for a reel up to about 12 seconds, or 40 credits if you already generated in the same session. You must be signed in with enough credits on your balance.",
+      "Export turns your reel plan into a short vertical video with styled captions. Check timing in the browser preview before you download.",
+      "When you export, Studio builds the full-quality file in the background. Progress shows in Studio and the download appears when it is ready.",
+      "Export costs 35 credits for a reel up to about 12 seconds, or 40 credits if you already generated in the same session. You must be signed in with enough credits on your balance.",
     ],
   },
   {

@@ -102,10 +102,10 @@ export function ReelExportCard({
             status={exportStepStatus}
             mono
           />
-          <span className={styles.titleSub}>House reel draft</span>
+          <span className={styles.titleSub}>Reel draft</span>
         </h2>
         <p className={styles.muted}>
-          Run analysis on your uploads to build a proposed cut list before export.
+          Run analysis on your uploads to suggest edits before you download.
         </p>
         <div className={styles.actions}>
           <button
@@ -119,7 +119,7 @@ export function ReelExportCard({
         </div>
         {analyzingReel ? (
           <p className={styles.muted} role="status" aria-live="polite">
-            Building cut list from your uploads. This usually takes a few seconds.
+            Planning cuts from your uploads. This usually takes a few seconds.
           </p>
         ) : null}
       </section>
@@ -147,12 +147,12 @@ export function ReelExportCard({
             />
           </h2>
           <p className={styles.muted}>
-            Draft preview uses Remotion in the browser. Use the contact sheet
-            below to scrub time before export. Full-res MP4 is still Modal.
+            Preview your reel in the browser. Tap a frame below to jump to that
+            moment before you download.
           </p>
         </div>
         <Link className={styles.advanced} to="/studio/video">
-          Developer preview
+          Advanced tools
         </Link>
       </header>
 
@@ -176,13 +176,16 @@ export function ReelExportCard({
           aria-labelledby="export-ladder-heading"
         >
           <h3 id="export-ladder-heading" className={styles.exportLadderTitle}>
-            Export ladder
+            Video quality
           </h3>
           <p className={styles.muted}>
-            Pick a deliverable tier before you commit a Modal render. Segments
-            use hook, rest, and end keys on the worker.
+            Choose how sharp and large the download should be before you start.
           </p>
-          <div className={styles.exportTierGrid} role="radiogroup" aria-label="Export tier">
+          <div
+            className={styles.exportTierGrid}
+            role="radiogroup"
+            aria-label="Video quality"
+          >
             {HOUSE_EXPORT_TIERS.map((tier) => {
               const encode = resolveHouseExportEncode(tier);
               const selected = exportTier === tier;
@@ -207,15 +210,6 @@ export function ReelExportCard({
                   <span className={styles.exportTierName}>{encode.label}</span>
                   <span className={styles.exportTierDesc}>
                     {encode.description}
-                  </span>
-                  <span className={styles.exportTierMeta}>
-                    {encode.video.crf != null
-                      ? `CRF ${encode.video.crf}`
-                      : encode.video.bitrate}
-                    {encode.video.maxrate
-                      ? ` · max ${encode.video.maxrate}`
-                      : ""}
-                    {` · audio ${encode.audio.bitrate}`}
                   </span>
                 </button>
               );
@@ -252,14 +246,14 @@ export function ReelExportCard({
         ) : null}
         {job?.outputMp4Url ? (
           <a className={styles.download} href={job.outputMp4Url}>
-            Download MP4
+            Download your video
           </a>
         ) : null}
       </div>
 
       {analyzingReel && !recipe.houseProject ? (
         <p className={styles.muted} role="status" aria-live="polite">
-          Building cut list from your uploads. This usually takes a few seconds.
+          Planning cuts from your uploads. This usually takes a few seconds.
         </p>
       ) : null}
 
@@ -286,7 +280,7 @@ export function ReelExportCard({
           />
           {recipe.houseProject && !job?.outputMp4Url && job?.status !== "succeeded" ? (
             <p className={styles.muted}>
-              Run a full export before section re-renders (hook, body, end).
+              Download the full reel once before updating individual sections.
             </p>
           ) : null}
         </>
@@ -299,7 +293,7 @@ export function ReelExportCard({
       )}
 
       <details className={styles.jsonDisclosure}>
-        <summary>View recipe JSON</summary>
+        <summary>View advanced edit data</summary>
         <pre className={styles.json}>{JSON.stringify(recipe, null, 2)}</pre>
       </details>
     </section>

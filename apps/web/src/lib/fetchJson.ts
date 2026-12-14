@@ -53,7 +53,7 @@ export async function fetchJson<T>(
     data = JSON.parse(text) as T;
   } catch {
     throw new ApiResponseError(
-      "Server returned invalid JSON. Try again in a moment.",
+      "The server sent an unexpected response. Try again in a moment.",
       response.status,
     );
   }

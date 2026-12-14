@@ -29,9 +29,9 @@ interface HouseReelReviewProps {
 }
 
 const SECTION_LABELS: Record<HouseRenderSection, string> = {
-  hook: "Re-render hook",
-  body: "Re-render body",
-  end: "Re-render end card",
+  hook: "Update opening",
+  body: "Update middle",
+  end: "Update end card",
 };
 
 export function HouseReelReview({
@@ -66,7 +66,7 @@ export function HouseReelReview({
     >
       <header className={styles.head}>
         <h3 id="house-reel-review-heading" className={styles.title}>
-          House reel draft
+          Reel draft
         </h3>
         <p className={styles.note}>
           Draft for your review only. Nothing is published automatically until
@@ -82,36 +82,14 @@ export function HouseReelReview({
             disabled={busy || !onWhooshEnabledChange}
             onChange={(e) => onWhooshEnabledChange?.(e.target.checked)}
           />
-          Phrase-cut whoosh SFX on export
+          Short whoosh between phrases on export
         </label>
         {(audioAsm || mainVoice?.audioProcess) && (
           <p className={styles.audioMeta}>
-            Voice DSP:{" "}
-            {[
-              mainVoice?.audioProcess?.stage1 && "denoise",
-              mainVoice?.audioProcess?.stage2 && "tone",
-              mainVoice?.audioProcess?.stage3 && "level",
-              (audioAsm?.stage4 ?? mainVoice?.audioProcess?.stage4) && "bed",
-              (audioAsm?.stage5 ?? mainVoice?.audioProcess?.stage5) && "whoosh",
-              (audioAsm?.stage6 ?? mainVoice?.audioProcess?.stage6) && "master",
-            ]
-              .filter(Boolean)
-              .join(", ") || "pending"}
-            {(audioAsm?.masterIntegratedLufs ??
-              mainVoice?.audioProcess?.masterIntegratedLufs) != null ? (
-              <>
-                {" "}
-                (
-                {(
-                  audioAsm?.masterIntegratedLufs ??
-                  mainVoice?.audioProcess?.masterIntegratedLufs
-                )!.toFixed(1)}{" "}
-                LUFS)
-              </>
-            ) : null}
+            Voice and sound effects are balanced when you download.
             {audioAsm?.whooshCount != null && whooshOn
-              ? ` (${audioAsm.whooshCount} whoosh${
-                  audioAsm.whooshCount === 1 ? "" : "es"
+              ? ` (${audioAsm.whooshCount} transition${
+                  audioAsm.whooshCount === 1 ? "" : "s"
                 })`
               : null}
           </p>
@@ -120,7 +98,7 @@ export function HouseReelReview({
 
       <div className={styles.grid}>
         <div className={styles.cutPanel}>
-          <h4 className={styles.sub}>Proposed cut list</h4>
+          <h4 className={styles.sub}>Suggested cuts</h4>
           <div className={styles.tableScroll}>
             <table className={styles.table}>
               <thead>
@@ -231,8 +209,8 @@ export function HouseReelReview({
       />
 
       <p className={styles.captionHint}>
-        Hover a cut-list phrase to highlight its storyboard shots on the output
-        timeline. Click a contact sheet tile to scrub the draft player.
+        Hover a line to highlight matching shots on the timeline. Tap a frame
+        below to jump to that moment in the preview.
       </p>
 
       <ContactSheetPanel
@@ -365,10 +343,10 @@ function ContactSheetPanel({
     return (
       <section className={styles.sheetPanel} aria-labelledby="contact-sheet-h">
         <h4 id="contact-sheet-h" className={styles.sub}>
-          Draft contact sheet
+          Key frames
         </h4>
         <p className={styles.placeholder}>
-          Key frames appear after Analyze reel builds the house plan.
+          Moments from your reel appear after you run Analyze reel.
         </p>
       </section>
     );
@@ -378,19 +356,16 @@ function ContactSheetPanel({
     <section className={styles.sheetPanel} aria-labelledby="contact-sheet-h">
       <div className={styles.sheetHead}>
         <h4 id="contact-sheet-h" className={styles.sub}>
-          Draft contact sheet
+          Key frames
         </h4>
         <p className={styles.sheetMeta}>
-          {sheet.tiles.length} frames at {sheet.tileWidth}×{sheet.tileHeight},{" "}
-          {sheet.columnsPerRow} per row (reference §12).{" "}
-          {preview?.engine === "remotion" ? (
-            <>Scrub with the player above; PNG sheet exports in a later render pass.</>
-          ) : null}
+          {sheet.tiles.length} moments from your reel. Use the player above,
+          or tap a frame to jump there.
         </p>
       </div>
       {previewTimeSec != null ? (
         <p className={styles.playheadMeta} aria-live="polite">
-          Playhead {previewTimeSec.toFixed(2)}s
+          Now at {previewTimeSec.toFixed(2)}s
           {preview ? ` of ${preview.durationSec.toFixed(1)}s` : ""}
         </p>
       ) : null}
@@ -439,14 +414,6 @@ function ContactSheetPanel({
           );
         })}
       </div>
-      {preview?.modalJob ? (
-        <details className={styles.previewJobDisclosure}>
-          <summary>Low-res export job spec (Modal, planned)</summary>
-          <pre className={styles.previewJobJson}>
-            {JSON.stringify(preview.modalJob, null, 2)}
-          </pre>
-        </details>
-      ) : null}
     </section>
   );
 }
@@ -476,13 +443,13 @@ function MotionStoryboard({
 }) {
   return (
     <section className={styles.storyboard}>
-      <h4 className={styles.sub}>Output timeline</h4>
+      <h4 className={styles.sub}>Timeline</h4>
       {project.shots.length > 0 ? (
         <>
           <div
             className={styles.timeline}
             role="img"
-            aria-label="Output storyboard timeline"
+            aria-label="Reel timeline"
           >
             {timeline.segments.map((seg) => (
               <MotionSegment
@@ -535,7 +502,7 @@ function MotionStoryboard({
         </>
       ) : (
         <p className={styles.placeholder}>
-          Shot pairing preview will appear here after storyboard analysis.
+          Shot preview will appear here after you run Analyze reel.
         </p>
       )}
       {project.styleFlavor ? (
@@ -559,7 +526,7 @@ function MotionStoryboard({
               onClick={() => onPartialRerender(section)}
             >
               {partialRerenderSection === section
-                ? "Rendering…"
+                ? "Updating…"
                 : SECTION_LABELS[section]}
             </button>
           ))}
@@ -607,10 +574,10 @@ function KineticCaptionPanel({
     return (
       <section className={styles.captionPanel} aria-labelledby="kinetic-caps-h">
         <h4 id="kinetic-caps-h" className={styles.sub}>
-          Kinetic captions
+          On-screen captions
         </h4>
         <p className={styles.placeholder}>
-          Caption tokens appear after Analyze reel builds the house plan.
+          Caption timing appears after you run Analyze reel.
         </p>
       </section>
     );
@@ -619,10 +586,10 @@ function KineticCaptionPanel({
   return (
     <section className={styles.captionPanel} aria-labelledby="kinetic-caps-h">
       <h4 id="kinetic-caps-h" className={styles.sub}>
-        Kinetic captions
+        On-screen captions
       </h4>
       <p className={styles.captionMeta}>
-        Word-by-word tokens synced to output time. Punch words use your accent
+        Words appear in time with your reel. Highlight words use your accent
         color ({project.brand.accent}).
       </p>
       <ul className={styles.captionList}>

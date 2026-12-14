@@ -530,35 +530,16 @@ export function GeneratePage() {
           ) : null}
         </div>
 
-        <header
-          className={`${styles.pageHead} ${inResults ? styles.pageHeadCompact : ""}`}
-        >
+        <header className={styles.pageHead}>
           {inResults ? (
-            <div className={styles.resultsToolbar}>
-              <button
-                type="button"
-                className={styles.backToEditBtn}
-                onClick={backToEdit}
-              >
-                Back to edit
-              </button>
-              <h1 className={styles.resultsTitle}>Studio</h1>
-              <button
-                type="button"
-                className={styles.resultsRegenBtn}
-                disabled={!result || busy || regenerating}
-                onClick={() => void onRegenerate()}
-              >
-                {regenerating ? "Regenerating…" : "Regenerate"}
-              </button>
-            </div>
+            <h1 className="sr-only">Studio</h1>
           ) : (
             <>
               <h1 className={styles.title}>Studio</h1>
               <p className={styles.sub}>
                 {coachVisible
                   ? "Turn your media into a house-style reel."
-                  : "Add clips, stills, or audio, set your brief, preview the edit, and export MP4 when you approve."}
+                  : "Add clips, stills, or audio, set your brief, preview the edit, and download your video when you approve."}
               </p>
             </>
           )}
@@ -624,12 +605,44 @@ export function GeneratePage() {
               </h2>
             ) : (
               <h2 className="sr-only" id="studio-preview-heading">
-                Preview and export
+                Your reel
               </h2>
             )}
             <div
-              className={`${styles.previewBody} ${inResults ? styles.previewBodyResults : ""}`}
+              className={[
+                styles.previewBody,
+                inResults ? styles.previewBodyResults : "",
+                inResults ? styles.resultsReelCard : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
             >
+              {inResults ? (
+                <div
+                  className={styles.resultsPanelToolbar}
+                  role="toolbar"
+                  aria-label="Reel actions"
+                >
+                  <button
+                    type="button"
+                    className={styles.editBtn}
+                    onClick={backToEdit}
+                  >
+                    Edit
+                  </button>
+                  <p className={styles.resultsReelTitle} aria-hidden>
+                    Your reel
+                  </p>
+                  <button
+                    type="button"
+                    className={styles.resultsRegenBtn}
+                    disabled={!result || busy || regenerating}
+                    onClick={() => void onRegenerate()}
+                  >
+                    {regenerating ? "Regenerating…" : "Regenerate"}
+                  </button>
+                </div>
+              ) : null}
               <div className={styles.previewMain}>
                 <div
                   className={`${styles.floatCard} ${styles.angleCard} ${mobileStep === 2 ? styles.angleShowMobile : styles.angleHideMobile}`}

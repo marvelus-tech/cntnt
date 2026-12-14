@@ -20,6 +20,10 @@
   font-size: 0.8125rem;
 }
 
+.cardCompact .meta {
+  font-size: 0.75rem;
+}
+
 .cardCompact .caption {
   font-size: 0.875rem;
   line-height: 1.45;
@@ -31,10 +35,18 @@
 
 .head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 1rem;
   margin-bottom: 0.75rem;
+}
+
+.titleRow {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  min-width: 0;
 }
 
 .platform {
@@ -44,26 +56,25 @@
 }
 
 .meta {
-  margin: 0.35rem 0 0;
-  display: inline-block;
-  padding: 0.15rem 0.4rem;
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 400;
   color: var(--ink-muted);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  font-variant-numeric: tabular-nums;
 }
 
 .copy {
   flex-shrink: 0;
-  padding: 0.45rem 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--bg);
-  font-size: 0.8125rem;
-  font-weight: 600;
+  color: var(--ink);
   cursor: pointer;
 }
 

@@ -254,7 +254,7 @@ export function RunsPage() {
               </span>
               <span className={styles.startCopy}>
                 <span className={styles.startLabel}>Video studio</span>
-                <span className={styles.startHint}>Preview and tweak a recipe</span>
+                <span className={styles.startHint}>Preview and tweak a reel</span>
               </span>
             </Link>
           </li>
@@ -337,8 +337,8 @@ export function RunsPage() {
         <details className={styles.keys}>
           <summary className={styles.keysSummary}>Agent API keys</summary>
           <p className={styles.muted}>
-            Bearer keys for POST /api/generate. Platform holds model keys; you use{" "}
-            {PRODUCT_DISPLAY_NAME} API keys (soshl_ prefix).
+            Bearer keys for POST /api/generate. Platform holds model keys; your{" "}
+            {PRODUCT_DISPLAY_NAME} keys begin with soshl_ or cntnt_.
           </p>
           {keysError ? (
             <p className={styles.muted} role="alert">

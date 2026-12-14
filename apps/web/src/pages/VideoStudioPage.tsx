@@ -33,7 +33,7 @@ export function VideoStudioPage() {
       const json = (await res.json()) as unknown;
       setRecipe(parseEditRecipe(json));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load fixture");
+      setError(e instanceof Error ? e.message : "Failed to load template");
       setRecipe(null);
     }
   }, []);
@@ -52,11 +52,11 @@ export function VideoStudioPage() {
       <div className={styles.wrap}>
         <header className={styles.header}>
           <div>
-            <p className={styles.eyebrow}>Developer preview</p>
-            <h1 className={styles.title}>Fixture lab</h1>
+            <p className={styles.eyebrow}>Advanced tools</p>
+            <h1 className={styles.title}>Template lab</h1>
             <p className={styles.sub}>
-              QA golden recipes and Modal render wiring. For day-to-day work,
-              build and export reels from Studio.
+              Try sample reel layouts and test downloads. For everyday work,
+              build and export from Studio.
             </p>
           </div>
           <Link className={styles.back} to="/generate">
@@ -66,7 +66,7 @@ export function VideoStudioPage() {
 
         <div className={styles.controls}>
           <label className={styles.label} htmlFor="fixture-select">
-            Golden fixture
+            Sample template
           </label>
           <select
             id="fixture-select"
@@ -88,7 +88,7 @@ export function VideoStudioPage() {
             disabled={!recipe || exporting}
             onClick={() => recipe && void startExport(recipe)}
           >
-            {exporting ? "Exporting…" : "Export MP4"}
+            {exporting ? "Exporting…" : "Download video"}
           </button>
         </div>
 
@@ -111,7 +111,7 @@ export function VideoStudioPage() {
               inputProps={{ recipe, showMaskPreview: true }}
             />
           ) : (
-            <p className={styles.sub}>Loading recipe…</p>
+            <p className={styles.sub}>Loading template…</p>
           )}
         </div>
 
@@ -122,10 +122,10 @@ export function VideoStudioPage() {
             </p>
             {job.outputMp4Url ? (
               <a className={styles.download} href={job.outputMp4Url}>
-                Download MP4
+                Download your video
               </a>
             ) : (
-              <p className={styles.sub}>Usually 1 to 3 min while rendering.</p>
+              <p className={styles.sub}>Usually 1 to 3 min while exporting.</p>
             )}
           </div>
         )}
