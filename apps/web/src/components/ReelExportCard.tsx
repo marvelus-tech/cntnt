@@ -119,7 +119,7 @@ export function ReelExportCard({
             disabled={analyzingReel}
             onClick={() => void onAnalyzeReel()}
           >
-            {analyzingReel ? "Analyzing reel…" : "Analyze reel"}
+            {analyzingReel ? "Making reel…" : "Analyze reel"}
           </button>
         </div>
         {analyzingReel ? (
@@ -240,7 +240,7 @@ export function ReelExportCard({
             disabled={analyzingReel || exporting}
             onClick={() => void onAnalyzeReel()}
           >
-            {analyzingReel ? "Analyzing reel…" : "Analyze reel"}
+            {analyzingReel ? "Making reel…" : "Analyze reel"}
           </button>
         ) : null}
         <button

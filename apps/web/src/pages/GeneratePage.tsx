@@ -209,6 +209,8 @@ export function GeneratePage() {
         setError("Upload video or audio to analyze the reel");
         return;
       }
+      setStudioPhase("results");
+      setMobileStep(4);
       setPreparingReel(true);
       setReelUploadPercent(null);
       setReelTrimNotice(null);
@@ -604,7 +606,10 @@ export function GeneratePage() {
               onBriefChange={setBrief}
               onSubmit={() => void onGenerate()}
               onAnalyzeReel={() => void runAnalyzeReel()}
-              busy={busy || regenerating}
+              busy={busy || regenerating || preparingReel}
+              preparingReel={preparingReel}
+              reelUploadPercent={reelUploadPercent}
+              alertMessage={studioPhase === "drafting" ? error : null}
               placeholder={`e.g. ${BRIEF_EXAMPLES[exampleIdx]}`}
               hasDraft={Boolean(draftBanner)}
               onDraftsAction={resumeDraft}
