@@ -1,5 +1,14 @@
 export * from "./types.js";
 export {
+  MAX_STUDIO_DOCUMENT_BYTES,
+  MAX_STUDIO_MEDIA_BYTES,
+  MAX_STUDIO_MEDIA_TOTAL_BYTES,
+  MAX_STUDIO_INLINE_BYTES,
+  MAX_SOURCE_FILES as MAX_STUDIO_SOURCE_FILES,
+  STUDIO_LIMITS_FOLLOWUP,
+  mbFromBytes,
+} from "./studioLimits.js";
+export {
   ingest,
   MAX_INGEST_BYTES,
   type IngestInput,

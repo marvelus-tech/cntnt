@@ -3,6 +3,7 @@ import type { GenerateResult, StylePack } from "@cntnt/pipeline";
 const DRAFT_KEY = "cntnt-studio-draft-v1";
 const IDB_NAME = "cntnt-studio-files";
 const IDB_STORE = "draftFiles";
+/** Small stills and documents only; video/audio stay in memory until analyze. */
 const MAX_FILE_BYTES = 400_000;
 const MAX_TOTAL_BYTES = 900_000;
 
@@ -10,6 +11,8 @@ export interface StudioDraftMeta {
   brief: string;
   stylePackId: string;
   fileNames: string[];
+  /** Files that were attached but not saved in the browser (usually large media). */
+  notPersistedFileNames: string[];
   savedAt: string;
   result: GenerateResult | null;
 }
@@ -30,6 +33,17 @@ function openDb(): Promise<IDBDatabase> {
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
+}
+
+function shouldPersistInDraft(file: File): boolean {
+  const mime = file.type.toLowerCase();
+  if (mime.startsWith("video/") || mime.startsWith("audio/")) {
+    return false;
+  }
+  if (/\.(mov|mp4|m4v|webm|m4a|wav|mp3|aac)$/i.test(file.name)) {
+    return false;
+  }
+  return file.size <= MAX_FILE_BYTES;
 }
 
 async function readFiles(): Promise<File[]> {
@@ -59,7 +73,7 @@ async function writeFiles(files: File[]): Promise<void> {
   let total = 0;
   const kept: Array<{ name: string; blob: Blob }> = [];
   for (const file of files) {
-    if (file.size > MAX_FILE_BYTES) continue;
+    if (!shouldPersistInDraft(file)) continue;
     if (total + file.size > MAX_TOTAL_BYTES) break;
     kept.push({ name: file.name, blob: file });
     total += file.size;
@@ -79,11 +93,15 @@ export async function saveStudioDraft(input: {
   stylePack: StylePack | null;
   result: GenerateResult | null;
 }): Promise<void> {
+  const notPersistedFileNames = input.files
+    .filter((f) => !shouldPersistInDraft(f))
+    .map((f) => f.name);
   const meta: StoredDraft = {
     version: 1,
     brief: input.brief.slice(0, 4000),
     stylePackId: input.stylePack?.id ?? "",
     fileNames: input.files.map((f) => f.name),
+    notPersistedFileNames,
     savedAt: new Date().toISOString(),
     result: input.result,
   };
@@ -108,6 +126,7 @@ export async function loadStudioDraft(): Promise<{
         brief: meta.brief,
         stylePackId: meta.stylePackId,
         fileNames: meta.fileNames,
+        notPersistedFileNames: meta.notPersistedFileNames ?? [],
         savedAt: meta.savedAt,
         result: meta.result,
       },

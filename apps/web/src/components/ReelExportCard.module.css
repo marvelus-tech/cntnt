@@ -32,6 +32,14 @@
   color: var(--ink-muted);
 }
 
+.uploadProgress {
+  display: block;
+  width: 100%;
+  max-width: 18rem;
+  margin-top: 0.5rem;
+  height: 0.35rem;
+}
+
 .head {
   display: flex;
   flex-wrap: wrap;

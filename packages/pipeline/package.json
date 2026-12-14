@@ -28,6 +28,12 @@
       "require": "./dist/ingest.js",
       "default": "./dist/ingest.js"
     },
+    "./studioLimits": {
+      "types": "./dist/studioLimits.d.ts",
+      "import": "./dist/studioLimits.js",
+      "require": "./dist/studioLimits.js",
+      "default": "./dist/studioLimits.js"
+    },
     "./chunk": {
       "types": "./dist/chunk.d.ts",
       "import": "./dist/chunk.js",

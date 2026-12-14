@@ -1,10 +1,20 @@
 import type { EditRecipe, PhraseEdl } from "@cntnt/edit-recipe";
 import type { CutListRow } from "@cntnt/pipeline";
+import { MAX_STUDIO_INLINE_BYTES } from "@cntnt/pipeline";
 import {
   DEFAULT_BRAND_HANDLE,
   PRODUCT_DISPLAY_NAME,
 } from "../brand";
-import { isAudioSource, isImageSource, isVideoSource } from "../studioSourceFiles";
+import {
+  isAudioSource,
+  isImageSource,
+  isVideoSource,
+} from "../studioSourceFiles";
+import {
+  shouldBlobUploadMedia,
+  uploadStudioMediaToBlob,
+  type StudioUploadProgress,
+} from "./studioBlobUpload";
 
 export interface HousePrepareResponse {
   houseProject: EditRecipe["houseProject"];
@@ -14,10 +24,8 @@ export interface HousePrepareResponse {
   error?: string;
 }
 
-const MAX_INLINE_BYTES = 15 * 1024 * 1024;
-
 async function fileToBase64(file: File): Promise<string | undefined> {
-  if (file.size > MAX_INLINE_BYTES) return undefined;
+  if (file.size > MAX_STUDIO_INLINE_BYTES) return undefined;
   const buf = await file.arrayBuffer();
   const bytes = new Uint8Array(buf);
   let binary = "";
@@ -35,6 +43,7 @@ export async function prepareHouseReelViaApi(
     recipe?: EditRecipe;
     brief?: string;
     brand?: { name: string; handle: string };
+    onUploadProgress?: StudioUploadProgress;
   } = {},
 ): Promise<HousePrepareResponse> {
   const media = files.filter(
@@ -46,12 +55,33 @@ export async function prepareHouseReelViaApi(
 
   const assets = await Promise.all(
     media.map(async (file) => {
+      const mime = file.type || "application/octet-stream";
       const needsBytes = isAudioSource(file) || isVideoSource(file);
+
+      if (needsBytes && shouldBlobUploadMedia(file)) {
+        const uploaded = await uploadStudioMediaToBlob(
+          file,
+          options.onUploadProgress,
+        );
+        return {
+          name: file.name,
+          mime,
+          blobUrl: uploaded.blobUrl,
+          contentLength: uploaded.contentLength,
+        };
+      }
+
       const base64 = needsBytes ? await fileToBase64(file) : undefined;
+      if (needsBytes && !base64 && file.size > MAX_STUDIO_INLINE_BYTES) {
+        throw new Error(
+          `${file.name} is too large to upload inline. Sign in so Studio can stream it to storage.`,
+        );
+      }
       return {
         name: file.name,
-        mime: file.type || "application/octet-stream",
+        mime,
         ...(base64 ? { base64 } : {}),
+        ...(needsBytes && !base64 ? { contentLength: file.size } : {}),
       };
     }),
   );

@@ -5,6 +5,14 @@ export {
   MAX_INGEST_BYTES,
   type IngestInput,
 } from "./ingest.js";
+export {
+  MAX_STUDIO_DOCUMENT_BYTES,
+  MAX_STUDIO_MEDIA_BYTES,
+  MAX_STUDIO_MEDIA_TOTAL_BYTES,
+  MAX_STUDIO_INLINE_BYTES,
+  MAX_SOURCE_FILES as MAX_STUDIO_SOURCE_FILES,
+  mbFromBytes,
+} from "./studioLimits.js";
 export { chunkDocument, estimateTokens } from "./chunk.js";
 export { embedChunks } from "./embed.js";
 export { retrieveTopK, type ScoredChunk } from "./retrieve.js";

@@ -53,8 +53,16 @@ const IMAGE_EXT = /\.(png|jpe?g|gif|webp|avif)$/i;
 export interface HousePrepareAsset {
   name: string;
   mime: string;
-  /** Base64 audio/video bytes for ingest + xAI transcribe (Studio upload). */
+  /** Base64 audio/video bytes for ingest + xAI transcribe (small Studio uploads). */
   base64?: string;
+  /** Client-uploaded source on Vercel Blob (large video/audio). */
+  blobUrl?: string;
+  contentLength?: number;
+  /**
+   * Resolved media bytes on the server (from base64 or blob fetch).
+   * Not accepted from untrusted JSON clients; set in API route only.
+   */
+  rawBytes?: Buffer;
 }
 
 export interface PrepareHouseBrand {
@@ -229,12 +237,19 @@ export async function prepareHouseReel(
     const path = logicalPath(asset.name, role, role === "voice" ? voiceIndex : clipIndex);
     const probe = probeMediaMetadata(path);
     let extractPlan: MediaIngestPlan | undefined;
-    if (asset.base64) {
-      try {
-        audioBytesByPath.set(path, Buffer.from(asset.base64, "base64"));
-      } catch {
-        /* ignore invalid base64 */
-      }
+    const raw =
+      asset.rawBytes ??
+      (asset.base64
+        ? (() => {
+            try {
+              return Buffer.from(asset.base64, "base64");
+            } catch {
+              return undefined;
+            }
+          })()
+        : undefined);
+    if (raw) {
+      audioBytesByPath.set(path, raw);
     }
 
     if (role === "voice") {

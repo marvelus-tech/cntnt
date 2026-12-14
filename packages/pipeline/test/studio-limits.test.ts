@@ -1,0 +1,22 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  MAX_STUDIO_DOCUMENT_BYTES,
+  MAX_STUDIO_INLINE_BYTES,
+  MAX_STUDIO_MEDIA_BYTES,
+  MAX_STUDIO_MEDIA_TOTAL_BYTES,
+} from "../src/studioLimits.js";
+import { MAX_INGEST_BYTES } from "../src/ingest.js";
+
+describe("studio limits", () => {
+  it("keeps document ingest aligned with studio document cap", () => {
+    assert.equal(MAX_INGEST_BYTES, MAX_STUDIO_DOCUMENT_BYTES);
+    assert.equal(MAX_STUDIO_DOCUMENT_BYTES, 10 * 1024 * 1024);
+  });
+
+  it("exposes MVP media caps", () => {
+    assert.equal(MAX_STUDIO_MEDIA_BYTES, 100 * 1024 * 1024);
+    assert.equal(MAX_STUDIO_MEDIA_TOTAL_BYTES, 250 * 1024 * 1024);
+    assert.equal(MAX_STUDIO_INLINE_BYTES, 15 * 1024 * 1024);
+  });
+});

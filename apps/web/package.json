@@ -15,6 +15,7 @@
     "@cntnt/edit-recipe": "*",
     "@cntnt/pipeline": "*",
     "@cntnt/remotion-templates": "*",
+    "@vercel/blob": "^2.9.0",
     "@remotion/player": "^4.0.240",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

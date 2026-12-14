@@ -26,6 +26,8 @@ interface ReelExportCardProps {
   className?: string;
   canAnalyzeReel?: boolean;
   analyzingReel?: boolean;
+  /** 0–100 while large clips upload to storage before analysis. */
+  reelUploadPercent?: number | null;
   onAnalyzeReel?: () => void;
   onTogglePhraseApproved?: (phraseId: string, approved: boolean) => void;
   onMovePhrase?: (phraseId: string, direction: "up" | "down") => void;
@@ -42,6 +44,7 @@ export function ReelExportCard({
   className,
   canAnalyzeReel,
   analyzingReel,
+  reelUploadPercent,
   onAnalyzeReel,
   onTogglePhraseApproved,
   onMovePhrase,
@@ -119,7 +122,16 @@ export function ReelExportCard({
         </div>
         {analyzingReel ? (
           <p className={styles.muted} role="status" aria-live="polite">
-            Planning cuts from your uploads. This usually takes a few seconds.
+            {typeof reelUploadPercent === "number"
+              ? `Uploading clips… ${Math.round(reelUploadPercent)}%`
+              : "Planning cuts from your uploads. This usually takes a few seconds."}
+            {typeof reelUploadPercent === "number" ? (
+              <progress
+                className={styles.uploadProgress}
+                max={100}
+                value={Math.round(reelUploadPercent)}
+              />
+            ) : null}
           </p>
         ) : null}
       </section>
@@ -253,7 +265,16 @@ export function ReelExportCard({
 
       {analyzingReel && !recipe.houseProject ? (
         <p className={styles.muted} role="status" aria-live="polite">
-          Planning cuts from your uploads. This usually takes a few seconds.
+          {typeof reelUploadPercent === "number"
+            ? `Uploading clips… ${Math.round(reelUploadPercent)}%`
+            : "Planning cuts from your uploads. This usually takes a few seconds."}
+          {typeof reelUploadPercent === "number" ? (
+            <progress
+              className={styles.uploadProgress}
+              max={100}
+              value={Math.round(reelUploadPercent)}
+            />
+          ) : null}
         </p>
       ) : null}
 

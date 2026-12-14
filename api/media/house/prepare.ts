@@ -8,12 +8,12 @@ import {
 import type { HousePrepareAsset } from "@cntnt/pipeline/reel/prepare";
 import { prepareHouseReel } from "@cntnt/pipeline/reel/prepare";
 import { persistHouseProjectEdits } from "@cntnt/pipeline/reel/patch";
+import { MAX_STUDIO_INLINE_BYTES } from "@cntnt/pipeline";
 import { blobAccess } from "../../_lib/blobAccess.js";
 import { hasBlobToken } from "../../_lib/mediaJobs.js";
+import { resolvePrepareAssetsFromBlob } from "../../_lib/studioMediaBlob.js";
 import { updateRun } from "../../_lib/runHistory.js";
 import { resolvePrincipal } from "../../_lib/resolvePrincipal.js";
-
-const MAX_ASSET_BYTES = 15 * 1024 * 1024;
 
 interface PrepareBody {
   assets?: HousePrepareAsset[];
@@ -109,9 +109,9 @@ export default async function handler(
   for (const asset of body.assets) {
     if (!asset.base64) continue;
     const bytes = Buffer.byteLength(asset.base64, "base64");
-    if (bytes > MAX_ASSET_BYTES) {
+    if (bytes > MAX_STUDIO_INLINE_BYTES) {
       res.status(400).json({
-        error: `Asset ${asset.name} exceeds ${Math.round(MAX_ASSET_BYTES / (1024 * 1024))} MB`,
+        error: `Asset ${asset.name} is too large for inline upload. Upload the file in Studio and try again.`,
       });
       return;
     }
@@ -132,9 +132,10 @@ export default async function handler(
   const env = process.env;
 
   try {
+    const resolvedAssets = await resolvePrepareAssetsFromBlob(body.assets);
     const prepared = await prepareHouseReel(
       {
-        assets: body.assets,
+        assets: resolvedAssets,
         brand: body.brand,
         vocabularyHint: body.vocabularyHint,
         recipe,

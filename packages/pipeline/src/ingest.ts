@@ -1,4 +1,5 @@
 import type { RawDocument } from "./types.js";
+import { MAX_STUDIO_DOCUMENT_BYTES } from "./studioLimits.js";
 
 /** Lazy-load parsers so serverless bundles do not pull pdfjs at cold start. */
 async function parsePdfBuffer(buffer: Buffer): Promise<string> {
@@ -29,7 +30,8 @@ const DOCX_MIMES = new Set([
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 ]);
 
-export const MAX_INGEST_BYTES = 5 * 1024 * 1024;
+/** Document ingest cap (alias for Studio document limit). */
+export const MAX_INGEST_BYTES = MAX_STUDIO_DOCUMENT_BYTES;
 
 export interface IngestInput {
   name: string;
