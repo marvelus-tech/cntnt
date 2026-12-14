@@ -102,9 +102,9 @@ export function InstagramOutputCard({
         <p
           className={styles.offlineNote}
           role="status"
-          title="Sample output when the live model is unavailable"
+          title="Shown when a live caption is unavailable"
         >
-          Using offline sample. Sign in or try again.
+          Sample caption shown. Sign in or try again for a fresh one.
         </p>
       )}
       <p className={styles.caption}>{output.caption}</p>

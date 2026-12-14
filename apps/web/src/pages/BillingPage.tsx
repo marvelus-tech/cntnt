@@ -20,9 +20,9 @@ const PACKS: { sku: BillingSku; name: string; price: string; credits: number }[]
 ];
 
 const MENU_ROWS = [
-  { action: "Caption + recipe (Grok)", credits: 12 },
-  { action: "Reel render (up to 12s)", credits: 35 },
-  { action: "Caption + render (same session)", credits: 40 },
+  { action: "Caption + reel plan", credits: 12 },
+  { action: "Reel export (up to 12s)", credits: 35 },
+  { action: "Caption + export (same session)", credits: 40 },
 ];
 
 function formatWhen(iso: string): string {
@@ -172,7 +172,7 @@ export function BillingPage() {
       <header className={styles.head}>
         <h1 className={styles.title}>Billing</h1>
         <p className={styles.sub}>
-          Credits power Studio runs and reel renders. Top-ups last 12 months; subscription
+          Credits power Studio runs and reel exports. Top-ups last 12 months; subscription
           grants (coming soon) reset each month.
         </p>
       </header>
@@ -203,7 +203,7 @@ export function BillingPage() {
           </h2>
           <p className={styles.emptyLead}>
             {balanceUiState === "empty"
-              ? "Add a credit pack to generate captions, recipes, and reel exports in Studio."
+              ? "Add a credit pack to generate captions, reel plans, and exports in Studio."
               : `You have ${balanceForUi.toLocaleString("en-AU")} credits. A full Studio run needs ${CREDITS_PER_STUDIO_GENERATE}.`}
           </p>
           <button
@@ -215,8 +215,8 @@ export function BillingPage() {
             {checkoutBusy === "topup_mini" ? "Opening checkout…" : "Add credits ($5 pack)"}
           </button>
           <p className={styles.emptySecondary}>
-            Caption + recipe costs {CREDITS_PER_STUDIO_GENERATE} credits per run. Reel
-            renders cost more; see the menu below.
+            Caption + reel plan costs {CREDITS_PER_STUDIO_GENERATE} credits per run. Reel
+            exports cost more; see the menu below.
           </p>
         </section>
       ) : null}

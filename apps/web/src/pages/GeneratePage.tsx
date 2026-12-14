@@ -558,7 +558,7 @@ export function GeneratePage() {
               <p className={styles.sub}>
                 {coachVisible
                   ? "Turn your media into a house-style reel."
-                  : "Add clips, stills, or audio, set your brief, preview the edit, and export MP4 when you approve."}
+                  : "Add clips, stills, or audio, set your brief, preview the edit, and download your video when you approve."}
               </p>
             </>
           )}

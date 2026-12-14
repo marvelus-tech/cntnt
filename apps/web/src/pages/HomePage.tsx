@@ -60,7 +60,7 @@ const PHONE_BEATS: PhoneBeat[] = [
     liveRecording: false,
     centerLabel: "Instagram Reels",
     kicker: "Ship it",
-    title: "MP4 ready",
+    title: "Video ready",
     meta: "Post or schedule from your camera roll",
   },
 ];

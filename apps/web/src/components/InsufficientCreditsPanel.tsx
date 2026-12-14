@@ -31,7 +31,7 @@ export function InsufficientCreditsPanel({ error }: InsufficientCreditsPanelProp
       </dl>
       <p className={styles.hint}>
         A full Studio run uses about {CREDITS_PER_STUDIO_GENERATE} credits for caption and
-        recipe. Top up to continue.
+        reel plan. Top up to continue.
       </p>
       <Link className={styles.primaryCta} to={href}>
         Add credits

@@ -33,8 +33,8 @@ export interface HouseExportEncode {
 
 const MASTER_ENCODE: HouseExportEncode = {
   tier: "master",
-  label: "Master",
-  description: "Full quality for archive and re-edits (CRF 15 segments, AAC 256k).",
+  label: "Best quality",
+  description: "Sharpest download. Best for keeping an original or editing again later.",
   video: {
     codec: "libx264",
     preset: "medium",
@@ -53,8 +53,8 @@ const MASTER_ENCODE: HouseExportEncode = {
 
 const CHAT_ENCODE: HouseExportEncode = {
   tier: "chat",
-  label: "Chat copy",
-  description: "Instagram-friendly size (CRF 23, maxrate 9M, audio copy from master).",
+  label: "For social",
+  description: "Sized for Instagram and similar apps without a huge file.",
   video: {
     codec: "libx264",
     preset: "slow",
@@ -75,8 +75,8 @@ const CHAT_ENCODE: HouseExportEncode = {
 
 const SMALL_ENCODE: HouseExportEncode = {
   tier: "small",
-  label: "Small copy",
-  description: "Lightweight share file (2200k video, AAC 128k).",
+  label: "Light file",
+  description: "Smaller download for messages and quick shares.",
   video: {
     codec: "libx264",
     preset: "medium",

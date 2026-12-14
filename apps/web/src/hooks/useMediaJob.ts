@@ -64,9 +64,9 @@ export function exportStatusLabel(
   if (!job) return `Starting export…${elapsed}`;
   switch (job.status) {
     case "queued":
-      return `Queued for render${elapsed}`;
+      return `Queued for export${elapsed}`;
     case "rendering":
-      return `Rendering MP4${elapsed}`;
+      return `Creating your video${elapsed}`;
     case "succeeded":
       return "Export complete";
     case "failed":
@@ -218,7 +218,7 @@ export function useMediaJob() {
         }
         return;
       }
-      throw new Error(rendered.error ?? rendered.hint ?? "Render failed");
+      throw new Error(rendered.error ?? rendered.hint ?? "Export failed");
     },
     [applyJob, pollJob, setJobIdInUrl],
   );
@@ -269,7 +269,7 @@ export function useMediaJob() {
   const partialRerender = useCallback(
     async (sections: HouseRenderSection[]) => {
       if (!job?.id) {
-        setError("Export once before re-rendering a section.");
+        setError("Download the full reel once before updating a section.");
         return;
       }
       setError(null);
@@ -277,7 +277,7 @@ export function useMediaJob() {
         await triggerRender(job.id, { renderSections: sections });
       } catch (e) {
         setExporting(false);
-        setError(e instanceof Error ? e.message : "Re-render failed");
+        setError(e instanceof Error ? e.message : "Update failed");
       }
     },
     [job?.id, triggerRender],
