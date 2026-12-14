@@ -553,15 +553,17 @@ export function GeneratePage() {
           )}
         </header>
 
-        <div className={styles.mobileWorkflowNav}>
-          <StudioProgress
-            mode={inResults ? "results" : "drafting"}
-            mobileStep={mobileStep}
-            onMobileStepChange={goToStep}
-            canAdvanceFromStep1={files.length > 0}
-            canAdvanceFromPreview={Boolean(result) || busy || regenerating}
-          />
-        </div>
+        {inResults ? (
+          <div className={styles.mobileWorkflowNav}>
+            <StudioProgress
+              mode="results"
+              mobileStep={mobileStep}
+              onMobileStepChange={goToStep}
+              canAdvanceFromStep1={files.length > 0}
+              canAdvanceFromPreview={Boolean(result) || busy || regenerating}
+            />
+          </div>
+        ) : null}
 
         {coachVisible ? (
           <StudioCoachMark onDismiss={dismissCoach} />
@@ -595,9 +597,6 @@ export function GeneratePage() {
               onDraftsAction={resumeDraft}
               activeStep={activeStep}
               reelState={reelState}
-              mobileDraftStep={
-                inResults ? undefined : (mobileStep === 2 ? 2 : 1)
-              }
             />
             <DropboxConnect
               onImport={mergeFiles}
