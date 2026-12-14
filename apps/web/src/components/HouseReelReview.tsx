@@ -14,6 +14,8 @@ type HouseShot = HouseReelProject["shots"][number];
 
 interface HouseReelReviewProps {
   project: HouseReelProject;
+  stubPipeline?: boolean;
+  transcribe?: HouseTranscribeStubRow[];
   className?: string;
   /** When set, phrase approval toggles call back (Studio can persist on run). */
   onToggleApproved?: (phraseId: string, approved: boolean) => void;
@@ -41,6 +43,8 @@ const HEX_COLOR = /^#[0-9A-Fa-f]{6}$/;
 
 export function HouseReelReview({
   project,
+  stubPipeline,
+  transcribe,
   className,
   onToggleApproved,
   onMovePhrase,
@@ -79,6 +83,8 @@ export function HouseReelReview({
           you approve.
         </p>
       </header>
+
+      <HouseReelStubBanner stubPipeline={stubPipeline} transcribe={transcribe} />
 
       {onBrandColorsChange ? (
         <div className={styles.brandColors}>

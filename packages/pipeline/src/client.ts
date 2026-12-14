@@ -34,3 +34,7 @@ export {
 } from "./reel/houseProjectPatch.js";
 export { mergeHouseProjectIntoRecipe } from "./reel/mergeHouseRecipe.js";
 export type { CutListRow } from "./reel/cutList.js";
+export {
+  buildStubPipelineNotice,
+  type HouseTranscribeStubRow,
+} from "./reel/stubPipelineNotice.js";
