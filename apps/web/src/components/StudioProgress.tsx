@@ -4,45 +4,53 @@ import styles from "./StudioProgress.module.css";
 export type StudioStep = 1 | 2 | 3 | 4;
 export type ReelStepState = "locked" | "available" | "done";
 
+export type StudioProgressMode = "drafting" | "results";
+
 interface StudioProgressProps {
+  mode: StudioProgressMode;
   /** Mobile wizard step (can differ while user navigates back) */
   mobileStep: StudioStep;
   onMobileStepChange: (step: StudioStep) => void;
   canAdvanceFromStep1: boolean;
-  hasResult: boolean;
+  canAdvanceFromPreview: boolean;
 }
 
 export function StudioProgress({
+  mode,
   mobileStep,
   onMobileStepChange,
   canAdvanceFromStep1,
-  hasResult,
+  canAdvanceFromPreview,
 }: StudioProgressProps) {
+  const drafting = mode === "drafting";
+  const totalSteps = drafting ? 2 : 4;
+  const minStep = drafting ? 1 : 3;
+  const maxStep = drafting ? 2 : 4;
   const mobileLabel = STUDIO_STEP_LABELS[mobileStep] ?? "Studio";
 
   function canGoNext(): boolean {
-    if (mobileStep === 1) return canAdvanceFromStep1;
-    if (mobileStep === 2) return true;
-    if (mobileStep === 3) return hasResult;
+    if (drafting) {
+      if (mobileStep === 1) return canAdvanceFromStep1;
+      return false;
+    }
+    if (mobileStep === 3) return canAdvanceFromPreview;
     return false;
   }
 
   function onNext() {
-    if (mobileStep === 1 && canAdvanceFromStep1) {
-      onMobileStepChange(2);
+    if (drafting) {
+      if (mobileStep === 1 && canAdvanceFromStep1) {
+        onMobileStepChange(2);
+      }
       return;
     }
-    if (mobileStep === 2) {
-      onMobileStepChange(3);
-      return;
-    }
-    if (mobileStep === 3 && hasResult) {
+    if (mobileStep === 3 && canAdvanceFromPreview) {
       onMobileStepChange(4);
     }
   }
 
   function onBack() {
-    if (mobileStep > 1) {
+    if (mobileStep > minStep) {
       onMobileStepChange((mobileStep - 1) as StudioStep);
     }
   }
@@ -54,19 +62,19 @@ export function StudioProgress({
           type="button"
           className={styles.navBtn}
           onClick={onBack}
-          disabled={mobileStep <= 1}
+          disabled={mobileStep <= minStep}
         >
           Back
         </button>
         <span className={styles.mobileStepLabel}>
-          Step {mobileStep} of {hasResult ? 4 : 3}
+          Step {mobileStep} of {totalSteps}
           <span className={styles.mobileStepName}> · {mobileLabel}</span>
         </span>
         <button
           type="button"
           className={styles.navBtn}
           onClick={onNext}
-          disabled={!canGoNext() || mobileStep >= 4}
+          disabled={!canGoNext() || mobileStep >= maxStep}
         >
           Next
         </button>

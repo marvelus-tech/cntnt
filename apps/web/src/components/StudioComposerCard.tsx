@@ -35,6 +35,8 @@ interface StudioComposerCardProps {
   hasDraft?: boolean;
   activeStep: StudioStep;
   reelState: ReelStepState;
+  /** Mobile drafting wizard: show one compose section at a time */
+  mobileDraftStep?: 1 | 2;
 }
 
 function Thumbnail({ file }: { file: File }) {
@@ -80,6 +82,7 @@ export function StudioComposerCard({
   hasDraft,
   activeStep,
   reelState,
+  mobileDraftStep,
 }: StudioComposerCardProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const mediaSectionId = useId();
@@ -210,7 +213,13 @@ export function StudioComposerCard({
       </header>
 
       <section
-        className={`${styles.section} ${styles.mediaSection}`}
+        className={[
+          styles.section,
+          styles.mediaSection,
+          mobileDraftStep === 2 ? styles.sectionHideMobile : "",
+        ]
+          .filter(Boolean)
+          .join(" ")}
         aria-labelledby={mediaSectionId}
       >
         <div className={styles.sectionHead}>
@@ -275,7 +284,13 @@ export function StudioComposerCard({
       </section>
 
       <section
-        className={`${styles.section} ${styles.briefSection}`}
+        className={[
+          styles.section,
+          styles.briefSection,
+          mobileDraftStep === 1 ? styles.sectionHideMobile : "",
+        ]
+          .filter(Boolean)
+          .join(" ")}
         aria-labelledby={briefLabelId}
       >
         <label className={styles.sectionTitle} id={briefLabelId} htmlFor={briefFieldId}>
@@ -313,7 +328,14 @@ export function StudioComposerCard({
         ) : null}
       </section>
 
-      <div className={styles.toolbar}>
+      <div
+        className={[
+          styles.toolbar,
+          mobileDraftStep === 1 ? styles.sectionHideMobile : "",
+        ]
+          .filter(Boolean)
+          .join(" ")}
+      >
         <div className={styles.toolbarRight}>
           <button
             type="button"
