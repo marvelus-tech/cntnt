@@ -11,10 +11,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { CaptionStack } from "../components/CaptionStack";
 import { DropboxConnect } from "../components/DropboxConnect";
-import { PromptBar } from "../components/PromptBar";
 import { ReelExportCard } from "../components/ReelExportCard";
 import { StudioExportLocked } from "../components/StudioExportLocked";
-import { StudioStepChip } from "../components/StudioStepChip";
 import {
   StudioProgress,
   type ReelStepState,
@@ -114,6 +112,12 @@ export function GeneratePage() {
     }, 8000);
     return () => window.clearInterval(t);
   }, []);
+
+  useEffect(() => {
+    if (studioPhase === "results" && mobileStep < 3) {
+      setMobileStep(3);
+    }
+  }, [mobileStep, studioPhase]);
 
   useEffect(() => {
     const stepParam = searchParams.get("step");
@@ -426,6 +430,9 @@ export function GeneratePage() {
   }
 
   function goToStep(step: StudioStep) {
+    if (studioPhase === "drafting" && step > 2) {
+      return;
+    }
     if (step >= 3) {
       setStudioPhase("results");
     }
@@ -481,9 +488,10 @@ export function GeneratePage() {
       : styles.reelHideMobile;
 
   const captionMobileHidden =
-    !inResults && (mobileStep === 2 || mobileStep === 4)
-      ? styles.captionHideMobile
-      : undefined;
+    inResults && mobileStep === 4 ? styles.captionHideMobile : undefined;
+
+  const exportMobileHidden =
+    inResults && mobileStep === 3 ? styles.reelHideMobile : undefined;
 
   const displayResult =
     result && captionVariants.length
@@ -545,26 +553,30 @@ export function GeneratePage() {
           )}
         </header>
 
-        {!inResults ? (
-          <div className={styles.mobileWorkflowNav}>
-            <StudioProgress
-              mobileStep={mobileStep}
-              onMobileStepChange={goToStep}
-              canAdvanceFromStep1={files.length > 0}
-              hasResult={Boolean(result)}
-            />
-          </div>
-        ) : null}
+        <div className={styles.mobileWorkflowNav}>
+          <StudioProgress
+            mode={inResults ? "results" : "drafting"}
+            mobileStep={mobileStep}
+            onMobileStepChange={goToStep}
+            canAdvanceFromStep1={files.length > 0}
+            canAdvanceFromPreview={Boolean(result) || busy || regenerating}
+          />
+        </div>
 
         {coachVisible ? (
           <StudioCoachMark onDismiss={dismissCoach} />
         ) : null}
 
         <div
-          className={`${styles.workspace} ${inResults ? styles.workspaceResults : ""}`}
+          className={[
+            styles.workspace,
+            inResults ? styles.workspaceResults : styles.workspaceDrafting,
+          ]
+            .filter(Boolean)
+            .join(" ")}
         >
           <section
-            className={`${styles.panelCompose} ${styles.columnSources} ${inResults ? styles.composeHidden : ""} ${!inResults && mobileStep !== 1 ? styles.hideMobile : ""}`}
+            className={`${styles.panelCompose} ${styles.columnSources} ${inResults ? styles.composeHidden : ""}`}
             aria-hidden={inResults}
           >
             <h2 id="sources-heading" className="sr-only">
@@ -583,6 +595,9 @@ export function GeneratePage() {
               onDraftsAction={resumeDraft}
               activeStep={activeStep}
               reelState={reelState}
+              mobileDraftStep={
+                inResults ? undefined : (mobileStep === 2 ? 2 : 1)
+              }
             />
             <DropboxConnect
               onImport={mergeFiles}
@@ -590,34 +605,17 @@ export function GeneratePage() {
             />
           </section>
 
-          <section
-            className={`${styles.panelPreview} ${styles.columnOutput} ${inResults ? styles.panelResults : ""} ${!inResults && mobileStep === 1 ? styles.hideMobile : ""}`}
-            aria-labelledby="studio-preview-heading"
-          >
-            {!inResults ? (
-              <h2 className={styles.previewHeadingRow} id="studio-preview-heading">
-                <StudioStepChip
-                  step={3}
-                  label="Preview"
-                  status={getStepChipStatus(3, activeStep, reelState)}
-                  mono
-                />
-              </h2>
-            ) : (
+          {inResults ? (
+            <section
+              className={`${styles.panelPreview} ${styles.columnOutput} ${styles.panelResults}`}
+              aria-labelledby="studio-preview-heading"
+            >
               <h2 className="sr-only" id="studio-preview-heading">
                 Your reel
               </h2>
-            )}
-            <div
-              className={[
-                styles.previewBody,
-                inResults ? styles.previewBodyResults : "",
-                inResults ? styles.resultsReelCard : "",
-              ]
-                .filter(Boolean)
-                .join(" ")}
-            >
-              {inResults ? (
+              <div
+                className={`${styles.previewBody} ${styles.previewBodyResults} ${styles.resultsReelCard}`}
+              >
                 <div
                   className={styles.resultsPanelToolbar}
                   role="toolbar"
@@ -642,67 +640,53 @@ export function GeneratePage() {
                     {regenerating ? "Regenerating…" : "Regenerate"}
                   </button>
                 </div>
-              ) : null}
-              <div className={styles.previewMain}>
-                <div
-                  className={`${styles.floatCard} ${styles.angleCard} ${mobileStep === 2 ? styles.angleShowMobile : styles.angleHideMobile}`}
-                >
-                  <h2 className={styles.cardTitle}>Angle</h2>
-                  <p className={styles.angleHint}>
-                    Use the prompt bar at the bottom. Enter generates; Shift+Enter
-                    adds a line.
-                  </p>
-                  <p className={styles.exampleChip} aria-live="polite">
-                    Example: {BRIEF_EXAMPLES[exampleIdx]}
-                  </p>
+                <div className={styles.previewMain}>
+                  <CaptionStack
+                    busy={busy}
+                    regenerating={regenerating}
+                    result={displayResult}
+                    captionVariants={captionVariants}
+                    activeVariantIndex={variantIndex}
+                    onSelectVariant={setVariantIndex}
+                    onCopyReady={(focusCopy) => {
+                      copyFocusRef.current = focusCopy;
+                    }}
+                    className={captionMobileHidden}
+                    compact
+                    hideRegenerate
+                  />
                 </div>
 
-                <CaptionStack
-                  busy={busy}
-                  regenerating={regenerating}
-                  result={displayResult}
-                  captionVariants={captionVariants}
-                  activeVariantIndex={variantIndex}
-                  onSelectVariant={setVariantIndex}
-                  onRegenerate={
-                    result && !busy && !inResults
-                      ? () => void onRegenerate()
-                      : undefined
-                  }
-                  onCopyReady={(focusCopy) => {
-                    copyFocusRef.current = focusCopy;
-                  }}
-                  className={captionMobileHidden}
-                  compact={inResults}
-                  hideRegenerate={inResults}
-                />
+                <div
+                  className={[styles.exportDock, exportMobileHidden]
+                    .filter(Boolean)
+                    .join(" ")}
+                >
+                  {reelMediaReady || result?.recipe ? (
+                    <ReelExportCard
+                      locked={reelMediaReady ? false : !result?.recipe}
+                      recipe={displayResult?.recipe ?? result?.recipe}
+                      className={`${reelMobileClass ?? ""} ${styles.exportDockCard} ${activeStep < 4 ? styles.exportSubordinate : ""}`.trim()}
+                      canAnalyzeReel={reelMediaReady}
+                      analyzingReel={preparingReel}
+                      onAnalyzeReel={() => void runAnalyzeReel()}
+                      onTogglePhraseApproved={onTogglePhraseApproved}
+                      onMovePhrase={onMovePhrase}
+                      onWhooshEnabledChange={onWhooshEnabledChange}
+                      onEndCardChange={onEndCardChange}
+                      onExportTierChange={onExportTierChange}
+                      reelReviewBusy={persistingReel}
+                      exportStepStatus={getStepChipStatus(4, activeStep, reelState)}
+                    />
+                  ) : (
+                    <StudioExportLocked
+                      status={getStepChipStatus(4, activeStep, reelState)}
+                    />
+                  )}
+                </div>
               </div>
-
-              <div className={styles.exportDock}>
-                {reelMediaReady || result?.recipe ? (
-                  <ReelExportCard
-                    locked={reelMediaReady ? false : !result?.recipe}
-                    recipe={displayResult?.recipe ?? result?.recipe}
-                    className={`${reelMobileClass ?? ""} ${styles.exportDockCard} ${activeStep < 4 ? styles.exportSubordinate : ""}`.trim()}
-                    canAnalyzeReel={reelMediaReady}
-                    analyzingReel={preparingReel}
-                    onAnalyzeReel={() => void runAnalyzeReel()}
-                    onTogglePhraseApproved={onTogglePhraseApproved}
-                    onMovePhrase={onMovePhrase}
-                    onWhooshEnabledChange={onWhooshEnabledChange}
-                    onEndCardChange={onEndCardChange}
-                    onExportTierChange={onExportTierChange}
-                    reelReviewBusy={persistingReel}
-                    exportStepStatus={getStepChipStatus(4, activeStep, reelState)}
-                  />
-                ) : (
-                  <StudioExportLocked
-                    status={getStepChipStatus(4, activeStep, reelState)}
-                  />
-                )}
-              </div>
-            </div>
-          </section>
+            </section>
+          ) : null}
         </div>
 
         {insufficientCredits ? (
@@ -714,18 +698,6 @@ export function GeneratePage() {
           </div>
         ) : null}
 
-        {!inResults && mobileStep !== 1 ? (
-          <footer className={styles.footer}>
-            <PromptBar
-              id="studio-brief-footer"
-              brief={brief}
-              onBriefChange={setBrief}
-              onSubmit={onGenerate}
-              busy={busy || regenerating}
-              placeholder={BRIEF_EXAMPLES[exampleIdx]}
-            />
-          </footer>
-        ) : null}
       </div>
     </StudioCanvas>
   );
