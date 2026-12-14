@@ -4,6 +4,7 @@ import {
   mergeHouseProjectIntoRecipe,
   movePhraseInOrder,
   type GenerateResult,
+  type HouseTranscribeStubRow,
   type PlatformOutput,
   type StylePack,
 } from "@cntnt/pipeline";
@@ -92,6 +93,12 @@ export function GeneratePage() {
     null,
   );
   const [reelTrimNotice, setReelTrimNotice] = useState<string | null>(null);
+  const [reelStubPipeline, setReelStubPipeline] = useState<boolean | undefined>(
+    undefined,
+  );
+  const [reelTranscribe, setReelTranscribe] = useState<
+    HouseTranscribeStubRow[] | undefined
+  >(undefined);
   const [persistingReel, setPersistingReel] = useState(false);
   const copyFocusRef = useRef<(() => void) | null>(null);
   const runLoadedRef = useRef(false);
@@ -212,6 +219,8 @@ export function GeneratePage() {
       setPreparingReel(true);
       setReelUploadPercent(null);
       setReelTrimNotice(null);
+      setReelStubPipeline(undefined);
+      setReelTranscribe(undefined);
       setError(null);
       try {
         const prepared = await prepareHouseReelViaApi(files, {
@@ -221,6 +230,8 @@ export function GeneratePage() {
           onUploadProgress: (p) => setReelUploadPercent(p.percentage),
         });
         mergeRecipe(prepared.recipe);
+        setReelStubPipeline(prepared.stubPipeline);
+        setReelTranscribe(prepared.transcribe);
         if (prepared.reelTrimmedToTarget) {
           setReelTrimNotice(
             "Your reel is trimmed to about 60 seconds for a tight house cut.",
@@ -335,6 +346,26 @@ export function GeneratePage() {
       });
       mergeRecipe(next);
       queuePersistHouseProject(next, { exportTier: tier });
+    },
+    [mergeRecipe, queuePersistHouseProject, result?.recipe],
+  );
+
+  const onBrandColorsChange = useCallback(
+    (patch: { textColor: string; accent: string }) => {
+      const recipe = result?.recipe;
+      const project = recipe?.houseProject;
+      if (!recipe || !project) return;
+      const houseProject = {
+        ...project,
+        brand: {
+          ...project.brand,
+          textColor: patch.textColor,
+          accent: patch.accent,
+        },
+      };
+      const next = mergeHouseProjectIntoRecipe(recipe, houseProject);
+      mergeRecipe(next);
+      queuePersistHouseProject(next);
     },
     [mergeRecipe, queuePersistHouseProject, result?.recipe],
   );
@@ -683,7 +714,10 @@ export function GeneratePage() {
                       analyzingReel={preparingReel}
                       reelUploadPercent={reelUploadPercent}
                       reelTrimNotice={reelTrimNotice}
+                      reelStubPipeline={reelStubPipeline}
+                      reelTranscribe={reelTranscribe}
                       onAnalyzeReel={() => void runAnalyzeReel()}
+                      onBrandColorsChange={onBrandColorsChange}
                       onTogglePhraseApproved={onTogglePhraseApproved}
                       onMovePhrase={onMovePhrase}
                       onWhooshEnabledChange={onWhooshEnabledChange}

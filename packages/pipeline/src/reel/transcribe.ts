@@ -2,6 +2,13 @@
  * Transcription hooks (reference §6). Workers run faster-whisper; API uses xAI when keyed.
  */
 
+import { inferTranscribeUploadMeta } from "./transcribeUpload.js";
+
+export {
+  buildStubPipelineNotice,
+  type HouseTranscribeStubRow,
+} from "./stubPipelineNotice.js";
+
 export interface TranscribeWord {
   text: string;
   start: number;
@@ -19,6 +26,8 @@ export interface TranscribeResult {
 export interface TranscribeRequest {
   takeId: string;
   wavPath: string;
+  /** Original ingest path (`voice/foo.webm`) for container sniffing when WAV extract is skipped. */
+  sourceFile?: string;
   /** Domain/filler hint for initial_prompt */
   vocabularyHint?: string;
   vadFilter?: boolean;
@@ -113,8 +122,9 @@ export function createTranscribeProvider(options?: {
     }
     try {
       const form = new FormData();
-      const blob = new Blob([Uint8Array.from(audio)], { type: "audio/wav" });
-      form.append("file", blob, `${req.takeId}.wav`);
+      const upload = inferTranscribeUploadMeta(audio, req.sourceFile);
+      const blob = new Blob([Uint8Array.from(audio)], { type: upload.mime });
+      form.append("file", blob, upload.filename);
       form.append("model", "whisper-large-v3");
       form.append("response_format", "verbose_json");
       form.append("timestamp_granularities[]", "word");

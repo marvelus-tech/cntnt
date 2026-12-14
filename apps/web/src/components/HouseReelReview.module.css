@@ -22,6 +22,34 @@
   opacity: 0.85;
 }
 
+.brandColors {
+  margin-bottom: 0.85rem;
+}
+
+.brandColorRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.colorLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  opacity: 0.9;
+}
+
+.colorInput {
+  width: 2.75rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
 .sub {
   margin: 0 0 0.5rem;
   font-size: 0.8rem;

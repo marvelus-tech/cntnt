@@ -5,7 +5,9 @@ import type {
 } from "@cntnt/edit-recipe";
 import { HOUSE_RENDER_SECTIONS, houseWhooshEnabled } from "@cntnt/edit-recipe";
 import { phraseOutputSpans } from "@cntnt/edit-recipe";
+import type { HouseTranscribeStubRow } from "@cntnt/pipeline";
 import { useMemo, useState, type CSSProperties } from "react";
+import { HouseReelStubBanner } from "./HouseReelStubBanner";
 import styles from "./HouseReelReview.module.css";
 
 type HouseShot = HouseReelProject["shots"][number];
@@ -23,6 +25,7 @@ interface HouseReelReviewProps {
   onPartialRerender?: (section: HouseRenderSection) => void;
   onWhooshEnabledChange?: (enabled: boolean) => void;
   onEndCardChange?: (patch: { hold: number }) => void;
+  onBrandColorsChange?: (patch: { textColor: string; accent: string }) => void;
   /** Output seconds synced to the Remotion draft player. */
   previewTimeSec?: number | null;
   onPreviewTimeSec?: (timeSec: number, phraseId?: string) => void;
@@ -33,6 +36,8 @@ const SECTION_LABELS: Record<HouseRenderSection, string> = {
   body: "Update middle",
   end: "Update end card",
 };
+
+const HEX_COLOR = /^#[0-9A-Fa-f]{6}$/;
 
 export function HouseReelReview({
   project,
@@ -46,6 +51,7 @@ export function HouseReelReview({
   onPartialRerender,
   onWhooshEnabledChange,
   onEndCardChange,
+  onBrandColorsChange,
   previewTimeSec = null,
   onPreviewTimeSec,
 }: HouseReelReviewProps) {
@@ -73,6 +79,52 @@ export function HouseReelReview({
           you approve.
         </p>
       </header>
+
+      {onBrandColorsChange ? (
+        <div className={styles.brandColors}>
+          <h4 className={styles.sub}>Caption colors</h4>
+          <div className={styles.brandColorRow}>
+            <label className={styles.colorLabel}>
+              Text
+              <input
+                type="color"
+                className={styles.colorInput}
+                value={
+                  HEX_COLOR.test(project.brand.textColor)
+                    ? project.brand.textColor
+                    : "#EFEAD8"
+                }
+                disabled={busy}
+                onChange={(e) =>
+                  onBrandColorsChange({
+                    textColor: e.target.value,
+                    accent: project.brand.accent,
+                  })
+                }
+              />
+            </label>
+            <label className={styles.colorLabel}>
+              Accent
+              <input
+                type="color"
+                className={styles.colorInput}
+                value={
+                  HEX_COLOR.test(project.brand.accent)
+                    ? project.brand.accent
+                    : "#C8F55A"
+                }
+                disabled={busy}
+                onChange={(e) =>
+                  onBrandColorsChange({
+                    textColor: project.brand.textColor,
+                    accent: e.target.value,
+                  })
+                }
+              />
+            </label>
+          </div>
+        </div>
+      ) : null}
 
       <div className={styles.audioPanel}>
         <label className={styles.whooshLabel}>
