@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  isAudioSource,
+  isVideoSource,
   validateStudioFileAdd,
   studioFileRejectMessage,
   totalMediaBytes,
@@ -10,6 +12,20 @@ function mockFile(name: string, size: number, type = "video/mp4"): File {
   Object.defineProperty(file, "size", { value: size });
   return file;
 }
+
+describe("studio media kind", () => {
+  it("treats audio/webm voiceover as audio, not video", () => {
+    const file = mockFile("voiceover-179723670.webm", 348 * 1024, "audio/webm");
+    expect(isAudioSource(file)).toBe(true);
+    expect(isVideoSource(file)).toBe(false);
+  });
+
+  it("still treats screen recording webm as video", () => {
+    const file = mockFile("ScreenRecording.webm", 49 * 1024 * 1024, "video/webm");
+    expect(isVideoSource(file)).toBe(true);
+    expect(isAudioSource(file)).toBe(false);
+  });
+});
 
 describe("validateStudioFileAdd", () => {
   it("allows manifest-sized video under per-file cap", () => {

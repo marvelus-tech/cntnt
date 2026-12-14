@@ -49,9 +49,9 @@ function formatFileSize(bytes: number): string {
 }
 
 function mediaKindLabel(file: File): string {
+  if (isAudioSource(file)) return "Audio";
   if (isVideoSource(file)) return "Video";
   if (isImageSource(file)) return "Image";
-  if (isAudioSource(file)) return "Audio";
   if (isDocumentSource(file)) return "Document";
   return "File";
 }
@@ -378,7 +378,9 @@ export function StudioComposerCard({
   const primaryActionIsReel =
     outputMode === "video" && reelMediaReady && !docsReady && canSubmitReel;
   const submitCtaLabel = preparingReel
-    ? "Making reel…"
+    ? typeof reelUploadPercent === "number"
+      ? `Uploading ${Math.round(reelUploadPercent)}%…`
+      : "Making reel…"
     : primaryActionIsReel
       ? "Make reel"
       : "Generate";
