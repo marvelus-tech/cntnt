@@ -1,4 +1,4 @@
-import { phraseOutputSpans, type PhraseEdl } from "@cntnt/edit-recipe";
+import type { PhraseEdl } from "@cntnt/edit-recipe";
 import { END_HOLD_SEC, outputTimelineDurationSec } from "./buildCaptionPlan.js";
 import { MAX_EXPORT_SECONDS } from "../studioLimits.js";
 
