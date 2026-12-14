@@ -245,7 +245,7 @@ export function StudioComposerCard({
   onSubmit,
   onAnalyzeReel,
   busy,
-  placeholder = "Describe the angle, audience, or what to make from your sources.",
+  placeholder = "Describe the angle and audience. House style targets about a 60 second reel.",
   onDraftsAction,
   hasDraft,
   activeStep,
@@ -671,8 +671,8 @@ function ComposerDropZone({
       </span>
       <span className={styles.dropTitle}>or drop media here</span>
       <span className={styles.dropDetail}>
-        Up to {MAX_SOURCE_FILES} files. Media up to {maxMediaMb()} MB each (
-        {maxDocumentMb()} MB for documents).
+        Up to {MAX_SOURCE_FILES} files, about 60s reel. Media up to {maxMediaMb()}{" "}
+        MB each ({maxDocumentMb()} MB for documents).
       </span>
     </div>
   );

@@ -45,6 +45,10 @@ import {
   cleanWordsByTake,
   refineEndCard,
 } from "./buildCaptionPlan.js";
+import {
+  cappedRecipeDurationSec,
+  trimPhrasesToTargetReelDuration,
+} from "./trimPhraseEdl.js";
 
 const AUDIO_EXT = /\.(m4a|wav|mp3|aac)$/i;
 const VIDEO_EXT = /\.(mov|mp4|m4v|webm|mkv)$/i;
@@ -195,13 +199,6 @@ function defaultRecipeBase(
 
 export { mergeHouseProjectIntoRecipe } from "./mergeHouseRecipe.js";
 
-function durationFromPhrases(phrases: PhraseEdl[]): number {
-  const spans = phraseOutputSpans(phrases);
-  if (spans.length === 0) return 12;
-  const last = spans[spans.length - 1]!;
-  return Math.ceil(last.outEnd + 1.1);
-}
-
 export async function prepareHouseReel(
   input: PrepareHouseReelInput,
   options: PrepareHouseReelOptions = {},
@@ -231,8 +228,21 @@ export async function prepareHouseReel(
     options.tryFfmpegExtract !== false &&
     (await houseVoiceStage1Available(modelsDir));
 
+  const hasDedicatedAudio = input.assets.some(
+    (asset) => classifyAsset(asset) === "voice",
+  );
+  let promotedFirstVideoAsVoice = false;
+
   for (const asset of input.assets) {
-    const role = classifyAsset(asset);
+    let role = classifyAsset(asset);
+    if (
+      !hasDedicatedAudio &&
+      !promotedFirstVideoAsVoice &&
+      role === "clip"
+    ) {
+      role = "voice";
+      promotedFirstVideoAsVoice = true;
+    }
     if (role === "skip") continue;
     const path = logicalPath(asset.name, role, role === "voice" ? voiceIndex : clipIndex);
     const probe = probeMediaMetadata(path);
@@ -381,9 +391,11 @@ export async function prepareHouseReel(
     throw new Error("Transcription produced no phrases. Check audio levels and try again.");
   }
 
+  const { phrases: trimmedPhrases } = trimPhrasesToTargetReelDuration(phrases);
+
   const storyboard =
     clips.length > 0
-      ? buildOutputStoryboard(phrases, clips, stills)
+      ? buildOutputStoryboard(trimmedPhrases, clips, stills)
       : { shots: [] as HouseReelProject["shots"] };
 
   let styleFlavor = "soshl-house-default";
@@ -422,11 +434,11 @@ export async function prepareHouseReel(
 
   const wordsByTake = cleanWordsByTake(transcribe);
   const captions = buildCaptionPlan({
-    phrases,
+    phrases: trimmedPhrases,
     shots: storyboard.shots,
     wordsByTake,
   });
-  const endCard = refineEndCard(phrases, storyboard.endCard);
+  const endCard = refineEndCard(trimmedPhrases, storyboard.endCard);
 
   let houseProject = parseHouseReelProject({
     schemaVersion: "1.0.0",
@@ -457,13 +469,13 @@ export async function prepareHouseReel(
       clips,
       stills,
     },
-    phrases,
+    phrases: trimmedPhrases,
     shots: storyboard.shots,
     hook: storyboard.hook,
     endCard,
     captions,
     whooshEnabled: true,
-    sfx: { whoosh: true, cuts: houseWhooshCutTimes(phrases) },
+    sfx: { whoosh: true, cuts: houseWhooshCutTimes(trimmedPhrases) },
     cutListApproved: false,
     exportProfile: { tier: "master" },
   });
@@ -481,7 +493,7 @@ export async function prepareHouseReel(
   const cutList = buildCutListFromPhrases(houseProject.phrases);
   const baseRecipe =
     input.recipe ??
-    defaultRecipeBase(brand, durationFromPhrases(phrases), env);
+    defaultRecipeBase(brand, cappedRecipeDurationSec(trimmedPhrases), env);
   let recipe = mergeHouseProjectIntoRecipe(baseRecipe, houseProject);
   houseProject = attachHouseReviewArtifacts(houseProject, {
     width: recipe.width,
