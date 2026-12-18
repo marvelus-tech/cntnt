@@ -442,7 +442,6 @@ export function StudioComposerCard({
         <p className={styles.sectionHint}>
           Clips, stills, voiceover audio, and brief documents for this reel.
         </p>
-        <p className={styles.mediaLimits}>{studioMediaLimitsSummary()}</p>
 
         {mediaAlert ? (
           <p className={styles.mediaAlert} role="alert" aria-live="assertive">
