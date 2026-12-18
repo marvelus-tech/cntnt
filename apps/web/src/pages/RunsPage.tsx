@@ -8,6 +8,7 @@ import {
   runCardBlurb,
   runCardTitle,
 } from "../lib/runPoster";
+import { RunCardOverflowMenu } from "../components/RunCardOverflowMenu";
 import styles from "./RunsPage.module.css";
 
 interface RunListItem {
@@ -303,30 +304,46 @@ export function RunsPage() {
             const poster = posterStyleFromRunId(run.runId);
             return (
               <li key={run.runId}>
-                <button
-                  type="button"
-                  className={styles.workCard}
-                  onClick={() => void openRun(run.runId)}
-                >
-                  <div
-                    className={styles.poster}
-                    style={{
-                      background: poster.background,
-                      color: poster.foreground,
-                    }}
+                <div className={styles.workCardWrap}>
+                  <button
+                    type="button"
+                    className={styles.workCard}
+                    onClick={() => void openRun(run.runId)}
                   >
-                    <span className={styles.posterTitle}>{title}</span>
-                  </div>
-                  <div className={styles.meta}>
-                    <h3 className={styles.cardTitle}>{title}</h3>
-                    <p className={styles.statusRow}>
-                      <span className={styles.statusDot} aria-hidden />
-                      <span className={styles.statusText}>Saved</span>
-                      <span className={styles.when}>{formatWhen(run.createdAt)}</span>
-                    </p>
-                    <p className={styles.blurb}>{blurb}</p>
-                  </div>
-                </button>
+                    <div
+                      className={styles.poster}
+                      style={{
+                        background: poster.background,
+                        color: poster.foreground,
+                      }}
+                    >
+                      <span className={styles.posterTitle}>{title}</span>
+                    </div>
+                    <div className={styles.meta}>
+                      <h3 className={styles.cardTitle}>{title}</h3>
+                      <p className={styles.statusRow}>
+                        <span className={styles.statusDot} aria-hidden />
+                        <span className={styles.statusText}>Saved</span>
+                        <span className={styles.when}>{formatWhen(run.createdAt)}</span>
+                      </p>
+                      <p className={styles.blurb}>{blurb}</p>
+                    </div>
+                  </button>
+                  <RunCardOverflowMenu
+                    runId={run.runId}
+                    displayTitle={title}
+                    onRenamed={(briefPreview) => {
+                      setRuns((prev) =>
+                        prev.map((row) =>
+                          row.runId === run.runId ? { ...row, briefPreview } : row,
+                        ),
+                      );
+                    }}
+                    onDeleted={() => {
+                      setRuns((prev) => prev.filter((row) => row.runId !== run.runId));
+                    }}
+                  />
+                </div>
               </li>
             );
           })}

@@ -122,6 +122,10 @@
   list-style: none;
 }
 
+.workCardWrap {
+  position: relative;
+}
+
 .workCard {
   width: 100%;
   padding: 0;

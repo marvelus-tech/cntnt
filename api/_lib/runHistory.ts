@@ -1,4 +1,4 @@
-import { get, put } from "@vercel/blob";
+import { del, get, put } from "@vercel/blob";
 import type { EditRecipe } from "@cntnt/edit-recipe";
 import { blobAccess } from "./blobAccess.js";
 import { hasBlobToken } from "./mediaJobs.js";
@@ -150,4 +150,74 @@ export async function updateRun(
     list.map((r) => (r.runId === runId ? next : r)),
   );
   return next;
+}
+
+export async function renameRun(
+  userId: string,
+  runId: string,
+  briefPreview: string,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<RunListItem | undefined> {
+  const trimmed = briefPreview.trim();
+  if (!trimmed) return undefined;
+
+  const existing = await getRun(userId, runId, env);
+  if (!existing || existing.userId !== userId) return undefined;
+
+  const next: RunRecord = { ...existing, briefPreview: trimmed };
+
+  if (hasBlobToken(env)) {
+    await writeJson(runPath(userId, runId), next, env);
+    const index =
+      (await readJson<RunListItem[]>(indexPath(userId))) ?? [];
+    const nextIndex = index.map((row) =>
+      row.runId === runId ? { ...row, briefPreview: trimmed } : row,
+    );
+    await writeJson(indexPath(userId), nextIndex, env);
+    return nextIndex.find((row) => row.runId === runId);
+  }
+
+  const list = memoryRuns.get(userId) ?? [];
+  memoryRuns.set(
+    userId,
+    list.map((r) => (r.runId === runId ? next : r)),
+  );
+  return {
+    runId: next.runId,
+    createdAt: next.createdAt,
+    briefPreview: next.briefPreview,
+    captionPreview: next.captionPreview,
+  };
+}
+
+export async function deleteRun(
+  userId: string,
+  runId: string,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<boolean> {
+  const existing = await getRun(userId, runId, env);
+  if (!existing || existing.userId !== userId) return false;
+
+  if (hasBlobToken(env)) {
+    try {
+      await del(runPath(userId, runId));
+    } catch {
+      /* blob may already be gone */
+    }
+    const index =
+      (await readJson<RunListItem[]>(indexPath(userId))) ?? [];
+    await writeJson(
+      indexPath(userId),
+      index.filter((row) => row.runId !== runId),
+      env,
+    );
+    return true;
+  }
+
+  const list = memoryRuns.get(userId) ?? [];
+  memoryRuns.set(
+    userId,
+    list.filter((r) => r.runId !== runId),
+  );
+  return true;
 }
