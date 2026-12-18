@@ -16,6 +16,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMediaJob } from "../hooks/useMediaJob";
 import { HouseReelReview } from "./HouseReelReview";
+import { HouseReelStubBanner } from "./HouseReelStubBanner";
+import type { HouseTranscribeStubRow } from "@cntnt/pipeline";
 import { StudioStepChip } from "./StudioStepChip";
 import type { StepChipStatus } from "./studioStepUtils";
 import styles from "./ReelExportCard.module.css";
@@ -27,12 +29,15 @@ interface ReelExportCardProps {
   canAnalyzeReel?: boolean;
   analyzingReel?: boolean;
   reelTrimNotice?: string | null;
+  reelStubPipeline?: boolean;
+  reelTranscribe?: HouseTranscribeStubRow[];
   onAnalyzeReel?: () => void;
   onTogglePhraseApproved?: (phraseId: string, approved: boolean) => void;
   onMovePhrase?: (phraseId: string, direction: "up" | "down") => void;
   onWhooshEnabledChange?: (enabled: boolean) => void;
   onEndCardChange?: (patch: { hold: number }) => void;
   onExportTierChange?: (tier: HouseExportTier) => void;
+  onBrandColorsChange?: (patch: { textColor: string; accent: string }) => void;
   reelReviewBusy?: boolean;
   exportStepStatus?: StepChipStatus;
 }
@@ -44,12 +49,15 @@ export function ReelExportCard({
   canAnalyzeReel,
   analyzingReel,
   reelTrimNotice,
+  reelStubPipeline,
+  reelTranscribe,
   onAnalyzeReel,
   onTogglePhraseApproved,
   onMovePhrase,
   onWhooshEnabledChange,
   onEndCardChange,
   onExportTierChange,
+  onBrandColorsChange,
   reelReviewBusy,
   exportStepStatus = "active",
 }: ReelExportCardProps) {
@@ -142,14 +150,19 @@ export function ReelExportCard({
             />
           </h2>
           <p className={styles.muted}>
-            Preview your reel in the browser. Tap a frame below to jump to that
-            moment before you download.
+            Preview shows timed captions on a black matte. Your uploaded clips
+            are used on export; in-browser video layers are not wired yet.
           </p>
         </div>
         <Link className={styles.advanced} to="/studio/video">
           Advanced tools
         </Link>
       </header>
+
+      <HouseReelStubBanner
+        stubPipeline={reelStubPipeline}
+        transcribe={reelTranscribe}
+      />
 
       <div className={styles.playerWrap}>
         <Player
@@ -256,10 +269,13 @@ export function ReelExportCard({
         <>
           <HouseReelReview
             project={recipe.houseProject}
+            stubPipeline={reelStubPipeline}
+            transcribe={reelTranscribe}
             onToggleApproved={onTogglePhraseApproved}
             onMovePhrase={onMovePhrase}
             onWhooshEnabledChange={onWhooshEnabledChange}
             onEndCardChange={onEndCardChange}
+            onBrandColorsChange={onBrandColorsChange}
             previewTimeSec={previewTimeSec}
             onPreviewTimeSec={(timeSec) => setPreviewTimeSec(timeSec)}
             busy={analyzingReel || reelReviewBusy || exporting}

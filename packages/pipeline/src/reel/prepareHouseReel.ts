@@ -357,6 +357,7 @@ export async function prepareHouseReel(
       {
         takeId: v.id,
         wavPath,
+        sourceFile: v.file,
         vocabularyHint: input.vocabularyHint,
         vadFilter: true,
       },

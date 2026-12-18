@@ -1,5 +1,5 @@
 import type { EditRecipe, PhraseEdl } from "@cntnt/edit-recipe";
-import type { CutListRow } from "@cntnt/pipeline";
+import type { CutListRow, HouseTranscribeStubRow } from "@cntnt/pipeline";
 import { MAX_STUDIO_INLINE_BYTES } from "@cntnt/pipeline";
 import {
   DEFAULT_BRAND_HANDLE,
@@ -21,6 +21,7 @@ export interface HousePrepareResponse {
   cutList: CutListRow[];
   recipe: EditRecipe;
   stubPipeline?: boolean;
+  transcribe?: HouseTranscribeStubRow[];
   reelTrimmedToTarget?: boolean;
   error?: string;
 }

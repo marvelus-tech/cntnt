@@ -40,9 +40,15 @@ export {
   transcribeVoiceTake,
   stubTranscribeProvider,
   createTranscribeProvider,
+  buildStubPipelineNotice,
   type TranscribeResult,
   type TranscribeWord,
+  type HouseTranscribeStubRow,
 } from "./reel/transcribe.js";
+export {
+  inferTranscribeUploadMeta,
+  type TranscribeUploadMeta,
+} from "./reel/transcribeUpload.js";
 export { applyHouseVoiceAudioReports } from "./reel/houseVoiceAudioReports.js";
 export { applyHouseVoiceAssemblyReport } from "./reel/houseVoiceAssembly.js";
 export {
