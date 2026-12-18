@@ -26,8 +26,6 @@ interface ReelExportCardProps {
   className?: string;
   canAnalyzeReel?: boolean;
   analyzingReel?: boolean;
-  /** 0–100 while large clips upload to storage before analysis. */
-  reelUploadPercent?: number | null;
   reelTrimNotice?: string | null;
   onAnalyzeReel?: () => void;
   onTogglePhraseApproved?: (phraseId: string, approved: boolean) => void;
@@ -45,7 +43,6 @@ export function ReelExportCard({
   className,
   canAnalyzeReel,
   analyzingReel,
-  reelUploadPercent,
   reelTrimNotice,
   onAnalyzeReel,
   onTogglePhraseApproved,
@@ -97,7 +94,6 @@ export function ReelExportCard({
     return (
       <section
         className={[styles.card, className].filter(Boolean).join(" ")}
-        id="reel"
         aria-labelledby="reel-analyze-heading"
       >
         <h2 id="reel-analyze-heading" className={styles.title}>
@@ -119,27 +115,9 @@ export function ReelExportCard({
             disabled={analyzingReel}
             onClick={() => void onAnalyzeReel()}
           >
-            {analyzingReel
-              ? typeof reelUploadPercent === "number"
-                ? `Uploading ${Math.round(reelUploadPercent)}%…`
-                : "Making reel…"
-              : "Analyze reel"}
+            {analyzingReel ? "Making reel…" : "Analyze reel"}
           </button>
         </div>
-        {analyzingReel ? (
-          <p className={styles.muted} role="status" aria-live="polite">
-            {typeof reelUploadPercent === "number"
-              ? `Uploading clips… ${Math.round(reelUploadPercent)}%`
-              : "Planning cuts from your uploads. This usually takes a few seconds."}
-            {typeof reelUploadPercent === "number" ? (
-              <progress
-                className={styles.uploadProgress}
-                max={100}
-                value={Math.round(reelUploadPercent)}
-              />
-            ) : null}
-          </p>
-        ) : null}
       </section>
     );
   }
@@ -151,7 +129,6 @@ export function ReelExportCard({
   return (
     <section
       className={[styles.card, className].filter(Boolean).join(" ")}
-      id="reel"
       aria-labelledby="reel-heading"
     >
       <header className={styles.head}>
@@ -244,11 +221,7 @@ export function ReelExportCard({
             disabled={analyzingReel || exporting}
             onClick={() => void onAnalyzeReel()}
           >
-            {analyzingReel
-              ? typeof reelUploadPercent === "number"
-                ? `Uploading ${Math.round(reelUploadPercent)}%…`
-                : "Making reel…"
-              : "Analyze reel"}
+            {analyzingReel ? "Making reel…" : "Analyze reel"}
           </button>
         ) : null}
         <button
@@ -272,21 +245,6 @@ export function ReelExportCard({
           </a>
         ) : null}
       </div>
-
-      {analyzingReel && !recipe.houseProject ? (
-        <p className={styles.muted} role="status" aria-live="polite">
-          {typeof reelUploadPercent === "number"
-            ? `Uploading clips… ${Math.round(reelUploadPercent)}%`
-            : "Planning cuts from your uploads. This usually takes a few seconds."}
-          {typeof reelUploadPercent === "number" ? (
-            <progress
-              className={styles.uploadProgress}
-              max={100}
-              value={Math.round(reelUploadPercent)}
-            />
-          ) : null}
-        </p>
-      ) : null}
 
       {reelTrimNotice && recipe.houseProject ? (
         <p className={styles.trimNotice} role="status" aria-live="polite">

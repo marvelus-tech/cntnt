@@ -15,6 +15,46 @@ interface CaptionStackProps {
   className?: string;
   compact?: boolean;
   hideRegenerate?: boolean;
+  /** House reel upload / analysis while preview is still empty or captions are shown. */
+  preparingReel?: boolean;
+  reelUploadPercent?: number | null;
+}
+
+function ReelPreparePreview({
+  reelUploadPercent,
+}: {
+  reelUploadPercent: number | null;
+}) {
+  const label =
+    typeof reelUploadPercent === "number"
+      ? `Uploading clips… ${Math.round(reelUploadPercent)}%`
+      : "Planning cuts from your uploads. This usually takes a few seconds.";
+
+  return (
+    <div
+      className={styles.reelFrame}
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
+      aria-labelledby="reel-prepare-status"
+    >
+      <div className={styles.reelPrepare}>
+        <span className={styles.sparkle} aria-hidden>
+          ✦
+        </span>
+        <p id="reel-prepare-status" className={styles.status}>
+          {label}
+        </p>
+        {typeof reelUploadPercent === "number" ? (
+          <progress
+            className={styles.uploadProgress}
+            max={100}
+            value={Math.round(reelUploadPercent)}
+          />
+        ) : null}
+      </div>
+    </div>
+  );
 }
 
 export function CaptionStack({
@@ -29,6 +69,8 @@ export function CaptionStack({
   className,
   compact,
   hideRegenerate,
+  preparingReel = false,
+  reelUploadPercent = null,
 }: CaptionStackProps) {
   const rootClass = [styles.stack, compact ? styles.stackCompact : "", className]
     .filter(Boolean)
@@ -55,13 +97,19 @@ export function CaptionStack({
     return (
       <section
         className={[rootClass, styles.stackFill].filter(Boolean).join(" ")}
-        aria-labelledby="output-placeholder"
+        aria-labelledby={
+          preparingReel ? "reel-prepare-status" : "output-placeholder"
+        }
       >
-        <div className={styles.reelFrame}>
-          <p id="output-placeholder" className={styles.empty}>
-            Captions and reel preview show here after you generate.
-          </p>
-        </div>
+        {preparingReel ? (
+          <ReelPreparePreview reelUploadPercent={reelUploadPercent} />
+        ) : (
+          <div className={styles.reelFrame}>
+            <p id="output-placeholder" className={styles.empty}>
+              Captions and reel preview show here after you generate.
+            </p>
+          </div>
+        )}
       </section>
     );
   }
@@ -75,11 +123,14 @@ export function CaptionStack({
     <section
       className={[rootClass, busy ? styles.busyOverlay : ""].filter(Boolean).join(" ")}
       aria-labelledby="output-heading"
-      aria-busy={busy || regenerating}
+      aria-busy={busy || regenerating || preparingReel}
     >
       <h2 id="output-heading" className="sr-only">
         Output
       </h2>
+      {preparingReel ? (
+        <ReelPreparePreview reelUploadPercent={reelUploadPercent} />
+      ) : null}
       {(busy || regenerating) && (
         <p className={styles.regenStatus} aria-live="polite">
           {regenerating ? "Regenerating caption…" : "Updating…"}

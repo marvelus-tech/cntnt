@@ -32,14 +32,6 @@
   color: var(--ink-muted);
 }
 
-.uploadProgress {
-  display: block;
-  width: 100%;
-  max-width: 18rem;
-  margin-top: 0.5rem;
-  height: 0.35rem;
-}
-
 .trimNotice {
   margin: 0 0 0.75rem;
   padding: 0.55rem 0.65rem;
