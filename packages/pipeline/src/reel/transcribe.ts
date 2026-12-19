@@ -118,7 +118,7 @@ export function createTranscribeProvider(options?: {
   return async (req) => {
     const audio = await options.readAudio?.(req);
     if (!audio?.length) {
-      return hintOrStub(req, "no-audio-bytes");
+      return hintOrStub(req, "xai-stub-no-audio");
     }
     try {
       const form = new FormData();
@@ -179,7 +179,7 @@ async function hintOrStub(
     });
     return {
       ...stub,
-      model: model === "no-audio-bytes" ? "xai-stub-no-audio" : "xai-stub-hint",
+      model: "xai-stub-hint",
       stub: true,
       words,
     };

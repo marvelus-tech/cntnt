@@ -27,6 +27,15 @@ describe("inferTranscribeUploadMeta", () => {
     assert.equal(meta.mime, "audio/mp4");
     assert.equal(meta.filename, "audio.m4a");
   });
+
+  it("detects MOV quicktime container for screen+audio tracks", () => {
+    const buf = Buffer.alloc(12);
+    buf.writeUInt32BE(0, 0);
+    buf.write("ftyp", 4);
+    const meta = inferTranscribeUploadMeta(buf, "voice/main-take.mov");
+    assert.equal(meta.mime, "video/quicktime");
+    assert.equal(meta.filename, "video.mov");
+  });
 });
 
 describe("buildStubPipelineNotice", () => {
@@ -46,5 +55,13 @@ describe("buildStubPipelineNotice", () => {
       }),
       null,
     );
+  });
+
+  it("explains missing audio bytes after blob prepare", () => {
+    const msg = buildStubPipelineNotice({
+      stubPipeline: true,
+      transcribe: [{ takeId: "main", model: "xai-stub-no-audio", stub: true }],
+    });
+    assert.match(msg ?? "", /no audio bytes|finished uploading/i);
   });
 });

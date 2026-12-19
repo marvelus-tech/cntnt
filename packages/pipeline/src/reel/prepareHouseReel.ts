@@ -118,11 +118,18 @@ export interface PrepareHouseReelOptions {
   audioAssembly?: import("@cntnt/render-core").HouseVoiceAssemblyReport;
 }
 
+/** Match Studio `isAudioSource` / `isVideoSource` so voiceover WebM is never a clip. */
 function classifyAsset(asset: HousePrepareAsset): "voice" | "clip" | "still" | "skip" {
   const lower = asset.name.toLowerCase();
-  if (asset.mime.startsWith("audio/") || AUDIO_EXT.test(lower)) return "voice";
-  if (asset.mime.startsWith("video/") || VIDEO_EXT.test(lower)) return "clip";
   if (asset.mime.startsWith("image/") || IMAGE_EXT.test(lower)) return "still";
+  if (
+    asset.mime.startsWith("audio/") ||
+    /^voiceover-/i.test(asset.name) ||
+    AUDIO_EXT.test(lower)
+  ) {
+    return "voice";
+  }
+  if (asset.mime.startsWith("video/") || VIDEO_EXT.test(lower)) return "clip";
   return "skip";
 }
 
