@@ -71,7 +71,7 @@ export function buildHouseShotFfmpegPlans(input: {
   bodyGrade: HouseGrade;
   sectionEndStart?: number;
 }): HouseShotFfmpegPlan[] {
-  const { house, clipLocalPaths, bodyGrade } = input;
+  const { house, bodyGrade } = input;
   const hook = house.hook;
   const clipById = new Map<string, string>();
   for (const c of house.sources.clips) {
