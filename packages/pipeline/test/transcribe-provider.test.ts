@@ -48,7 +48,7 @@ describe("createTranscribeProvider", () => {
         const body = init?.body;
         assert.ok(body instanceof FormData);
         assert.equal(body.get("language"), "en");
-        assert.equal(body.get("model"), null);
+        assert.equal(body.get("model"), "grok-voice-transcribe-2.0");
         const file = body.get("file");
         assert.ok(file instanceof Blob);
         assert.equal(file.type, "audio/webm");
@@ -100,6 +100,42 @@ describe("createTranscribeProvider", () => {
       result.words.map((w) => w.text),
       ["come", "in", "for", "our", "promo"],
     );
+  });
+
+  it("parses xAI text-only JSON when words array is omitted", async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = mock.fn(async () =>
+      new Response(
+        JSON.stringify({
+          text: "come in for our promo",
+          language: "en",
+          duration: 2.1,
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    ) as typeof fetch;
+
+    try {
+      const provider = createTranscribeProvider({
+        xaiApiKey: "test-key",
+        readAudio: async () => SAMPLE_AUDIO,
+      });
+      const result = await provider({
+        takeId: "main",
+        wavPath: "/tmp/main_48k.wav",
+        sourceFile: "voice/voiceover.webm",
+      });
+      assert.equal(result.stub, false);
+      assert.deepEqual(result.words.map((w) => w.text), [
+        "come",
+        "in",
+        "for",
+        "our",
+        "promo",
+      ]);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   it("parses xAI words that use text instead of word", async () => {
