@@ -174,6 +174,10 @@ export function mergeHouseProjectIntoRecipe(
   const videoSource =
     videoSourceFromHouseClips(houseProject, options?.clipSourceUrls) ??
     recipe.videoSource;
+  const houseSourceUrls =
+    options?.clipSourceUrls && options.clipSourceUrls.size > 0
+      ? Object.fromEntries(options.clipSourceUrls.entries())
+      : recipe.houseSourceUrls;
   return parseEditRecipe({
     ...recipe,
     renderPreset: "soshl-house",
@@ -185,6 +189,7 @@ export function mergeHouseProjectIntoRecipe(
     durationSec,
     textLayers,
     ...(videoSource ? { videoSource } : {}),
+    ...(houseSourceUrls ? { houseSourceUrls } : {}),
     visual:
       recipe.visual?.preset === "soshl-house"
         ? recipe.visual

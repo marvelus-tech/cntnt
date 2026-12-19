@@ -44,6 +44,11 @@ image = (
         "curl -fsSL https://deb.nodesource.com/setup_22.x | bash -",
         "apt-get install -y nodejs",
         *_rnnoise_image_commands(),
+        "mkdir -p /opt/cntnt/fonts",
+        "curl -fsSL -o /opt/cntnt/fonts/Inter-Black.ttf "
+        "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/static/Inter_18pt-Black.ttf",
+        "curl -fsSL -o /opt/cntnt/fonts/InstrumentSerif-Italic.ttf "
+        "https://raw.githubusercontent.com/google/fonts/main/ofl/instrumentserif/InstrumentSerif-Italic.ttf",
     )
     # Single-file deploy lands modal_app.py at /root; bundle sibling worker assets.
     .add_local_file(
@@ -53,6 +58,11 @@ image = (
     .add_local_python_source("house_audio_dsp")
     .add_local_python_source("house_audio_assembly")
     .add_local_python_source("house_audio_master")
+    .add_local_python_source("house_export")
+    .add_local_python_source("house_export_audio")
+    .add_local_python_source("house_export_captions")
+    .add_local_python_source("house_export_media")
+    .add_local_python_source("house_export_video")
 )
 
 HOUSE_SECTIONS = ("hook", "body", "end")
@@ -151,14 +161,32 @@ def render_recipe(job_id: str, recipe: dict) -> dict:
         )
 
     out_mp4 = work / "output.mp4"
-    base_url = recipe.get("partialRenderBaseUrl")
-    if section_ranges and render_sections:
-        _render_house_segments(recipe, work, section_ranges, render_sections, base_url)
-        _concat_house_output(recipe, work, section_ranges, out_mp4)
+    export_manifest: dict = {}
+    house = recipe.get("houseProject")
+    if house:
+        from house_export import export_house_recipe
+
+        rendered, export_manifest = export_house_recipe(recipe, work)
+        base_url = recipe.get("partialRenderBaseUrl")
+        if (
+            base_url
+            and render_sections
+            and set(render_sections) != set(HOUSE_SECTIONS)
+        ):
+            _merge_partial_house_video(
+                work, section_ranges, render_sections, base_url, rendered, out_mp4
+            )
+        else:
+            out_mp4 = rendered
     else:
-        _stub_mux(recipe, out_mp4, None)
+        raise ValueError("recipe requires houseProject for export")
 
     output_mp4_url = _upload_mp4_to_vercel_blob(job_id, out_mp4)
+
+    if export_manifest:
+        plan["audioAssembly"] = export_manifest.get("audioAssembly")
+        plan["audioReports"] = export_manifest.get("audioReports")
+        plan["houseExportManifest"] = export_manifest
 
     return {
         "jobId": job_id,
@@ -357,6 +385,76 @@ def _slice_segment(base: Path, start: float, end: float, out: Path) -> None:
             "-avoid_negative_ts",
             "make_zero",
             str(out),
+        ],
+        check=True,
+    )
+
+
+def _merge_partial_house_video(
+    work: Path,
+    section_ranges: list[dict],
+    render_sections: list[str],
+    base_url: str,
+    fresh_mp4: Path,
+    out_mp4: Path,
+) -> None:
+    """Reuse untouched hook/body/end slices from a prior export MP4."""
+    prior = work / "prior_export.mp4"
+    _download_base_mp4(base_url, prior)
+    rng = _range_map(section_ranges)
+    for section in HOUSE_SECTIONS:
+        seg_path = work / f"seg_{section}.mp4"
+        r = rng[section]
+        src = fresh_mp4 if section in render_sections else prior
+        _slice_segment(src, float(r["startSec"]), float(r["endSec"]), seg_path)
+
+    concat_list = work / "partial_concat.txt"
+    concat_list.write_text(
+        "\n".join(
+            f"file '{work / f'seg_{s}.mp4'}'"
+            for s in HOUSE_SECTIONS
+            if (work / f"seg_{s}.mp4").exists()
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    video_only = work / "partial_video.mp4"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-f",
+            "concat",
+            "-safe",
+            "0",
+            "-i",
+            str(concat_list),
+            "-c",
+            "copy",
+            str(video_only),
+        ],
+        check=True,
+    )
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-i",
+            str(video_only),
+            "-i",
+            str(fresh_mp4),
+            "-map",
+            "0:v",
+            "-map",
+            "1:a?",
+            "-c:v",
+            "copy",
+            "-c:a",
+            "copy",
+            "-shortest",
+            "-movflags",
+            "+faststart",
+            str(out_mp4),
         ],
         check=True,
     )

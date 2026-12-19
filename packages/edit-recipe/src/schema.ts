@@ -164,6 +164,8 @@ export const editRecipeSchema = z
         inPointSec: z.number().min(0).default(0),
       })
       .optional(),
+    /** Logical asset path → trusted HTTPS blob URL for Modal export ingest. */
+    houseSourceUrls: z.record(z.string().url()).optional(),
     textLayers: z.array(textLayerSchema).min(1),
     maskTrack: maskTrackSchema.optional(),
     audio: z.object({
