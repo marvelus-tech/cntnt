@@ -178,10 +178,12 @@ function coerceTextLayer(
       props.brandName = "Your brand";
     }
     if (typeof props.handle === "string") {
-      const h = props.handle.trim().slice(0, 40) || "@handle";
-      props.handle = h.startsWith("@") ? h : `@${h}`;
-    } else {
-      props.handle = "@handle";
+      const h = props.handle.trim().slice(0, 40);
+      if (h) {
+        props.handle = h.startsWith("@") ? h : `@${h}`;
+      } else {
+        delete props.handle;
+      }
     }
     const logoUrl = coerceUrl(props.logoUrl);
     if (logoUrl) props.logoUrl = logoUrl;

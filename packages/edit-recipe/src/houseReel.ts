@@ -13,7 +13,7 @@ export const houseGradeSchema = z.object({
 
 export const houseBrandSchema = z.object({
   name: z.string().min(1),
-  handle: z.string().min(1),
+  handle: z.string().min(1).optional(),
   logo: z.string().optional(),
   textColor: z.string().default("#EFEAD8"),
   accent: z.string().default("#C8F55A"),

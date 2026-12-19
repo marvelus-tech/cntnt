@@ -129,7 +129,7 @@ function stubEditRecipe(
           behindSubject: false,
           props: {
             brandName: brand?.name ?? "Your brand",
-            handle: brand?.handle ?? "@handle",
+            ...(brand?.handle ? { handle: brand.handle } : {}),
             logoUrl: brand?.logo,
             textColor: houseBrandColors.text,
             accentColor: houseBrandColors.accent,
