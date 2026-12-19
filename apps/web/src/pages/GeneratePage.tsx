@@ -98,6 +98,7 @@ export function GeneratePage() {
   >({});
   const copyFocusRef = useRef<(() => void) | null>(null);
   const runLoadedRef = useRef(false);
+  const reelAnalyzeKickoffRef = useRef<string | null>(null);
 
   const loadStylePack = useCallback(async () => {
     if (stylePack) return stylePack;
@@ -218,6 +219,10 @@ export function GeneratePage() {
         setError("Upload video or audio to analyze the reel");
         return;
       }
+      reelAnalyzeKickoffRef.current = files
+        .map((f) => `${f.name}:${f.size}:${f.lastModified}`)
+        .sort()
+        .join("|");
       setStudioPhase("results");
       setMobileStep(4);
       setPreparingReel(true);
@@ -246,6 +251,7 @@ export function GeneratePage() {
         setMobileStep(4);
         document.getElementById("reel")?.scrollIntoView({ behavior: "smooth" });
       } catch (e) {
+        reelAnalyzeKickoffRef.current = null;
         setError(
           e instanceof Error ? e.message : "Reel analysis failed. Try again.",
         );
@@ -286,7 +292,7 @@ export function GeneratePage() {
           setVariantIndex(0);
         }
         window.setTimeout(() => copyFocusRef.current?.(), 100);
-        if (reelMediaReady && out.recipe) {
+        if (reelMediaReady) {
           await runAnalyzeReel({ runId: out.runId, recipe: out.recipe });
         } else if (out.recipe) {
           document.getElementById("reel")?.scrollIntoView({ behavior: "smooth" });
@@ -404,11 +410,45 @@ export function GeneratePage() {
   const recipeForExport = displayResult?.recipe ?? result?.recipe;
   const houseProjectReady = Boolean(recipeForExport?.houseProject);
   const showReelExportCard =
-    (reelMediaReady || result?.recipe) &&
-    (houseProjectReady || !preparingReel);
+    inResults &&
+    (preparingReel ||
+      houseProjectReady ||
+      reelMediaReady ||
+      Boolean(result?.recipe));
   const exportOwnsReelPreview = Boolean(
     showReelExportCard && !previewInCaptionStack,
   );
+
+  const reelAnalyzeFilesKey = useMemo(
+    () =>
+      files
+        .map((f) => `${f.name}:${f.size}:${f.lastModified}`)
+        .sort()
+        .join("|"),
+    [files],
+  );
+
+  useEffect(() => {
+    reelAnalyzeKickoffRef.current = null;
+  }, [reelAnalyzeFilesKey]);
+
+  useEffect(() => {
+    if (!inResults || !reelMediaReady || preparingReel || houseProjectReady) {
+      return;
+    }
+    if (reelAnalyzeKickoffRef.current === reelAnalyzeFilesKey) {
+      return;
+    }
+    reelAnalyzeKickoffRef.current = reelAnalyzeFilesKey;
+    void runAnalyzeReel();
+  }, [
+    inResults,
+    reelMediaReady,
+    preparingReel,
+    houseProjectReady,
+    reelAnalyzeFilesKey,
+    runAnalyzeReel,
+  ]);
 
   return (
     <StudioCanvas>
