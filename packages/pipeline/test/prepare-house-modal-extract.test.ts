@@ -154,4 +154,62 @@ describe("prepareHouseReel Modal audio extract", () => {
       globalThis.fetch = originalFetch;
     }
   });
+
+  it("does not call Modal twice when blob-only extract fails then bytes load", async () => {
+    const originalFetch = globalThis.fetch;
+    const blobVoice =
+      "https://abc.public.blob.vercel-storage.com/studio/voiceover-smoke.webm";
+    let modalCalls = 0;
+    globalThis.fetch = async (url, init) => {
+      const u = String(url);
+      if (u.startsWith(blobVoice) && !init?.body) {
+        return new Response(H264_WEBM);
+      }
+      const body = init?.body;
+      if (body instanceof FormData) {
+        return new Response(
+          JSON.stringify({
+            words: [{ word: "ok", start: 0.1, end: 0.3 }],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response("not found", { status: 404 });
+    };
+
+    const logs: string[] = [];
+    try {
+      const result = await prepareHouseReel(
+        {
+          assets: [
+            {
+              name: "voiceover-smoke.webm",
+              mime: "video/webm",
+              blobUrl: blobVoice,
+              contentLength: H264_WEBM.length,
+            },
+          ],
+          brand: { name: "Acme", handle: "@acme" },
+        },
+        {
+          tryFfmpegExtract: false,
+          xaiApiKey: "test-key",
+          logModalExtract: (m) => logs.push(m),
+          modalAudioExtract: async () => {
+            modalCalls += 1;
+            return undefined;
+          },
+        },
+      );
+
+      assert.equal(modalCalls, 1);
+      assert.ok(
+        logs.some((l) => l.includes("Modal already attempted")),
+      );
+      assert.equal(result.stubPipeline, false);
+      assert.equal(result.transcribe[0]!.model, "xai-stt");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
 });

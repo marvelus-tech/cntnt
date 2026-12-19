@@ -121,13 +121,26 @@ export function resolveModalExtractTimeoutMs(env: NodeJS.ProcessEnv): number {
   return Math.min(parsed, 240_000);
 }
 
-function resolveModalExtractRetryCount(env: NodeJS.ProcessEnv): number {
+/** Extra attempts after the first (default 0 — retries burn prepare wall clock on Vercel). */
+export function resolveModalExtractRetryCount(env: NodeJS.ProcessEnv): number {
   const raw = env.MODAL_EXTRACT_RETRY?.trim();
-  if (raw === "0") return 0;
-  if (raw === "1" || raw === "") return 1;
+  if (raw === "0" || raw === "") return 0;
+  if (raw === "1") return 1;
   const parsed = Number(raw);
-  if (!Number.isFinite(parsed)) return 1;
+  if (!Number.isFinite(parsed)) return 0;
   return Math.max(0, Math.min(2, Math.floor(parsed)));
+}
+
+/** Total Modal extract wall clock across all attempts (default = per-attempt timeout, not N×). */
+export function resolveModalExtractTotalBudgetMs(env: NodeJS.ProcessEnv): number {
+  const raw = env.MODAL_EXTRACT_TOTAL_BUDGET_MS?.trim();
+  if (raw) {
+    const parsed = Number(raw);
+    if (Number.isFinite(parsed) && parsed >= 5_000) {
+      return Math.min(parsed, 240_000);
+    }
+  }
+  return resolveModalExtractTimeoutMs(env);
 }
 
 function isRetryableModalExtractError(e: unknown): boolean {
@@ -264,10 +277,21 @@ export async function extractAudioViaModal(
     return { ok: false, error: "Modal extract missing input bytes or inputUrl" };
   }
 
-  const timeoutMs = resolveModalExtractTimeoutMs(env);
+  const totalBudgetMs = resolveModalExtractTotalBudgetMs(env);
+  const perAttemptCapMs = resolveModalExtractTimeoutMs(env);
   const maxAttempts = 1 + resolveModalExtractRetryCount(env);
+  const deadline = Date.now() + totalBudgetMs;
 
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    const remainingMs = deadline - Date.now();
+    if (remainingMs < 1_000) {
+      return {
+        ok: false,
+        error: `Modal extract timed out after ${totalBudgetMs}ms`,
+      };
+    }
+    const attemptTimeoutMs = Math.min(perAttemptCapMs, remainingMs);
+
     const jobId = `stt_${takeId}_${Date.now()}_a${attempt}`;
     const payload: Record<string, string> = {
       jobId,
@@ -281,7 +305,9 @@ export async function extractAudioViaModal(
     }
 
     try {
-      const res = await postModalWebJson(base, payload, env, { timeoutMs });
+      const res = await postModalWebJson(base, payload, env, {
+        timeoutMs: attemptTimeoutMs,
+      });
       return await parseModalExtractResponse(res);
     } catch (e) {
       const retryable = isRetryableModalExtractError(e);
@@ -290,7 +316,9 @@ export async function extractAudioViaModal(
       if (!retryable || attempt >= maxAttempts - 1) {
         return {
           ok: false,
-          error: retryable ? `Modal extract timed out after ${timeoutMs}ms` : message,
+          error: retryable
+            ? `Modal extract timed out after ${totalBudgetMs}ms`
+            : message,
         };
       }
     }
