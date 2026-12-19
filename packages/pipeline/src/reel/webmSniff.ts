@@ -24,3 +24,13 @@ export function webmContainerHasVideoTrack(bytes: Buffer): boolean {
   const hay = bytes.toString("latin1");
   return VIDEO_CODEC_MARKERS.some((marker) => hay.includes(marker));
 }
+
+const AUDIO_CODEC_MARKERS = ["A_OPUS", "A_VORBIS", "A_AAC"] as const;
+
+/** True when Matroska has audio codecs and no known video codec (browser mic-only WebM). */
+export function webmContainerIsOpusOnly(bytes: Buffer): boolean {
+  if (!isEbmlWebm(bytes)) return false;
+  if (webmContainerHasVideoTrack(bytes)) return false;
+  const hay = bytes.toString("latin1");
+  return AUDIO_CODEC_MARKERS.some((marker) => hay.includes(marker));
+}
