@@ -10,8 +10,10 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import time
 import urllib.request
 from pathlib import Path
+from typing import Any
 
 import modal
 
@@ -43,6 +45,14 @@ image = (
         "apt-get install -y nodejs",
         *_rnnoise_image_commands(),
     )
+    # Single-file deploy lands modal_app.py at /root; bundle sibling worker assets.
+    .add_local_file(
+        _WORKER_DIR / "rnnoise_models.json",
+        remote_path="/root/rnnoise_models.json",
+    )
+    .add_local_python_source("house_audio_dsp")
+    .add_local_python_source("house_audio_assembly")
+    .add_local_python_source("house_audio_master")
 )
 
 HOUSE_SECTIONS = ("hook", "body", "end")
@@ -539,6 +549,111 @@ def _download_https_blob(url: str, timeout_s: float = 90.0) -> bytes:
         return resp.read()
 
 
+def _log_extract_timing(payload: dict[str, Any]) -> None:
+    print(json.dumps(payload, separators=(",", ":")), flush=True)
+
+
+def extract_audio_48k_impl(
+    job_id: str,
+    input_b64: str,
+    filename: str,
+    take_id: str = "main",
+    input_url: str = "",
+    *,
+    runner: str = "remote",
+) -> dict:
+    """48 kHz mono WAV extract for house reel ingest (reference §5 + §8.1 stage 1)."""
+    import base64
+
+    t_total = time.perf_counter()
+    timing_ms: dict[str, int] = {}
+    work = Path("/tmp") / f"extract_{job_id}"
+    work.mkdir(parents=True, exist_ok=True)
+    safe = "".join(c for c in filename if c.isalnum() or c in "._-") or "input.bin"
+    input_path = work / safe
+    output_path = work / "out_48k.wav"
+    url = (input_url or "").strip()
+    input_bytes = 0
+
+    t_input = time.perf_counter()
+    if url.startswith("https://"):
+        if "blob.vercel-storage.com" not in url:
+            return {
+                "jobId": job_id,
+                "status": "error",
+                "error": "inputUrl host not allowed",
+                "extractRunner": runner,
+            }
+        try:
+            raw = _download_https_blob(url, timeout_s=90.0)
+            input_path.write_bytes(raw)
+            input_bytes = len(raw)
+        except Exception as exc:  # noqa: BLE001
+            return {
+                "jobId": job_id,
+                "status": "error",
+                "error": f"inputUrl fetch failed: {exc}",
+                "extractRunner": runner,
+            }
+    elif input_b64:
+        raw = base64.b64decode(input_b64)
+        input_bytes = len(raw)
+        input_path.write_bytes(raw)
+    else:
+        return {
+            "jobId": job_id,
+            "status": "error",
+            "error": "missing inputB64 or inputUrl",
+            "extractRunner": runner,
+        }
+    timing_ms["input"] = int((time.perf_counter() - t_input) * 1000)
+
+    cmd = ["ffmpeg", "-y", "-i", str(input_path)]
+    stage1 = _house_stage1_filter(take_id)
+    if stage1:
+        cmd += ["-af", stage1]
+    cmd += [
+        "-ac",
+        "1",
+        "-ar",
+        "48000",
+        "-c:a",
+        "pcm_s16le",
+        str(output_path),
+    ]
+    t_ffmpeg = time.perf_counter()
+    subprocess.run(cmd, check=True)
+    timing_ms["ffmpeg"] = int((time.perf_counter() - t_ffmpeg) * 1000)
+
+    t_enc = time.perf_counter()
+    wav_bytes = output_path.read_bytes()
+    wav_b64 = base64.b64encode(wav_bytes).decode("ascii")
+    timing_ms["encodeB64"] = int((time.perf_counter() - t_enc) * 1000)
+    timing_ms["total"] = int((time.perf_counter() - t_total) * 1000)
+
+    meta = {
+        "stage1": bool(stage1),
+        "takeId": take_id,
+        "stages23Available": _house_stages23_enabled(),
+        "stages45Available": _house_stages45_enabled(),
+        "stages6Available": _house_stages6_enabled(),
+        "timingMs": timing_ms,
+        "extractRunner": runner,
+        "inputBytes": input_bytes,
+    }
+    _log_extract_timing(
+        {
+            "event": "cntnt_extract_audio_timing",
+            "jobId": job_id,
+            "runner": runner,
+            "inputBytes": input_bytes,
+            "stage1": bool(stage1),
+            "timingMs": timing_ms,
+        }
+    )
+    return {"jobId": job_id, "status": "ready", "wavB64": wav_b64, **meta}
+
+
 @app.function(
     image=image,
     timeout=60 * 10,
@@ -553,61 +668,14 @@ def extract_audio_48k(
     take_id: str = "main",
     input_url: str = "",
 ) -> dict:
-    """48 kHz mono WAV extract for house reel ingest (reference §5 + §8.1 stage 1)."""
-    import base64
-
-    work = Path("/tmp") / f"extract_{job_id}"
-    work.mkdir(parents=True, exist_ok=True)
-    safe = "".join(c for c in filename if c.isalnum() or c in "._-") or "input.bin"
-    input_path = work / safe
-    output_path = work / "out_48k.wav"
-    url = (input_url or "").strip()
-    if url.startswith("https://"):
-        if "blob.vercel-storage.com" not in url:
-            return {
-                "jobId": job_id,
-                "status": "error",
-                "error": "inputUrl host not allowed",
-            }
-        try:
-            input_path.write_bytes(_download_https_blob(url, timeout_s=90.0))
-        except Exception as exc:  # noqa: BLE001
-            return {
-                "jobId": job_id,
-                "status": "error",
-                "error": f"inputUrl fetch failed: {exc}",
-            }
-    elif input_b64:
-        input_path.write_bytes(base64.b64decode(input_b64))
-    else:
-        return {
-            "jobId": job_id,
-            "status": "error",
-            "error": "missing inputB64 or inputUrl",
-        }
-    cmd = ["ffmpeg", "-y", "-i", str(input_path)]
-    stage1 = _house_stage1_filter(take_id)
-    if stage1:
-        cmd += ["-af", stage1]
-    cmd += [
-        "-ac",
-        "1",
-        "-ar",
-        "48000",
-        "-sample_fmt",
-        "flt",
-        str(output_path),
-    ]
-    subprocess.run(cmd, check=True)
-    wav_b64 = base64.b64encode(output_path.read_bytes()).decode("ascii")
-    meta = {
-        "stage1": bool(stage1),
-        "takeId": take_id,
-        "stages23Available": _house_stages23_enabled(),
-        "stages45Available": _house_stages45_enabled(),
-        "stages6Available": _house_stages6_enabled(),
-    }
-    return {"jobId": job_id, "status": "ready", "wavB64": wav_b64, **meta}
+    return extract_audio_48k_impl(
+        job_id,
+        input_b64,
+        filename,
+        take_id,
+        input_url,
+        runner="remote",
+    )
 
 
 @app.function(image=image, timeout=60 * 15, cpu=4, memory=8192)
@@ -735,7 +803,13 @@ def render_web(payload: dict) -> dict:
     return render_recipe.remote(job_id, recipe)
 
 
-@app.function(image=image)
+@app.function(
+    image=image,
+    timeout=60 * 10,
+    cpu=2,
+    memory=4096,
+    min_containers=1,
+)
 @modal.fastapi_endpoint(method="POST")
 def extract_audio_web(payload: dict) -> dict:
     job_id = payload.get("jobId", "extract_unknown")
@@ -743,6 +817,12 @@ def extract_audio_web(payload: dict) -> dict:
     input_url = payload.get("inputUrl") or ""
     filename = payload.get("filename") or "voice.m4a"
     take_id = payload.get("takeId") or "main"
-    return extract_audio_48k.remote(
-        job_id, input_b64, filename, take_id, input_url=input_url
+    # Run ffmpeg in this container (warm min_containers=1) — avoid a second cold .remote() hop.
+    return extract_audio_48k_impl(
+        job_id,
+        input_b64,
+        filename,
+        take_id,
+        input_url,
+        runner="web",
     )
