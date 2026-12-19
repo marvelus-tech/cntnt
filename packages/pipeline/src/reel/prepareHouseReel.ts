@@ -333,6 +333,7 @@ export async function prepareHouseReel(
 
       let extractWavUrl: string | undefined;
       let extractStatus: "planned" | "ready" | "queued" | "stub" | undefined;
+      let modalExtractAttempted = false;
 
       const needsDecodeFromMeta = voiceContainerNeedsDecode(
         Buffer.alloc(0),
@@ -350,6 +351,7 @@ export async function prepareHouseReel(
         options.logModalExtract?.(
           `takeId=${takeId} attempting source=blobUrl ffmpeg=planned`,
         );
+        modalExtractAttempted = true;
         const modalWav = await options.modalAudioExtract({
           takeId,
           inputBytes: Buffer.alloc(0),
@@ -409,10 +411,18 @@ export async function prepareHouseReel(
             if (!audioBytesByPath.has(wavTarget)) {
               audioBytesByPath.set(wavTarget, inputBytes);
             }
+          } else if (modalExtractAttempted) {
+            options.logModalExtract?.(
+              `takeId=${takeId} skipped: Modal already attempted for blob voice`,
+            );
+            if (!audioBytesByPath.has(wavTarget)) {
+              audioBytesByPath.set(wavTarget, inputBytes);
+            }
           } else {
             options.logModalExtract?.(
               `takeId=${takeId} attempting ffmpeg=${extracted.status}`,
             );
+            modalExtractAttempted = true;
             const modalWav = await options.modalAudioExtract({
               takeId,
               inputBytes,

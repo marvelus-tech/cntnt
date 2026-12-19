@@ -5,7 +5,9 @@ import {
   extractAudioViaModal,
   modalWebAuthHeaders,
   postModalWebJson,
+  resolveModalExtractRetryCount,
   resolveModalExtractTimeoutMs,
+  resolveModalExtractTotalBudgetMs,
   resolveModalExtractWebUrl,
 } from "./modalClient.js";
 
@@ -109,6 +111,61 @@ describe("extractAudioViaModal", () => {
       resolveModalExtractTimeoutMs({ MODAL_EXTRACT_TIMEOUT_MS: "60000" }),
       60_000,
     );
+  });
+
+  it("defaults to no Modal extract retries and total budget = per-hop cap", () => {
+    assert.equal(resolveModalExtractRetryCount({}), 0);
+    assert.equal(
+      resolveModalExtractTotalBudgetMs({}),
+      DEFAULT_MODAL_EXTRACT_TIMEOUT_MS,
+    );
+    assert.equal(
+      resolveModalExtractTotalBudgetMs({ MODAL_EXTRACT_RETRY: "1" }),
+      DEFAULT_MODAL_EXTRACT_TIMEOUT_MS,
+    );
+  });
+
+  it("does not double wall clock when retry is enabled", async () => {
+    let calls = 0;
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = mock.fn(async (_url, init) => {
+      calls += 1;
+      const signal = init?.signal;
+      return new Promise((_resolve, reject) => {
+        if (!signal) {
+          reject(new Error("expected AbortSignal"));
+          return;
+        }
+        const onAbort = () => {
+          reject(signal.reason ?? new Error("aborted"));
+        };
+        if (signal.aborted) {
+          onAbort();
+          return;
+        }
+        signal.addEventListener("abort", onAbort);
+      });
+    }) as typeof fetch;
+
+    try {
+      const out = await extractAudioViaModal(
+        Buffer.from("x"),
+        "voice.webm",
+        "main",
+        {
+          MODAL_TOKEN_SECRET: "secret",
+          MODAL_EXTRACT_WEB_URL: "https://modal/extract_audio_web",
+          MODAL_EXTRACT_TIMEOUT_MS: "2000",
+          MODAL_EXTRACT_TOTAL_BUDGET_MS: "5000",
+          MODAL_EXTRACT_RETRY: "1",
+        },
+      );
+      assert.equal(out.ok, false);
+      assert.match(out.error ?? "", /timed out after 5000ms/);
+      assert.equal(calls, 2);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   it("prefers inputUrl over large base64 POST body", async () => {
