@@ -22,6 +22,8 @@ interface CaptionStackProps {
   reelUploadPercent?: number | null;
   /** Mobile step 3: show 9:16 preview here when export pane is hidden. */
   showReelPreview?: boolean;
+  /** Step 4 / export column owns upload+analyze preview; skip duplicate prepare UI here. */
+  exportOwnsReelPreview?: boolean;
   recipe?: EditRecipe;
   mediaFiles?: File[];
   previewBlobUrlsByFileName?: Record<string, string>;
@@ -84,6 +86,7 @@ export function CaptionStack({
   preparingReel = false,
   reelUploadPercent = null,
   showReelPreview = false,
+  exportOwnsReelPreview = false,
   recipe,
   mediaFiles = [],
   previewBlobUrlsByFileName,
@@ -158,7 +161,7 @@ export function CaptionStack({
           preparingReel={preparingReel}
           reelUploadPercent={reelUploadPercent}
         />
-      ) : preparingReel ? (
+      ) : preparingReel && !exportOwnsReelPreview ? (
         <ReelPreparePreview reelUploadPercent={reelUploadPercent} />
       ) : null}
       {(busy || regenerating) && (
