@@ -102,7 +102,7 @@ function syncHouseTextLayers(
     return layers;
   }
 
-  let layers = recipe.textLayers.filter(
+  const layers = recipe.textLayers.filter(
     (l) => !STALE_BRIEF_COMPOSITIONS.has(l.composition),
   );
 
