@@ -30,10 +30,9 @@ async function studioUploadPrefix(): Promise<string> {
 }
 
 export function shouldBlobUploadMedia(file: File): boolean {
-  return (
-    (isVideoSource(file) || isAudioSource(file)) &&
-    file.size > MAX_STUDIO_INLINE_BYTES
-  );
+  // Voice always needs a blob URL so prepare can run xAI STT via url= first (#98).
+  if (isAudioSource(file)) return true;
+  return isVideoSource(file) && file.size > MAX_STUDIO_INLINE_BYTES;
 }
 
 export async function uploadStudioMediaToBlob(

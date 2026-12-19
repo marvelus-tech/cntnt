@@ -11,6 +11,7 @@ import { persistHouseProjectEdits } from "@cntnt/pipeline/reel/patch";
 import { MAX_STUDIO_INLINE_BYTES } from "@cntnt/pipeline";
 import { blobAccess } from "../../_lib/blobAccess.js";
 import { hasBlobToken } from "../../_lib/mediaJobs.js";
+import { ensureVoiceBlobUrlsForStt } from "../../_lib/ensureVoiceSttBlob.js";
 import { resolvePrepareAssetsFromBlob } from "../../_lib/studioMediaBlob.js";
 import { updateRun } from "../../_lib/runHistory.js";
 import { resolvePrincipal } from "../../_lib/resolvePrincipal.js";
@@ -132,7 +133,12 @@ export default async function handler(
   const env = process.env;
 
   try {
-    const resolvedAssets = await resolvePrepareAssetsFromBlob(body.assets);
+    let resolvedAssets = await resolvePrepareAssetsFromBlob(body.assets);
+    resolvedAssets = await ensureVoiceBlobUrlsForStt(
+      resolvedAssets,
+      principal.userId,
+      env,
+    );
     const prepared = await prepareHouseReel(
       {
         assets: resolvedAssets,

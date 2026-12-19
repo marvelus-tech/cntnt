@@ -45,6 +45,39 @@ describe("prepareHouseReel voiceover classification", () => {
     assert.equal(result.ingest[1]!.role, "voice");
   });
 
+  it("passes blobUrl as sourceUrl to transcribe for xAI url STT", async () => {
+    let seenSourceUrl: string | undefined;
+    const urlProvider: TranscribeProvider = async (req) => {
+      seenSourceUrl = req.sourceUrl;
+      return {
+        takeId: req.takeId,
+        model: "test-url",
+        language: "en",
+        stub: false,
+        words: [{ text: "ok", start: 0.1, end: 0.2 }],
+      };
+    };
+    const blob =
+      "https://abc.public.blob.vercel-storage.com/studio/voiceover-smoke.webm";
+
+    await prepareHouseReel(
+      {
+        assets: [
+          {
+            name: "voiceover-smoke.webm",
+            mime: "audio/webm",
+            blobUrl: blob,
+            rawBytes: WEBM_HEAD,
+          },
+        ],
+        brand: { name: "Acme", handle: "@acme" },
+      },
+      { transcribeProvider: urlProvider, tryFfmpegExtract: false },
+    );
+
+    assert.equal(seenSourceUrl, blob);
+  });
+
   it("classifies voiceover-smoke.webm as voice (not screen webm clip)", async () => {
     const result = await prepareHouseReel(
       {

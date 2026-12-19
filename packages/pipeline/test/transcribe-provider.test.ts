@@ -238,6 +238,41 @@ describe("createTranscribeProvider", () => {
     }
   });
 
+  it("logs url attempt before file when sourceUrl is set but url STT is empty", async () => {
+    const originalFetch = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = mock.fn(async () => {
+      calls += 1;
+      return new Response(
+        JSON.stringify({ text: "", language: "", duration: 25.695 }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }) as typeof fetch;
+
+    const h264Webm = Buffer.concat([
+      WEBM_HEAD,
+      Buffer.from("V_MPEG4/ISO/AVC", "ascii"),
+    ]);
+
+    try {
+      const provider = createTranscribeProvider({
+        xaiApiKey: "test-key",
+        readAudio: async () => h264Webm,
+      });
+      const result = await provider({
+        takeId: "main",
+        wavPath: "/tmp/main_48k.wav",
+        sourceFile: "voice/voiceover-smoke.webm",
+        sourceMime: "video/webm",
+        sourceUrl: "https://example.blob.vercel-storage.com/voice.webm",
+      });
+      assert.equal(result.stub, true);
+      assert.equal(calls, 3);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   it("retries with alternate WebM MIME when xAI returns duration but empty text", async () => {
     const originalFetch = globalThis.fetch;
     let calls = 0;
