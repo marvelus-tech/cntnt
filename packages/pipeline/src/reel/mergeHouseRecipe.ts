@@ -41,7 +41,10 @@ function kineticLayerFromCaptionBlock(
   index: number,
   brand: HouseReelProject["brand"],
   durationSec: number,
-): EditRecipe["textLayers"][number] {
+): Extract<
+  EditRecipe["textLayers"][number],
+  { composition: "HouseKineticCaption" }
+> {
   return {
     id: index === 0 ? "hook-kinetic" : `house-kinetic-${index + 1}`,
     composition: "HouseKineticCaption",
@@ -63,7 +66,7 @@ function endCardLayer(
   end: NonNullable<HouseReelProject["endCard"]>,
   brand: HouseReelProject["brand"],
   durationSec: number,
-): EditRecipe["textLayers"][number] {
+): Extract<EditRecipe["textLayers"][number], { composition: "EndCard" }> {
   return {
     id: "end-card",
     composition: "EndCard",
@@ -74,7 +77,9 @@ function endCardLayer(
     props: {
       brandName: brand.name,
       handle: brand.handle,
-      logo: brand.logo,
+      ...(brand.logo?.startsWith("https://")
+        ? { logoUrl: brand.logo }
+        : {}),
       textColor: brand.textColor ?? houseBrandColors.text,
       accentColor: brand.accent ?? houseBrandColors.accent,
       inkColor: brand.ink ?? houseBrandColors.ink,
