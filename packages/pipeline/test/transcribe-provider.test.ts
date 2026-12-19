@@ -74,9 +74,94 @@ describe("createTranscribeProvider", () => {
         sourceFile: "voice/voiceover.webm",
       });
       assert.equal(result.stub, false);
-      assert.equal(result.model, "xai-whisper-large-v3");
+      assert.equal(result.model, "xai-whisper-1");
       assert.deepEqual(result.words.map((w) => w.text), ["real", "transcript"]);
       assert.equal(fetchMock.mock.callCount(), 1);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it("keeps xai-stub-no-audio when brief is set but audio bytes are missing", async () => {
+    const provider = createTranscribeProvider({
+      xaiApiKey: "test-key",
+      readAudio: async () => undefined,
+    });
+    const result = await provider({
+      takeId: "main",
+      wavPath: "/tmp/main_48k.wav",
+      vocabularyHint: "come in for our promo",
+    });
+    assert.equal(result.stub, true);
+    assert.equal(result.model, "xai-stub-no-audio");
+    assert.deepEqual(
+      result.words.map((w) => w.text),
+      ["come", "in", "for", "our", "promo"],
+    );
+  });
+
+  it("parses xAI words that use text instead of word", async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = mock.fn(async () =>
+      new Response(
+        JSON.stringify({
+          words: [
+            { text: "hello", start: 0.1, end: 0.4 },
+            { text: "there", start: 0.45, end: 0.8 },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    ) as typeof fetch;
+
+    try {
+      const provider = createTranscribeProvider({
+        xaiApiKey: "test-key",
+        readAudio: async () => SAMPLE_AUDIO,
+      });
+      const result = await provider({
+        takeId: "main",
+        wavPath: "/tmp/main_48k.wav",
+        sourceFile: "voice/voiceover.webm",
+      });
+      assert.equal(result.stub, false);
+      assert.deepEqual(result.words.map((w) => w.text), ["hello", "there"]);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it("appends multipart file after other fields", async () => {
+    const originalFetch = globalThis.fetch;
+    const fieldOrder: string[] = [];
+    globalThis.fetch = mock.fn(async (_url, init) => {
+      const body = init?.body;
+      assert.ok(body instanceof FormData);
+      for (const key of body.keys()) {
+        fieldOrder.push(key);
+      }
+      return new Response(
+        JSON.stringify({ text: "ok", words: [{ word: "ok", start: 0, end: 0.2 }] }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }) as typeof fetch;
+
+    try {
+      const provider = createTranscribeProvider({
+        xaiApiKey: "test-key",
+        readAudio: async () => SAMPLE_AUDIO,
+      });
+      await provider({
+        takeId: "main",
+        wavPath: "/tmp/main_48k.wav",
+        vocabularyHint: "brief hint",
+      });
+      const fileIdx = fieldOrder.lastIndexOf("file");
+      assert.ok(fileIdx >= 0, fieldOrder.join(","));
+      assert.ok(
+        fieldOrder.slice(0, fileIdx).every((k) => k !== "file"),
+        `file must be last, got ${fieldOrder.join(",")}`,
+      );
     } finally {
       globalThis.fetch = originalFetch;
     }

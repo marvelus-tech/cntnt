@@ -45,6 +45,72 @@ describe("prepareHouseReel voiceover classification", () => {
     assert.equal(result.ingest[1]!.role, "voice");
   });
 
+  it("classifies voiceover-smoke.webm as voice (not screen webm clip)", async () => {
+    const result = await prepareHouseReel(
+      {
+        assets: [
+          {
+            name: "ScreenRecording.webm",
+            mime: "video/webm",
+            rawBytes: WEBM_HEAD,
+          },
+          {
+            name: "voiceover-smoke.webm",
+            mime: "application/octet-stream",
+            rawBytes: WEBM_HEAD,
+          },
+        ],
+        brand: { name: "Acme", handle: "@acme" },
+      },
+      { transcribeProvider: fixtureProvider, tryFfmpegExtract: false },
+    );
+    assert.equal(result.houseProject.sources.voice.length, 1);
+    assert.match(result.houseProject.sources.voice[0]!.file, /voiceover-smoke/);
+  });
+
+  it("transcribes from source path when ffmpeg leaves only container bytes", async () => {
+    let sawBytes = false;
+    const spyProvider: TranscribeProvider = async (req) => {
+      const provider = (await import("../src/reel/transcribe.js")).createTranscribeProvider({
+        xaiApiKey: "test-key",
+        readAudio: async (r) => {
+          if (r.wavPath === "/tmp/main_48k.wav" && r.sourceFile?.includes("voiceover")) {
+            sawBytes = true;
+            return WEBM_HEAD;
+          }
+          return undefined;
+        },
+      });
+      return provider(req);
+    };
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      new Response(
+        JSON.stringify({ words: [{ word: "smoke", start: 0.2, end: 0.5 }] }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+
+    try {
+      const result = await prepareHouseReel(
+        {
+          assets: [
+            {
+              name: "voiceover-smoke.webm",
+              mime: "audio/webm",
+              rawBytes: WEBM_HEAD,
+            },
+          ],
+          brand: { name: "Acme", handle: "@acme" },
+        },
+        { transcribeProvider: spyProvider, tryFfmpegExtract: false },
+      );
+      assert.equal(sawBytes, true);
+      assert.equal(result.stubPipeline, false);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   it("ends with stubPipeline false when ingest has WebM voice bytes and xAI succeeds", async () => {
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async () =>
@@ -70,7 +136,7 @@ describe("prepareHouseReel voiceover classification", () => {
         { tryFfmpegExtract: false, xaiApiKey: "test-key" },
       );
       assert.equal(result.stubPipeline, false);
-      assert.equal(result.transcribe[0]!.model, "xai-whisper-large-v3");
+      assert.equal(result.transcribe[0]!.model, "xai-whisper-1");
     } finally {
       globalThis.fetch = originalFetch;
     }
