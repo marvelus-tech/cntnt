@@ -85,3 +85,78 @@ export async function mockRenderComplete(
     outputMp4Url: `https://example.com/mock/${jobId}.mp4`,
   };
 }
+
+export interface ModalAudioExtractResult {
+  ok: boolean;
+  wavBytes?: Buffer;
+  error?: string;
+}
+
+/** HTTPS endpoint for Modal `extract_audio_web` (see apps/render-worker/modal_app.py). */
+export function resolveModalExtractWebUrl(env: NodeJS.ProcessEnv): string | undefined {
+  const explicit = env.MODAL_EXTRACT_WEB_URL?.trim();
+  if (explicit) return explicit;
+  const render = env.MODAL_RENDER_WEB_URL?.trim();
+  if (render?.includes("render_web")) {
+    return render.replace("render_web", "extract_audio_web");
+  }
+  return undefined;
+}
+
+export function hasModalAudioExtract(env: NodeJS.ProcessEnv): boolean {
+  return Boolean(
+    env.MODAL_TOKEN_SECRET?.trim() && resolveModalExtractWebUrl(env),
+  );
+}
+
+/**
+ * 48 kHz mono WAV via Modal ffmpeg when Vercel prepare has no local ffmpeg.
+ * Used before xAI STT for H.264-in-WebM smoke voiceovers.
+ */
+export async function extractAudioViaModal(
+  inputBytes: Buffer,
+  filename: string,
+  takeId: string,
+  env: NodeJS.ProcessEnv,
+): Promise<ModalAudioExtractResult> {
+  const base = resolveModalExtractWebUrl(env);
+  if (!env.MODAL_TOKEN_SECRET?.trim() || !base) {
+    return { ok: false, error: "Modal extract not configured" };
+  }
+
+  const jobId = `stt_${takeId}_${Date.now()}`;
+  const res = await fetch(base, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${env.MODAL_TOKEN_SECRET}`,
+    },
+    body: JSON.stringify({
+      jobId,
+      inputB64: inputBytes.toString("base64"),
+      filename,
+      takeId,
+    }),
+  });
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    return {
+      ok: false,
+      error: `Modal extract HTTP ${res.status}${text ? ` ${text.slice(0, 200)}` : ""}`,
+    };
+  }
+
+  const body = (await res.json()) as {
+    status?: string;
+    wavB64?: string;
+    error?: string;
+  };
+  if (body.status !== "ready" || !body.wavB64) {
+    return {
+      ok: false,
+      error: body.error ?? `Modal extract status=${body.status ?? "unknown"}`,
+    };
+  }
+  return { ok: true, wavBytes: Buffer.from(body.wavB64, "base64") };
+}
