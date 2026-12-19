@@ -148,11 +148,19 @@ export function ReelExportCard({
       </div>
     ) : null;
 
-  if (!recipe && canAnalyzeReel && onAnalyzeReel) {
+  if (!recipe && canAnalyzeReel) {
+    const prepareLabel =
+      typeof reelUploadPercent === "number"
+        ? `Uploading clips… ${Math.round(reelUploadPercent)}%`
+        : analyzingReel
+          ? "Analyzing your clips…"
+          : "Starting analysis…";
+
     return (
       <section
         className={[styles.card, className].filter(Boolean).join(" ")}
         aria-labelledby="reel-analyze-heading"
+        aria-busy={analyzingReel}
       >
         <header className={styles.toolbar}>
           <StudioStepChip
@@ -162,20 +170,38 @@ export function ReelExportCard({
             mono
           />
         </header>
-        <p className={styles.muted}>
-          Run analysis on your uploads to build a preview before you download.
+
+        {showInlinePreview ? (
+          <StudioReelPreview
+            recipe={undefined}
+            mediaFiles={mediaFiles}
+            blobUrlsByFileName={previewBlobUrlsByFileName}
+            preparingReel={analyzingReel}
+            reelUploadPercent={reelUploadPercent}
+            className={styles.previewFrame}
+          />
+        ) : null}
+
+        <p
+          id="reel-analyze-heading"
+          className={styles.muted}
+          role="status"
+          aria-live="polite"
+        >
+          {prepareLabel}
         </p>
-        <div className={styles.actions}>
-          <button
-            type="button"
-            className={styles.exportBtn}
-            disabled={analyzingReel}
-            onClick={() => void onAnalyzeReel()}
-            aria-busy={analyzingReel}
-          >
-            {analyzingReel ? "Making reel…" : "Analyze reel"}
-          </button>
-        </div>
+
+        {onAnalyzeReel && !analyzingReel ? (
+          <div className={styles.actions}>
+            <button
+              type="button"
+              className={styles.exportBtn}
+              onClick={() => void onAnalyzeReel()}
+            >
+              Try again
+            </button>
+          </div>
+        ) : null}
       </section>
     );
   }
