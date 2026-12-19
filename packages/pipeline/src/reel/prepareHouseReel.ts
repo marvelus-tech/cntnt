@@ -109,6 +109,12 @@ export interface PrepareHouseReelOptions {
     takeId: string,
     wavBytes: Buffer,
   ) => Promise<string | undefined>;
+  /** Modal ffmpeg when local extract returns planned (Vercel serverless). */
+  modalAudioExtract?: (input: {
+    takeId: string;
+    inputBytes: Buffer;
+    filename: string;
+  }) => Promise<Buffer | undefined>;
   tryFfmpegExtract?: boolean;
   /** Process env for `SOSHL_HOUSE_AUDIO_PRESET` (defaults to v2). */
   env?: NodeJS.ProcessEnv;
@@ -316,7 +322,16 @@ export async function prepareHouseReel(
           );
         } else {
           extractStatus = extracted.status === "stub" ? "stub" : "planned";
-          if (!audioBytesByPath.has(wavTarget)) {
+          const modalWav = await options.modalAudioExtract?.({
+            takeId,
+            inputBytes: raw,
+            filename: asset.name,
+          });
+          if (modalWav?.length) {
+            audioBytesByPath.set(wavTarget, modalWav);
+            extractStatus = "ready";
+            extractWavUrl = await options.uploadExtractedWav?.(takeId, modalWav);
+          } else if (!audioBytesByPath.has(wavTarget)) {
             audioBytesByPath.set(wavTarget, raw);
           }
         }

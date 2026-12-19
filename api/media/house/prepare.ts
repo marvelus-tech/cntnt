@@ -15,6 +15,7 @@ import { ensureVoiceBlobUrlsForStt } from "../../_lib/ensureVoiceSttBlob.js";
 import { resolvePrepareAssetsFromBlob } from "../../_lib/studioMediaBlob.js";
 import { updateRun } from "../../_lib/runHistory.js";
 import { resolvePrincipal } from "../../_lib/resolvePrincipal.js";
+import { extractAudioViaModal } from "../../_lib/modalClient.js";
 
 interface PrepareBody {
   assets?: HousePrepareAsset[];
@@ -151,6 +152,15 @@ export default async function handler(
         xaiApiKey: env.XAI_API_KEY,
         uploadExtractedWav: async (takeId, wavBytes) =>
           uploadVoiceWav(principal.userId, takeId, wavBytes, env),
+        modalAudioExtract: async ({ takeId, inputBytes, filename }) => {
+          const out = await extractAudioViaModal(
+            inputBytes,
+            filename,
+            takeId,
+            env,
+          );
+          return out.ok ? out.wavBytes : undefined;
+        },
         env,
         audioReports: parseHouseVoiceAudioReports(body.audioReports),
         audioAssembly: parseHouseVoiceAssemblyReport(body.audioAssembly),
