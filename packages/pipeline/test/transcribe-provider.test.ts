@@ -273,6 +273,56 @@ describe("createTranscribeProvider", () => {
     }
   });
 
+  it("fetches blob and multipart-retries when url= is empty and readAudio has no bytes", async () => {
+    const originalFetch = globalThis.fetch;
+    let xaiCalls = 0;
+    const h264Webm = Buffer.concat([
+      WEBM_HEAD,
+      Buffer.from("V_MPEG4/ISO/AVC", "ascii"),
+    ]);
+    const blobUrl = "https://abc.public.blob.vercel-storage.com/voiceover-smoke.webm";
+
+    globalThis.fetch = mock.fn(async (url: string | URL | Request) => {
+      const u = String(url);
+      if (u.startsWith(blobUrl)) {
+        return new Response(h264Webm);
+      }
+      xaiCalls += 1;
+      if (xaiCalls === 1) {
+        return new Response(
+          JSON.stringify({ text: "", language: "", duration: 25.695 }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          text: "come in for our promo",
+          words: [{ text: "come", start: 0.1, end: 0.3 }],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }) as typeof fetch;
+
+    try {
+      const provider = createTranscribeProvider({
+        xaiApiKey: "test-key",
+        readAudio: async () => undefined,
+      });
+      const result = await provider({
+        takeId: "main",
+        wavPath: "/tmp/main_48k.wav",
+        sourceFile: "voice/voiceover-smoke.webm",
+        sourceMime: "video/webm",
+        sourceUrl: blobUrl,
+      });
+      assert.equal(result.stub, false);
+      assert.equal(result.model, "xai-stt");
+      assert.equal(xaiCalls, 2);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   it("logs url attempt before file when sourceUrl is set but url STT is empty", async () => {
     const originalFetch = globalThis.fetch;
     let calls = 0;

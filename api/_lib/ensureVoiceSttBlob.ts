@@ -1,4 +1,5 @@
 import { put } from "@vercel/blob";
+import { inferTranscribeUploadMeta } from "@cntnt/pipeline";
 import type { HousePrepareAsset } from "@cntnt/pipeline/reel/prepare";
 import { blobAccess } from "./blobAccess.js";
 import { hasBlobToken } from "./mediaJobs.js";
@@ -36,9 +37,14 @@ export async function ensureVoiceBlobUrlsForStt(
     }
     const safeName = asset.name.replace(/[^\w.\-()+ ]+/g, "_").slice(0, 120);
     const path = `house-stt/${userId}/${Date.now()}-${safeName}`;
+    const uploadMeta = inferTranscribeUploadMeta(
+      asset.rawBytes,
+      asset.name,
+      asset.mime,
+    );
     const blob = await put(path, asset.rawBytes, {
       access: blobAccess(env),
-      contentType: asset.mime?.trim() || "application/octet-stream",
+      contentType: uploadMeta.mime,
       allowOverwrite: true,
     });
     out.push({ ...asset, blobUrl: blob.url });
