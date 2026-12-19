@@ -40,13 +40,15 @@ describe("createTranscribeProvider", () => {
     const originalFetch = globalThis.fetch;
     const fetchMock = mock.fn(
       async (url: string | URL | Request, init?: RequestInit) => {
-        assert.equal(String(url), "https://api.x.ai/v1/audio/transcriptions");
+        assert.equal(String(url), "https://api.x.ai/v1/stt");
         assert.equal(
           (init?.headers as Record<string, string>)?.Authorization,
           "Bearer test-key",
         );
         const body = init?.body;
         assert.ok(body instanceof FormData);
+        assert.equal(body.get("language"), "en");
+        assert.equal(body.get("model"), null);
         const file = body.get("file");
         assert.ok(file instanceof Blob);
         assert.equal(file.type, "audio/webm");
@@ -74,7 +76,7 @@ describe("createTranscribeProvider", () => {
         sourceFile: "voice/voiceover.webm",
       });
       assert.equal(result.stub, false);
-      assert.equal(result.model, "xai-whisper-1");
+      assert.equal(result.model, "xai-stt");
       assert.deepEqual(result.words.map((w) => w.text), ["real", "transcript"]);
       assert.equal(fetchMock.mock.callCount(), 1);
     } finally {

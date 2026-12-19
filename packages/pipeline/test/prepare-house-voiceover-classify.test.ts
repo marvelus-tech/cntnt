@@ -136,7 +136,7 @@ describe("prepareHouseReel voiceover classification", () => {
         { tryFfmpegExtract: false, xaiApiKey: "test-key" },
       );
       assert.equal(result.stubPipeline, false);
-      assert.equal(result.transcribe[0]!.model, "xai-whisper-1");
+      assert.equal(result.transcribe[0]!.model, "xai-stt");
     } finally {
       globalThis.fetch = originalFetch;
     }

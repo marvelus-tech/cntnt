@@ -28,6 +28,8 @@ export interface TranscribeRequest {
   wavPath: string;
   /** Original ingest path (`voice/foo.webm`) for container sniffing when WAV extract is skipped. */
   sourceFile?: string;
+  /** Client/browser MIME for the source upload (e.g. `video/webm` mic + camera). */
+  sourceMime?: string;
   /** Domain/filler hint for initial_prompt */
   vocabularyHint?: string;
   vadFilter?: boolean;
@@ -62,8 +64,9 @@ export async function transcribeVoiceTake(
   return provider(req);
 }
 
-/** OpenAI-compatible xAI STT model (not OpenAI's whisper-large-v3 id). */
-const XAI_TRANSCRIBE_MODEL = "whisper-1";
+/** xAI batch STT (`POST /v1/stt`); not OpenAI `/audio/transcriptions`. */
+const XAI_STT_URL = "https://api.x.ai/v1/stt";
+const XAI_TRANSCRIBE_MODEL_LABEL = "xai-stt";
 
 interface XaiVerboseJson {
   words?: Array<{ word?: string; text?: string; start: number; end: number }>;
@@ -116,6 +119,21 @@ function wordsFromVerboseJson(body: XaiVerboseJson): TranscribeWord[] {
   return [];
 }
 
+function logXaiSttFailure(takeId: string, detail: string): void {
+  console.warn(`[cntnt] xAI STT failed takeId=${takeId} ${detail}`);
+}
+
+function appendVocabularyKeyterms(form: FormData, hint?: string): void {
+  const terms = (hint ?? "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 8);
+  for (const term of terms) {
+    form.append("keyterm", term.slice(0, 50));
+  }
+}
+
 /** Word timestamps from xAI when keyed; deterministic stub without XAI_API_KEY or audio bytes. */
 export function createTranscribeProvider(options?: {
   xaiApiKey?: string;
@@ -131,18 +149,18 @@ export function createTranscribeProvider(options?: {
     }
     try {
       const form = new FormData();
-      const upload = inferTranscribeUploadMeta(audio, req.sourceFile);
+      const upload = inferTranscribeUploadMeta(
+        audio,
+        req.sourceFile,
+        req.sourceMime,
+      );
       const blob = audioBufferToBlob(audio, upload.mime);
-      form.append("model", XAI_TRANSCRIBE_MODEL);
-      form.append("response_format", "verbose_json");
-      form.append("timestamp_granularities[]", "word");
-      if (req.vocabularyHint?.trim()) {
-        form.append("prompt", req.vocabularyHint.trim().slice(0, 800));
-      }
+      form.append("language", "en");
+      appendVocabularyKeyterms(form, req.vocabularyHint);
       // xAI requires the file field after all other multipart fields.
       form.append("file", blob, upload.filename);
 
-      const res = await fetch("https://api.x.ai/v1/audio/transcriptions", {
+      const res = await fetch(XAI_STT_URL, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${options.xaiApiKey}`,
@@ -150,21 +168,25 @@ export function createTranscribeProvider(options?: {
         body: form,
       });
       if (!res.ok) {
-        throw new Error(`xAI transcribe ${res.status}`);
+        const errBody = (await res.text()).replace(/\s+/g, " ").slice(0, 240);
+        throw new Error(`status=${res.status} body=${errBody || "(empty)"}`);
       }
       const body = (await res.json()) as XaiVerboseJson;
       const words = wordsFromVerboseJson(body);
       if (!words.length) {
-        throw new Error("xAI transcribe returned no words");
+        throw new Error("response had no words or text");
       }
       return {
         takeId: req.takeId,
-        model: `xai-${XAI_TRANSCRIBE_MODEL}`,
+        model: XAI_TRANSCRIBE_MODEL_LABEL,
         language: "en",
         stub: false,
         words,
       };
-    } catch {
+    } catch (err) {
+      const detail =
+        err instanceof Error ? err.message : typeof err === "string" ? err : "unknown";
+      logXaiSttFailure(req.takeId, detail);
       return hintOrStub(req, "xai-stub-fallback");
     }
   };

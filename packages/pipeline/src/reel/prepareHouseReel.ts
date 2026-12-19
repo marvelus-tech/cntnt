@@ -223,6 +223,7 @@ export async function prepareHouseReel(
   const ingest: AssetIngestRow[] = [];
   const transcribe: TranscribeResult[] = [];
   const audioBytesByPath = new Map<string, Buffer>();
+  const mimeByPath = new Map<string, string>();
   let voiceIndex = 0;
   let clipIndex = 0;
   const env = options.env ?? process.env;
@@ -253,6 +254,9 @@ export async function prepareHouseReel(
     }
     if (role === "skip") continue;
     const path = logicalPath(asset.name, role, role === "voice" ? voiceIndex : clipIndex);
+    if (asset.mime?.trim()) {
+      mimeByPath.set(path, asset.mime.trim());
+    }
     const probe = probeMediaMetadata(path);
     let extractPlan: MediaIngestPlan | undefined;
     const raw =
@@ -372,6 +376,7 @@ export async function prepareHouseReel(
         takeId: v.id,
         wavPath,
         sourceFile: v.file,
+        sourceMime: mimeByPath.get(v.file),
         vocabularyHint: input.vocabularyHint,
         vadFilter: true,
       },
