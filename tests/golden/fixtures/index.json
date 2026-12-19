@@ -15,9 +15,9 @@
     },
     {
       "id": "smoke-h264-webm",
-      "path": "smoke-h264-in-webm.webm",
+      "path": "smoke-h264-container.mkv",
       "role": "clip",
-      "description": "H.264 in WebM container (legacy smoke shape)"
+      "description": "H.264 Matroska clip (legacy smoke shape; WebM cannot mux H.264)"
     },
     {
       "id": "rotated-hevc-iphone",
