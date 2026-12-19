@@ -32,16 +32,20 @@ function ReelPreparePreview({
 
   return (
     <div
-      className={styles.reelFrame}
+      className={`${styles.reelFrame} ${styles.reelFrameAurora}`}
       role="status"
       aria-live="polite"
       aria-busy="true"
       aria-labelledby="reel-prepare-status"
     >
+      <div className={styles.reelAurora} aria-hidden>
+        <span className={styles.auroraOrb} />
+        <span className={styles.auroraOrb} />
+        <span className={styles.auroraOrb} />
+        <span className={styles.auroraOrb} />
+      </div>
+      <div className={styles.reelAuroraScrim} aria-hidden />
       <div className={styles.reelPrepare}>
-        <span className={styles.sparkle} aria-hidden>
-          ✦
-        </span>
         <p id="reel-prepare-status" className={styles.status}>
           {label}
         </p>
@@ -50,6 +54,7 @@ function ReelPreparePreview({
             className={styles.uploadProgress}
             max={100}
             value={Math.round(reelUploadPercent)}
+            aria-label="Upload progress"
           />
         ) : null}
       </div>
