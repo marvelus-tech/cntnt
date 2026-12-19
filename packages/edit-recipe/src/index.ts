@@ -53,6 +53,16 @@ export {
   type DraftPreview,
 } from "./houseReel.js";
 export {
+  HOUSE_EXPORT_FPS,
+  HOUSE_PORTRAIT_HEIGHT,
+  HOUSE_PORTRAIT_SCALE_CROP,
+  HOUSE_PORTRAIT_WIDTH,
+  buildHouseShotFfmpegPlans,
+  houseH264EncodeArgs,
+  housePortraitVideoFilterChain,
+  type HouseShotFfmpegPlan,
+} from "./houseFfmpegEdl.js";
+export {
   HOUSE_EXPORT_TIERS,
   HOUSE_WORKER_SECTIONS,
   houseWorkerSectionKey,

@@ -1,0 +1,260 @@
+"""Per-shot ffmpeg decode + concat for house export."""
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+from typing import Any
+
+WIDTH = 1080
+HEIGHT = 1920
+FPS = 30
+PORTRAIT_VF_PREFIX = (
+    f"scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,"
+    f"crop={WIDTH}:{HEIGHT},fps={FPS}"
+)
+
+
+def _eq_filter(grade: dict[str, Any]) -> str:
+    c = grade.get("contrast", 1.08)
+    s = grade.get("saturation", 1.1)
+    g = grade.get("gamma", 0.97)
+    parts = [f"eq=contrast={c}:saturation={s}:gamma={g}"]
+    if grade.get("brightness") is not None:
+        parts[0] += f":brightness={grade['brightness']}"
+    return parts[0]
+
+
+def _clip_path(
+    clip_id: str | None,
+    file_hint: str | None,
+    local: dict[str, Path],
+) -> Path | None:
+    if clip_id and clip_id in local:
+        return local[clip_id]
+    if file_hint and file_hint in local:
+        return local[file_hint]
+    if file_hint:
+        base = Path(file_hint).name
+        for k, p in local.items():
+            if str(k).endswith(base):
+                return p
+    return None
+
+
+def render_shot_segment(
+    shot: dict[str, Any],
+    hook: dict[str, Any] | None,
+    local_clips: dict[str, Path],
+    body_grade: dict[str, Any],
+    out_path: Path,
+    crf: int,
+    preset: str,
+) -> None:
+    t0 = float(shot.get("t0", 0))
+    t1 = float(shot.get("t1", t0 + 1))
+    dur = max(0.05, t1 - t0)
+    stype = shot.get("type")
+    clip_id = shot.get("clip")
+    grade = dict(body_grade)
+    ss = float(shot.get("ss", 0)) if stype != "hook" else 0.0
+    speed = 1.0
+    source_t = dur
+
+    if stype == "hook" and hook:
+        grade = hook.get("grade") or grade
+        ss = float(hook.get("in", 0))
+        src_span = float(hook.get("out", ss + 1)) - ss
+        if hook.get("speed"):
+            speed = float(hook["speed"])
+            source_t = dur * speed
+        else:
+            source_t = src_span
+            speed = source_t / dur if dur > 0 else 1.0
+        input_path = _clip_path(clip_id, hook.get("clip"), local_clips)
+    elif stype == "sr":
+        speed = float(shot.get("speed", 1))
+        source_t = dur * speed
+        input_path = _clip_path(clip_id, None, local_clips)
+    else:
+        speed = 1.0
+        source_t = dur
+        input_path = _clip_path(clip_id, None, local_clips)
+
+    if not input_path or not input_path.is_file():
+        raise FileNotFoundError(f"no local media for shot type={stype} clip={clip_id}")
+
+    vf = f"{PORTRAIT_VF_PREFIX},{_eq_filter(grade)},format=yuv420p"
+    if abs(speed - 1.0) > 1e-3:
+        vf = f"{PORTRAIT_VF_PREFIX},setpts=PTS/{speed},{_eq_filter(grade)},format=yuv420p"
+
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-ss",
+        str(ss),
+        "-i",
+        str(input_path),
+        "-t",
+        str(source_t),
+        "-vf",
+        vf,
+        "-an",
+        "-c:v",
+        "libx264",
+        "-preset",
+        preset,
+        "-crf",
+        str(crf),
+        "-profile:v",
+        "high",
+        "-pix_fmt",
+        "yuv420p",
+        "-r",
+        str(FPS),
+        str(out_path),
+    ]
+    subprocess.run(cmd, check=True)
+
+
+def render_timeline_video(
+    house: dict[str, Any],
+    local_clips: dict[str, Path],
+    body_grade: dict[str, Any],
+    duration_sec: float,
+    work: Path,
+    crf: int,
+    preset: str,
+) -> Path:
+    shots = sorted(house.get("shots") or [], key=lambda s: float(s.get("t0", 0)))
+    hook = house.get("hook")
+    end_start = float((house.get("endCard") or {}).get("start", duration_sec))
+    segments_dir = work / "segments"
+    segments_dir.mkdir(parents=True, exist_ok=True)
+    seg_paths: list[Path] = []
+    cursor = 0.0
+
+    for i, shot in enumerate(shots):
+        t0 = float(shot.get("t0", 0))
+        t1 = min(float(shot.get("t1", t0)), end_start)
+        if t1 <= t0 + 0.02:
+            continue
+        if t0 > cursor + 0.02:
+            gap = t0 - cursor
+            gap_path = segments_dir / f"gap_{i}.mp4"
+            _ink_slate(gap, gap_path, crf, preset)
+            seg_paths.append(gap_path)
+        seg_path = segments_dir / f"shot_{i}.mp4"
+        render_shot_segment(
+            {**shot, "t0": t0, "t1": t1},
+            hook if isinstance(hook, dict) else None,
+            local_clips,
+            body_grade,
+            seg_path,
+            crf,
+            preset,
+        )
+        seg_paths.append(seg_path)
+        cursor = t1
+
+    if cursor < end_start - 0.02:
+        _ink_slate(end_start - cursor, segments_dir / "gap_tail.mp4", crf, preset)
+        seg_paths.append(segments_dir / "gap_tail.mp4")
+        cursor = end_start
+
+    hold = float((house.get("endCard") or {}).get("hold", 0.87))
+    if hold > 0.05:
+        end_path = segments_dir / "end_hold.mp4"
+        _ink_slate(hold, end_path, crf, preset, color="0x101012")
+        seg_paths.append(end_path)
+
+    concat_list = work / "video_concat_list.txt"
+    concat_list.write_text(
+        "\n".join(f"file '{p}'" for p in seg_paths) + "\n",
+        encoding="utf-8",
+    )
+    out = work / "video_base.mp4"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-f",
+            "concat",
+            "-safe",
+            "0",
+            "-i",
+            str(concat_list),
+            "-c",
+            "copy",
+            str(out),
+        ],
+        check=True,
+    )
+    return out
+
+
+def _ink_slate(
+    duration: float,
+    out_path: Path,
+    crf: int,
+    preset: str,
+    color: str = "0x10110E",
+) -> None:
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            f"color=c={color}:s={WIDTH}x{HEIGHT}:d={duration}:r={FPS}",
+            "-an",
+            "-c:v",
+            "libx264",
+            "-preset",
+            preset,
+            "-crf",
+            str(crf),
+            "-profile:v",
+            "high",
+            "-pix_fmt",
+            "yuv420p",
+            str(out_path),
+        ],
+        check=True,
+    )
+
+
+def mux_av(
+    video: Path,
+    audio_wav: Path,
+    out_mp4: Path,
+    encode: dict[str, Any],
+) -> None:
+    audio_br = encode.get("audioBitrate", "256k")
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-i",
+        str(video),
+        "-i",
+        str(audio_wav),
+        "-map",
+        "0:v",
+        "-map",
+        "1:a",
+        "-c:v",
+        "copy",
+        "-c:a",
+        "aac",
+        "-b:a",
+        audio_br,
+        "-ac",
+        "2",
+        "-ar",
+        "48000",
+        "-shortest",
+        "-movflags",
+        "+faststart",
+        str(out_mp4),
+    ]
+    subprocess.run(cmd, check=True)
