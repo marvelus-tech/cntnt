@@ -46,6 +46,8 @@ export async function prepareHouseReelViaApi(
     brief?: string;
     brand?: { name: string; handle: string };
     onUploadProgress?: StudioUploadProgress;
+    /** Fires after all client uploads/base64 prep, before POST /api/media/house/prepare */
+    onUploadsComplete?: () => void;
   } = {},
 ): Promise<HousePrepareResponse> {
   const media = files.filter(
@@ -96,6 +98,8 @@ export async function prepareHouseReelViaApi(
   for (const file of blobFirst) {
     assets.push(await assetForFile(file));
   }
+
+  options.onUploadsComplete?.();
 
   const res = await fetch("/api/media/house/prepare", {
     method: "POST",
