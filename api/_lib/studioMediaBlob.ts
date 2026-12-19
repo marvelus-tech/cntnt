@@ -19,6 +19,49 @@ export function isTrustedStudioBlobUrl(url: string): boolean {
   }
 }
 
+function assertExpectedBlobSize(name: string, expected: number): void {
+  if (expected <= 0 || expected > MAX_STUDIO_MEDIA_BYTES) {
+    throw new Error(`Asset ${name} exceeds the media size limit`);
+  }
+}
+
+function assertBlobSizeMatches(
+  name: string,
+  expected: number,
+  actual: number,
+): void {
+  if (actual > MAX_STUDIO_MEDIA_BYTES) {
+    throw new Error(`Asset ${name} exceeds the media size limit`);
+  }
+  if (
+    expected > 0 &&
+    Math.abs(actual - expected) > Math.max(1024, expected * 0.02)
+  ) {
+    throw new Error(`Asset ${name} size did not match the upload`);
+  }
+}
+
+/** Lightweight reachability check; avoids downloading large clips on prepare. */
+async function assertStudioBlobReachable(
+  blobUrl: string,
+  name: string,
+  expected: number,
+): Promise<void> {
+  assertExpectedBlobSize(name, expected);
+
+  const headRes = await fetch(blobUrl, { method: "HEAD" });
+  if (!headRes.ok) {
+    throw new Error(`Could not fetch ${name} from storage`);
+  }
+  const lenHeader = headRes.headers.get("content-length");
+  if (lenHeader) {
+    const actual = Number(lenHeader);
+    if (!Number.isNaN(actual) && actual > 0) {
+      assertBlobSizeMatches(name, expected, actual);
+    }
+  }
+}
+
 export async function resolvePrepareAssetsFromBlob(
   assets: HousePrepareAsset[],
 ): Promise<HousePrepareAsset[]> {
@@ -39,29 +82,12 @@ export async function resolvePrepareAssetsFromBlob(
         throw new Error(`Asset ${asset.name} has an invalid storage URL`);
       }
       const expected = asset.contentLength ?? 0;
-      if (expected <= 0 || expected > MAX_STUDIO_MEDIA_BYTES) {
-        throw new Error(`Asset ${asset.name} exceeds the media size limit`);
-      }
-      const res = await fetch(asset.blobUrl);
-      if (!res.ok) {
-        throw new Error(`Could not fetch ${asset.name} from storage`);
-      }
-      const rawBytes = Buffer.from(await res.arrayBuffer());
-      if (rawBytes.byteLength > MAX_STUDIO_MEDIA_BYTES) {
-        throw new Error(`Asset ${asset.name} exceeds the media size limit`);
-      }
-      if (
-        expected > 0 &&
-        Math.abs(rawBytes.byteLength - expected) > Math.max(1024, expected * 0.02)
-      ) {
-        throw new Error(`Asset ${asset.name} size did not match the upload`);
-      }
+      await assertStudioBlobReachable(asset.blobUrl, asset.name, expected);
       resolved.push({
         name: asset.name,
         mime: asset.mime,
         blobUrl: asset.blobUrl,
         contentLength: asset.contentLength,
-        rawBytes,
       });
       continue;
     }

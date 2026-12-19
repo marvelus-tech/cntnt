@@ -310,29 +310,30 @@ export function createTranscribeProvider(options?: {
   }
   return async (req) => {
     const raw = await options.readAudio?.(req);
-    if (!raw?.length) {
+    const sourceUrl = req.sourceUrl?.trim();
+    const hasSourceUrl = Boolean(sourceUrl?.startsWith("https://"));
+    if (!raw?.length && !hasSourceUrl) {
       return hintOrStub(req, "xai-stub-no-audio");
     }
     try {
-      const inputName =
-        req.sourceFile?.replace(/^.*\//, "") ?? `${req.takeId}.bin`;
-      const sttBytes =
-        (await extractWavForStt(raw, inputName)) ?? raw;
       const attempts: string[] = [];
       let words: TranscribeWord[] = [];
       let parsed: unknown = null;
 
-      const sourceUrl = req.sourceUrl?.trim();
-      if (sourceUrl?.startsWith("https://")) {
+      if (hasSourceUrl) {
         ({ words, parsed } = await postXaiSttFromUrl(
           options.xaiApiKey!,
-          sourceUrl,
+          sourceUrl!,
           req.vocabularyHint,
         ));
         attempts.push("url");
       }
 
-      if (!words.length) {
+      if (!words.length && raw?.length) {
+        const inputName =
+          req.sourceFile?.replace(/^.*\//, "") ?? `${req.takeId}.bin`;
+        const sttBytes =
+          (await extractWavForStt(raw, inputName)) ?? raw;
         const upload = inferTranscribeUploadMeta(
           sttBytes,
           req.sourceFile,
