@@ -159,14 +159,17 @@ export default async function handler(
         logModalExtract: (message) => {
           console.warn(`[cntnt] Modal extract ${message}`);
         },
-        modalAudioExtract: async ({ takeId, inputBytes, filename }) => {
+        modalAudioExtract: async ({ takeId, inputBytes, inputUrl, filename }) => {
           if (!hasModalAudioExtract(env)) {
             console.warn(
               `[cntnt] Modal extract takeId=${takeId} skipped: not configured (MODAL_EXTRACT_WEB_URL / MODAL_TOKEN_SECRET)`,
             );
             return undefined;
           }
-          if (!voiceContainerNeedsDecode(inputBytes, undefined, filename)) {
+          if (
+            inputBytes.length > 0 &&
+            !voiceContainerNeedsDecode(inputBytes, undefined, filename)
+          ) {
             console.warn(
               `[cntnt] Modal extract takeId=${takeId} skipped: input already WAV`,
             );
@@ -177,6 +180,7 @@ export default async function handler(
             filename,
             takeId,
             env,
+            { inputUrl },
           );
           if (!out.ok) {
             console.warn(

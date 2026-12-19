@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it, mock } from "node:test";
 import {
+  DEFAULT_MODAL_EXTRACT_TIMEOUT_MS,
   extractAudioViaModal,
   modalWebAuthHeaders,
   postModalWebJson,
+  resolveModalExtractTimeoutMs,
   resolveModalExtractWebUrl,
 } from "./modalClient.js";
 
@@ -96,6 +98,88 @@ describe("extractAudioViaModal", () => {
         { MODAL_TOKEN_SECRET: "secret" },
       );
       assert.equal(res.status, 303);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it("defaults extract timeout to 120s", () => {
+    assert.equal(resolveModalExtractTimeoutMs({}), DEFAULT_MODAL_EXTRACT_TIMEOUT_MS);
+    assert.equal(
+      resolveModalExtractTimeoutMs({ MODAL_EXTRACT_TIMEOUT_MS: "60000" }),
+      60_000,
+    );
+  });
+
+  it("prefers inputUrl over large base64 POST body", async () => {
+    const wav = Buffer.from("fake-wav");
+    let posted: string | undefined;
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = mock.fn(async (_url, init) => {
+      posted = init?.body?.toString();
+      return new Response(
+        JSON.stringify({
+          status: "ready",
+          wavB64: wav.toString("base64"),
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }) as typeof fetch;
+
+    try {
+      const big = Buffer.alloc(300_000, 1);
+      const out = await extractAudioViaModal(
+        big,
+        "voiceover-smoke.webm",
+        "main",
+        {
+          MODAL_TOKEN_SECRET: "secret",
+          MODAL_EXTRACT_WEB_URL: "https://modal/extract_audio_web",
+          MODAL_EXTRACT_RETRY: "0",
+        },
+        { inputUrl: "https://blob.example/voice.webm" },
+      );
+      assert.equal(out.ok, true);
+      assert.ok(posted?.includes("inputUrl"));
+      assert.ok(!posted?.includes("inputB64"));
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it("maps postModalWebJson timeout to extract error", async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = mock.fn((_url, init) =>
+      new Promise((_resolve, reject) => {
+        const signal = init?.signal;
+        if (!signal) {
+          reject(new Error("expected AbortSignal"));
+          return;
+        }
+        if (signal.aborted) {
+          reject(signal.reason ?? new Error("aborted"));
+          return;
+        }
+        signal.addEventListener("abort", () => {
+          reject(signal.reason ?? new Error("aborted"));
+        });
+      }),
+    ) as typeof fetch;
+
+    try {
+      const out = await extractAudioViaModal(
+        Buffer.from("x"),
+        "voice.webm",
+        "main",
+        {
+          MODAL_TOKEN_SECRET: "secret",
+          MODAL_EXTRACT_WEB_URL: "https://modal/extract_audio_web",
+          MODAL_EXTRACT_TIMEOUT_MS: "80",
+          MODAL_EXTRACT_RETRY: "0",
+        },
+      );
+      assert.equal(out.ok, false);
+      assert.match(out.error ?? "", /timed out/i);
     } finally {
       globalThis.fetch = originalFetch;
     }

@@ -528,16 +528,29 @@ def extract_audio_48k(
     input_b64: str,
     filename: str,
     take_id: str = "main",
+    input_url: str = "",
 ) -> dict:
     """48 kHz mono WAV extract for house reel ingest (reference §5 + §8.1 stage 1)."""
     import base64
+    import urllib.request
 
     work = Path("/tmp") / f"extract_{job_id}"
     work.mkdir(parents=True, exist_ok=True)
     safe = "".join(c for c in filename if c.isalnum() or c in "._-") or "input.bin"
     input_path = work / safe
     output_path = work / "out_48k.wav"
-    input_path.write_bytes(base64.b64decode(input_b64))
+    url = (input_url or "").strip()
+    if url.startswith("https://"):
+        with urllib.request.urlopen(url, timeout=120) as resp:
+            input_path.write_bytes(resp.read())
+    elif input_b64:
+        input_path.write_bytes(base64.b64decode(input_b64))
+    else:
+        return {
+            "jobId": job_id,
+            "status": "error",
+            "error": "missing inputB64 or inputUrl",
+        }
     cmd = ["ffmpeg", "-y", "-i", str(input_path)]
     stage1 = _house_stage1_filter(take_id)
     if stage1:
@@ -693,6 +706,9 @@ def render_web(payload: dict) -> dict:
 def extract_audio_web(payload: dict) -> dict:
     job_id = payload.get("jobId", "extract_unknown")
     input_b64 = payload.get("inputB64") or ""
+    input_url = payload.get("inputUrl") or ""
     filename = payload.get("filename") or "voice.m4a"
     take_id = payload.get("takeId") or "main"
-    return extract_audio_48k.remote(job_id, input_b64, filename, take_id)
+    return extract_audio_48k.remote(
+        job_id, input_b64, filename, take_id, input_url=input_url
+    )
