@@ -1,0 +1,28 @@
+.frame {
+  overflow: hidden;
+  padding: 0;
+}
+
+.playerLayer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+  pointer-events: none;
+}
+
+.playerVisible {
+  opacity: 1;
+  pointer-events: auto;
+  z-index: 2;
+}
+
+.playerLayer :global(video) {
+  border-radius: calc(var(--radius-md) - 1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .playerLayer {
+    transition: none;
+  }
+}

@@ -30,6 +30,8 @@ export interface HousePrepareResponse {
   transcribe?: HouseTranscribeStubRow[];
   reelTrimmedToTarget?: boolean;
   error?: string;
+  /** HTTPS blob URLs from this session's client uploads, keyed by file name. */
+  previewBlobUrlsByFileName?: Record<string, string>;
 }
 
 async function fileToBase64(file: File): Promise<string | undefined> {
@@ -173,7 +175,11 @@ export async function prepareHouseReelViaApi(
   if (!res.ok) {
     throw new Error(data.error ?? "Reel analysis failed. Try again.");
   }
-  return data;
+  const previewBlobUrlsByFileName: Record<string, string> = {};
+  for (const asset of blobAssetByKey.values()) {
+    previewBlobUrlsByFileName[asset.name] = asset.blobUrl;
+  }
+  return { ...data, previewBlobUrlsByFileName };
 }
 
 export async function persistHouseProjectViaApi(

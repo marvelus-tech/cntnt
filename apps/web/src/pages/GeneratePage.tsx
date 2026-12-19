@@ -93,6 +93,9 @@ export function GeneratePage() {
   const [reelTranscribe, setReelTranscribe] = useState<
     HouseTranscribeStubRow[] | undefined
   >(undefined);
+  const [reelPreviewBlobUrls, setReelPreviewBlobUrls] = useState<
+    Record<string, string>
+  >({});
   const copyFocusRef = useRef<(() => void) | null>(null);
   const runLoadedRef = useRef(false);
 
@@ -232,6 +235,7 @@ export function GeneratePage() {
           onUploadsComplete: () => setReelUploadPercent(null),
         });
         mergeRecipe(prepared.recipe);
+        setReelPreviewBlobUrls(prepared.previewBlobUrlsByFileName ?? {});
         setReelStubPipeline(prepared.stubPipeline);
         setReelTranscribe(prepared.transcribe);
         if (prepared.reelTrimmedToTarget) {
@@ -385,6 +389,8 @@ export function GeneratePage() {
   const exportMobileHidden =
     inResults && mobileStep === 3 ? styles.reelHideMobile : undefined;
 
+  const previewInCaptionStack = Boolean(inResults && exportMobileHidden);
+
   const displayResult =
     result && captionVariants.length
       ? {
@@ -514,32 +520,8 @@ export function GeneratePage() {
                 Your reel
               </h2>
               <div
-                className={`${styles.previewBody} ${styles.previewBodyResults} ${styles.resultsReelCard}`}
+                className={`${styles.previewBody} ${styles.previewBodyResults}`}
               >
-                <div
-                  className={styles.resultsPanelToolbar}
-                  role="toolbar"
-                  aria-label="Reel actions"
-                >
-                  <button
-                    type="button"
-                    className={styles.editBtn}
-                    onClick={backToEdit}
-                  >
-                    Edit
-                  </button>
-                  <p className={styles.resultsReelTitle} aria-hidden>
-                    Your reel
-                  </p>
-                  <button
-                    type="button"
-                    className={styles.resultsRegenBtn}
-                    disabled={!result || busy || regenerating}
-                    onClick={() => void onRegenerate()}
-                  >
-                    {regenerating ? "Regenerating…" : "Regenerate"}
-                  </button>
-                </div>
                 <div className={styles.previewMain}>
                   <CaptionStack
                     busy={busy}
@@ -556,6 +538,10 @@ export function GeneratePage() {
                     hideRegenerate
                     preparingReel={preparingReel}
                     reelUploadPercent={reelUploadPercent}
+                    showReelPreview={previewInCaptionStack}
+                    recipe={recipeForExport}
+                    mediaFiles={files}
+                    previewBlobUrlsByFileName={reelPreviewBlobUrls}
                   />
                 </div>
 
@@ -569,7 +555,7 @@ export function GeneratePage() {
                     <ReelExportCard
                       locked={reelMediaReady ? false : !result?.recipe}
                       recipe={recipeForExport}
-                      className={`${reelMobileClass ?? ""} ${styles.exportDockCard} ${activeStep < 4 ? styles.exportSubordinate : ""}`.trim()}
+                      className={reelMobileClass ?? undefined}
                       canAnalyzeReel={reelMediaReady}
                       analyzingReel={preparingReel}
                       reelTrimNotice={reelTrimNotice}
@@ -577,6 +563,14 @@ export function GeneratePage() {
                       reelTranscribe={reelTranscribe}
                       onAnalyzeReel={() => void runAnalyzeReel()}
                       exportStepStatus={getStepChipStatus(4, activeStep, reelState)}
+                      mediaFiles={files}
+                      previewBlobUrlsByFileName={reelPreviewBlobUrls}
+                      reelUploadPercent={reelUploadPercent}
+                      showInlinePreview={!previewInCaptionStack}
+                      onBackToEdit={backToEdit}
+                      onRegenerate={() => void onRegenerate()}
+                      regenerating={regenerating}
+                      canRegenerate={Boolean(result && !busy)}
                     />
                   ) : (
                     <StudioExportLocked

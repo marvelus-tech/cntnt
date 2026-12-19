@@ -1,6 +1,6 @@
 import type { EditRecipe, TextLayer } from "@cntnt/edit-recipe";
 import { HOUSE_VISUAL_PRESET } from "@cntnt/edit-recipe";
-import { AbsoluteFill, Sequence, useVideoConfig } from "remotion";
+import { AbsoluteFill, Sequence, useVideoConfig, Video } from "remotion";
 import { BottomCaption } from "./BottomCaption.js";
 import { EndCard } from "./EndCard.js";
 import { HookTypography } from "./HookTypography.js";
@@ -12,6 +12,11 @@ export type ReelCompositionProps = {
   recipe: EditRecipe;
   /** When true, layers with behindSubject render under a placeholder matte */
   showMaskPreview?: boolean;
+  /**
+   * Browser preview URL (`blob:` or HTTPS). Overrides `recipe.videoSource.url`
+   * without mutating the recipe (e.g. local File object URLs).
+   */
+  previewVideoUrl?: string;
 };
 
 function LayerView({ layer }: { layer: TextLayer }) {
@@ -71,17 +76,37 @@ function HouseFinishOverlay() {
   );
 }
 
-export function ReelComposition({ recipe, showMaskPreview = true }: ReelCompositionProps) {
+export function ReelComposition({
+  recipe,
+  showMaskPreview = true,
+  previewVideoUrl,
+}: ReelCompositionProps) {
+  const { fps } = useVideoConfig();
   const sorted = [...recipe.textLayers].sort((a, b) => a.zIndex - b.zIndex);
   const behind = sorted.filter((l) => l.behindSubject);
   const front = sorted.filter((l) => !l.behindSubject);
   const hasMask = Boolean(recipe.maskTrack) && showMaskPreview;
   const visualPreset = recipe.visual?.preset ?? HOUSE_VISUAL_PRESET;
   const useHouseFinish = visualPreset === HOUSE_VISUAL_PRESET;
+  const resolvedVideoUrl = previewVideoUrl ?? recipe.videoSource?.url;
+  const inPointSec = recipe.videoSource?.inPointSec ?? 0;
+  const startFromFrame = Math.max(0, Math.round(inPointSec * fps));
 
   return (
     <AbsoluteFill style={{ backgroundColor: houseColors.ink }}>
-      {recipe.videoSource ? (
+      {resolvedVideoUrl ? (
+        <AbsoluteFill>
+          <Video
+            src={resolvedVideoUrl}
+            startFrom={startFromFrame}
+            style={{
+              width: "100%",
+              height: "100%",
+              objectFit: "cover",
+            }}
+          />
+        </AbsoluteFill>
+      ) : recipe.videoSource ? (
         <AbsoluteFill
           style={{
             background:

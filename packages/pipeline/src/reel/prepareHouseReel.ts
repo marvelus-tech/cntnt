@@ -538,14 +538,18 @@ export async function prepareHouseReel(
   const baseRecipe =
     input.recipe ??
     defaultRecipeBase(brand, cappedRecipeDurationSec(trimmedPhrases), env);
-  let recipe = mergeHouseProjectIntoRecipe(baseRecipe, houseProject);
+  let recipe = mergeHouseProjectIntoRecipe(baseRecipe, houseProject, {
+    clipSourceUrls: sourceUrlByPath,
+  });
   houseProject = attachHouseReviewArtifacts(houseProject, {
     width: recipe.width,
     height: recipe.height,
     fps: recipe.fps,
     durationSec: recipe.durationSec,
   });
-  recipe = mergeHouseProjectIntoRecipe(recipe, houseProject);
+  recipe = mergeHouseProjectIntoRecipe(recipe, houseProject, {
+    clipSourceUrls: sourceUrlByPath,
+  });
   const stubPipeline = transcribe.every((t) => t.stub);
 
   return {
