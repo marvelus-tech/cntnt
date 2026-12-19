@@ -9,16 +9,7 @@ import { useStudioPreviewVideo } from "../hooks/useStudioPreviewVideo";
 import reelStyles from "./CaptionStack.module.css";
 import styles from "./StudioReelPreview.module.css";
 
-function ReelPrepareAurora({
-  reelUploadPercent,
-}: {
-  reelUploadPercent: number | null;
-}) {
-  const label =
-    typeof reelUploadPercent === "number"
-      ? `Uploading clips… ${Math.round(reelUploadPercent)}%`
-      : "Analyzing your clips. This usually takes a few seconds.";
-
+function ReelPrepareAurora() {
   return (
     <div className={reelStyles.reelAurora} aria-hidden>
       <span className={reelStyles.auroraOrb} />
@@ -119,7 +110,7 @@ export function StudioReelPreview({
     >
       {showAurora ? (
         <>
-          <ReelPrepareAurora reelUploadPercent={reelUploadPercent} />
+          <ReelPrepareAurora />
           <div className={reelStyles.reelAuroraScrim} aria-hidden />
           {statusLabel ? (
             <div className={reelStyles.reelPrepare}>
