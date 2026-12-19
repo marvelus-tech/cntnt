@@ -21,6 +21,61 @@ import {
   STUDIO_BLOB_UPLOAD_CONCURRENCY,
   studioFileKey,
 } from "./studioUploadAggregate";
+import { ApiResponseError, fetchJson } from "../fetchJson";
+
+function housePrepareFailureMessage(
+  status: number,
+  apiError: string | undefined,
+  persistOnly: boolean,
+): string {
+  const trimmed = apiError?.trim();
+  if (trimmed) return trimmed;
+  const timedOut = status === 502 || status === 504;
+  if (timedOut) {
+    return persistOnly
+      ? "Save timed out — try again."
+      : "Analysis timed out — try again.";
+  }
+  if (status >= 500) {
+    return persistOnly
+      ? `Save failed (${status}). Try again.`
+      : `Analysis failed (${status}). Try again.`;
+  }
+  return persistOnly
+    ? "Could not save reel edits"
+    : "Reel analysis failed. Try again.";
+}
+
+function rethrowPrepareFetchError(e: unknown, persistOnly: boolean): never {
+  if (e instanceof ApiResponseError) {
+    throw new Error(housePrepareFailureMessage(e.status, undefined, persistOnly));
+  }
+  throw e;
+}
+
+async function postHousePrepareJson(
+  body: Record<string, unknown>,
+  persistOnly: boolean,
+): Promise<HousePrepareResponse & { error?: string }> {
+  try {
+    const { response, data } = await fetchJson<
+      HousePrepareResponse & { error?: string }
+    >("/api/media/house/prepare", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      throw new Error(
+        housePrepareFailureMessage(response.status, data.error, persistOnly),
+      );
+    }
+    return data;
+  } catch (e) {
+    rethrowPrepareFetchError(e, persistOnly);
+  }
+}
 
 export interface HousePrepareResponse {
   houseProject: EditRecipe["houseProject"];
@@ -155,11 +210,8 @@ export async function prepareHouseReelViaApi(
 
   options.onUploadsComplete?.();
 
-  const res = await fetch("/api/media/house/prepare", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    credentials: "include",
-    body: JSON.stringify({
+  const data = await postHousePrepareJson(
+    {
       assets,
       runId: options.runId,
       recipe: options.recipe,
@@ -168,13 +220,9 @@ export async function prepareHouseReelViaApi(
         name: PRODUCT_DISPLAY_NAME,
         handle: DEFAULT_BRAND_HANDLE,
       },
-    }),
-  });
-
-  const data = (await res.json()) as HousePrepareResponse & { error?: string };
-  if (!res.ok) {
-    throw new Error(data.error ?? "Reel analysis failed. Try again.");
-  }
+    },
+    false,
+  );
   const previewBlobUrlsByFileName: Record<string, string> = {};
   for (const asset of blobAssetByKey.values()) {
     previewBlobUrlsByFileName[asset.name] = asset.blobUrl;
@@ -194,20 +242,13 @@ export async function persistHouseProjectViaApi(
     exportTier?: "master" | "chat" | "small";
   },
 ): Promise<HousePrepareResponse> {
-  const res = await fetch("/api/media/house/prepare", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    credentials: "include",
-    body: JSON.stringify({
+  return postHousePrepareJson(
+    {
       persistOnly: true,
       runId,
       recipe,
       ...patch,
-    }),
-  });
-  const data = (await res.json()) as HousePrepareResponse & { error?: string };
-  if (!res.ok) {
-    throw new Error(data.error ?? "Could not save reel edits");
-  }
-  return data;
+    },
+    true,
+  );
 }
