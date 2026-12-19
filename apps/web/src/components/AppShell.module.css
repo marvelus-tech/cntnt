@@ -47,6 +47,24 @@
   color: var(--ink);
 }
 
+.workLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem;
+  margin: -0.25rem;
+  border-radius: var(--radius-sm);
+  line-height: 0;
+}
+
+.workLink:hover {
+  color: var(--ink);
+}
+
+.headerHome .workLink:hover {
+  color: #ffffff;
+}
+
 .signedIn {
   font-size: 0.8125rem;
   font-weight: 500;

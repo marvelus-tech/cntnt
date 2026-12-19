@@ -24,12 +24,34 @@
   color: #ffffff;
 }
 
+.balance {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
 .amount {
   font-variant-numeric: tabular-nums;
 }
 
-.unit {
-  font-weight: 500;
+.coinStack {
+  position: relative;
+  display: inline-flex;
+  width: 1.05rem;
+  height: 0.85rem;
+  flex-shrink: 0;
+}
+
+.coinRear {
+  position: absolute;
+  left: 0.32rem;
+  top: -0.08rem;
+  opacity: 0.5;
+}
+
+.coinFront {
+  position: relative;
+  z-index: 1;
 }
 
 .cta {

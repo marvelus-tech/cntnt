@@ -1,3 +1,4 @@
+import { Folder } from "lucide-react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { useAppSession } from "../hooks/useAppSession";
 import { useCreditBalance } from "../hooks/useCreditBalance";
@@ -37,8 +38,13 @@ function AccountNav({
   if (authenticated && email) {
     return (
       <>
-        <Link className={linkClass} to="/runs">
-          Your work
+        <Link
+          className={`${linkClass} ${styles.workLink}`}
+          to="/runs"
+          aria-label="Your work"
+          title="Your work"
+        >
+          <Folder size={18} strokeWidth={2} aria-hidden />
         </Link>
         {creditBalance !== null ? (
           <CreditBalanceNav balance={creditBalance} variant={variant} />
