@@ -177,8 +177,9 @@ function classifyAsset(asset: HousePrepareAsset): "voice" | "clip" | "still" | "
   return "skip";
 }
 
-function mediaProbeForSource(probe: MediaProbeResult) {
-  const { path: _path, ...rest } = probe;
+function mediaProbeForSource(probe: MediaProbeResult): Omit<MediaProbeResult, "path"> {
+  const { path, ...rest } = probe;
+  void path;
   return rest;
 }
 
