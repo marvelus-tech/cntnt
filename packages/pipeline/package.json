@@ -58,6 +58,12 @@
       "require": "./dist/reel/prepareHouseReel.js",
       "default": "./dist/reel/prepareHouseReel.js"
     },
+    "./reel/audioExtract": {
+      "types": "./dist/reel/audioExtract.d.ts",
+      "import": "./dist/reel/audioExtract.js",
+      "require": "./dist/reel/audioExtract.js",
+      "default": "./dist/reel/audioExtract.js"
+    },
     "./reel/patch": {
       "types": "./dist/reel/houseProjectPatch.d.ts",
       "import": "./dist/reel/houseProjectPatch.js",

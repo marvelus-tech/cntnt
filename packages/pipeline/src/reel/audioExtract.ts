@@ -124,12 +124,32 @@ function execFile(cmd: string, args: string[]): Promise<void> {
   });
 }
 
-function isRiffWav(bytes: Buffer): boolean {
+export function isRiffWavBytes(bytes: Buffer): boolean {
   return (
     bytes.length >= 12 &&
     bytes.toString("latin1", 0, 4) === "RIFF" &&
     bytes.toString("latin1", 8, 12) === "WAVE"
   );
+}
+
+/** True when Modal/ffmpeg decode is needed before reliable xAI STT (e.g. H.264-in-WebM voiceovers). */
+export function voiceContainerNeedsDecode(
+  bytes: Buffer,
+  mime?: string,
+  filename?: string,
+): boolean {
+  if (!bytes.length) return false;
+  if (isRiffWavBytes(bytes)) return false;
+  const m = mime?.toLowerCase() ?? "";
+  const lower = filename?.toLowerCase() ?? "";
+  if (m.startsWith("video/") || m.includes("webm")) return true;
+  if (/\.(webm|mkv|mov|mp4|m4v)$/i.test(lower)) return true;
+  if (m.startsWith("audio/") && !/\.(wav|mp3|m4a|aac)$/i.test(lower)) return true;
+  return true;
+}
+
+function isRiffWav(bytes: Buffer): boolean {
+  return isRiffWavBytes(bytes);
 }
 
 /**

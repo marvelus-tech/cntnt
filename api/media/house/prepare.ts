@@ -15,7 +15,11 @@ import { ensureVoiceBlobUrlsForStt } from "../../_lib/ensureVoiceSttBlob.js";
 import { resolvePrepareAssetsFromBlob } from "../../_lib/studioMediaBlob.js";
 import { updateRun } from "../../_lib/runHistory.js";
 import { resolvePrincipal } from "../../_lib/resolvePrincipal.js";
-import { extractAudioViaModal } from "../../_lib/modalClient.js";
+import {
+  extractAudioViaModal,
+  hasModalAudioExtract,
+} from "../../_lib/modalClient.js";
+import { voiceContainerNeedsDecode } from "@cntnt/pipeline/reel/audioExtract";
 
 interface PrepareBody {
   assets?: HousePrepareAsset[];
@@ -152,7 +156,22 @@ export default async function handler(
         xaiApiKey: env.XAI_API_KEY,
         uploadExtractedWav: async (takeId, wavBytes) =>
           uploadVoiceWav(principal.userId, takeId, wavBytes, env),
+        logModalExtract: (message) => {
+          console.warn(`[cntnt] Modal extract ${message}`);
+        },
         modalAudioExtract: async ({ takeId, inputBytes, filename }) => {
+          if (!hasModalAudioExtract(env)) {
+            console.warn(
+              `[cntnt] Modal extract takeId=${takeId} skipped: not configured (MODAL_EXTRACT_WEB_URL / MODAL_TOKEN_SECRET)`,
+            );
+            return undefined;
+          }
+          if (!voiceContainerNeedsDecode(inputBytes, undefined, filename)) {
+            console.warn(
+              `[cntnt] Modal extract takeId=${takeId} skipped: input already WAV`,
+            );
+            return undefined;
+          }
           const out = await extractAudioViaModal(
             inputBytes,
             filename,
@@ -162,6 +181,10 @@ export default async function handler(
           if (!out.ok) {
             console.warn(
               `[cntnt] Modal extract takeId=${takeId} failed: ${out.error ?? "unknown"}`,
+            );
+          } else {
+            console.info(
+              `[cntnt] Modal extract takeId=${takeId} ok wavBytes=${out.wavBytes?.length ?? 0}`,
             );
           }
           return out.ok ? out.wavBytes : undefined;
