@@ -62,8 +62,11 @@ export async function transcribeVoiceTake(
   return provider(req);
 }
 
+/** OpenAI-compatible xAI STT model (not OpenAI's whisper-large-v3 id). */
+const XAI_TRANSCRIBE_MODEL = "whisper-1";
+
 interface XaiVerboseJson {
-  words?: Array<{ word: string; start: number; end: number }>;
+  words?: Array<{ word?: string; text?: string; start: number; end: number }>;
   segments?: Array<{
     start: number;
     end: number;
@@ -72,13 +75,19 @@ interface XaiVerboseJson {
   text?: string;
 }
 
+function audioBufferToBlob(audio: Buffer, mime: string): Blob {
+  return new Blob([Uint8Array.from(audio)], { type: mime });
+}
+
 function wordsFromVerboseJson(body: XaiVerboseJson): TranscribeWord[] {
   if (body.words?.length) {
-    return body.words.map((w) => ({
-      text: w.word,
-      start: w.start,
-      end: w.end,
-    }));
+    return body.words
+      .map((w) => ({
+        text: (w.word ?? w.text ?? "").trim(),
+        start: w.start,
+        end: w.end,
+      }))
+      .filter((w) => w.text.length > 0);
   }
   if (body.segments?.length) {
     const out: TranscribeWord[] = [];
@@ -123,14 +132,15 @@ export function createTranscribeProvider(options?: {
     try {
       const form = new FormData();
       const upload = inferTranscribeUploadMeta(audio, req.sourceFile);
-      const blob = new Blob([Uint8Array.from(audio)], { type: upload.mime });
-      form.append("file", blob, upload.filename);
-      form.append("model", "whisper-large-v3");
+      const blob = audioBufferToBlob(audio, upload.mime);
+      form.append("model", XAI_TRANSCRIBE_MODEL);
       form.append("response_format", "verbose_json");
       form.append("timestamp_granularities[]", "word");
       if (req.vocabularyHint?.trim()) {
         form.append("prompt", req.vocabularyHint.trim().slice(0, 800));
       }
+      // xAI requires the file field after all other multipart fields.
+      form.append("file", blob, upload.filename);
 
       const res = await fetch("https://api.x.ai/v1/audio/transcriptions", {
         method: "POST",
@@ -149,7 +159,7 @@ export function createTranscribeProvider(options?: {
       }
       return {
         takeId: req.takeId,
-        model: "xai-whisper-large-v3",
+        model: `xai-${XAI_TRANSCRIBE_MODEL}`,
         language: "en",
         stub: false,
         words,
@@ -179,7 +189,7 @@ async function hintOrStub(
     });
     return {
       ...stub,
-      model: "xai-stub-hint",
+      model,
       stub: true,
       words,
     };

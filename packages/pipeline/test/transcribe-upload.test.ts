@@ -51,7 +51,7 @@ describe("buildStubPipelineNotice", () => {
     assert.equal(
       buildStubPipelineNotice({
         stubPipeline: false,
-        transcribe: [{ takeId: "main", model: "xai-whisper-large-v3", stub: false }],
+        transcribe: [{ takeId: "main", model: "xai-whisper-1", stub: false }],
       }),
       null,
     );

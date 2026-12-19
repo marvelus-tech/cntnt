@@ -339,8 +339,15 @@ export async function prepareHouseReel(
     throw new Error("Add at least one voice or audio clip (.m4a, .wav, .mp3) or video with audio");
   }
 
-  const readAudio: TranscribeAudioReader = async (req) =>
-    audioBytesByPath.get(req.wavPath);
+  const readAudio: TranscribeAudioReader = async (req) => {
+    const atWav = audioBytesByPath.get(req.wavPath);
+    if (atWav?.length) return atWav;
+    if (req.sourceFile) {
+      const atSource = audioBytesByPath.get(req.sourceFile);
+      if (atSource?.length) return atSource;
+    }
+    return undefined;
+  };
 
   const provider =
     options.transcribeProvider ??
