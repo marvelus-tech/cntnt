@@ -32,7 +32,13 @@ export function inferTranscribeUploadMeta(
     bytes[2] === 0xdf &&
     bytes[3] === 0xa3
   ) {
-    if (sourceMime?.startsWith("video/")) {
+    // Browsers often label mic-only WebM as video/webm; batch STT needs audio/webm.
+    const pathHint = (sourcePath ?? "").toLowerCase();
+    const voiceWebm =
+      pathHint.includes("voiceover") ||
+      pathHint.startsWith("voice/") ||
+      pathHint.includes("/voice/");
+    if (sourceMime?.startsWith("video/") && !voiceWebm) {
       return { mime: "video/webm", filename: "voice.webm" };
     }
     return { mime: "audio/webm", filename: "audio.webm" };

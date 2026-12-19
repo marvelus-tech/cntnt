@@ -66,16 +66,80 @@ export async function transcribeVoiceTake(
 
 /** xAI batch STT (`POST /v1/stt`); not OpenAI `/audio/transcriptions`. */
 const XAI_STT_URL = "https://api.x.ai/v1/stt";
+const XAI_STT_MODEL = "grok-voice-transcribe-2.0";
 const XAI_TRANSCRIBE_MODEL_LABEL = "xai-stt";
 
+interface XaiSttWord {
+  word?: string;
+  text?: string;
+  start: number;
+  end: number;
+}
+
+interface XaiSttChannel {
+  text?: string;
+  words?: XaiSttWord[];
+}
+
 interface XaiVerboseJson {
-  words?: Array<{ word?: string; text?: string; start: number; end: number }>;
+  words?: XaiSttWord[];
   segments?: Array<{
     start: number;
     end: number;
     text: string;
   }>;
   text?: string;
+  channels?: XaiSttChannel[];
+}
+
+/** Normalize `/v1/stt` JSON (unwrap envelopes, merge multichannel words). */
+export function normalizeXaiSttResponse(raw: unknown): XaiVerboseJson {
+  if (!raw || typeof raw !== "object") {
+    return {};
+  }
+  const o = raw as Record<string, unknown>;
+  if (o.data && typeof o.data === "object") {
+    return normalizeXaiSttResponse(o.data);
+  }
+  if (o.result && typeof o.result === "object") {
+    return normalizeXaiSttResponse(o.result);
+  }
+
+  const text =
+    typeof o.text === "string"
+      ? o.text
+      : typeof o.transcript === "string"
+        ? o.transcript
+        : undefined;
+
+  let words = Array.isArray(o.words) ? (o.words as XaiSttWord[]) : undefined;
+  if (!words?.length && Array.isArray(o.channels)) {
+    const merged: XaiSttWord[] = [];
+    let channelText = "";
+    for (const ch of o.channels as XaiSttChannel[]) {
+      if (ch.words?.length) {
+        merged.push(...ch.words);
+      } else if (ch.text?.trim()) {
+        channelText = channelText ? `${channelText} ${ch.text.trim()}` : ch.text.trim();
+      }
+    }
+    if (merged.length > 0) {
+      words = merged;
+    } else if (!text?.trim() && channelText) {
+      return { text: channelText, words: undefined, segments: undefined };
+    }
+  }
+
+  return {
+    text,
+    words,
+    segments: Array.isArray(o.segments)
+      ? (o.segments as XaiVerboseJson["segments"])
+      : undefined,
+    channels: Array.isArray(o.channels)
+      ? (o.channels as XaiSttChannel[])
+      : undefined,
+  };
 }
 
 function audioBufferToBlob(audio: Buffer, mime: string): Blob {
@@ -155,6 +219,7 @@ export function createTranscribeProvider(options?: {
         req.sourceMime,
       );
       const blob = audioBufferToBlob(audio, upload.mime);
+      form.append("model", XAI_STT_MODEL);
       form.append("language", "en");
       appendVocabularyKeyterms(form, req.vocabularyHint);
       // xAI requires the file field after all other multipart fields.
@@ -171,10 +236,22 @@ export function createTranscribeProvider(options?: {
         const errBody = (await res.text()).replace(/\s+/g, " ").slice(0, 240);
         throw new Error(`status=${res.status} body=${errBody || "(empty)"}`);
       }
-      const body = (await res.json()) as XaiVerboseJson;
+      const rawText = await res.text();
+      let parsed: unknown;
+      try {
+        parsed = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        throw new Error(
+          `invalid JSON body=${rawText.replace(/\s+/g, " ").slice(0, 200) || "(empty)"}`,
+        );
+      }
+      const body = normalizeXaiSttResponse(parsed);
       const words = wordsFromVerboseJson(body);
       if (!words.length) {
-        throw new Error("response had no words or text");
+        const preview = JSON.stringify(parsed ?? null)
+          .replace(/\s+/g, " ")
+          .slice(0, 240);
+        throw new Error(`response had no words or text preview=${preview || "(empty)"}`);
       }
       return {
         takeId: req.takeId,
