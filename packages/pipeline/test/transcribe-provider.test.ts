@@ -205,6 +205,39 @@ describe("createTranscribeProvider", () => {
     }
   });
 
+  it("prefers xAI url STT when sourceUrl is set", async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = mock.fn(async (_url, init) => {
+      const body = init?.body;
+      assert.ok(body instanceof FormData);
+      assert.equal(body.get("url"), "https://example.blob.vercel-storage.com/voice.webm");
+      assert.equal(body.get("file"), null);
+      return new Response(
+        JSON.stringify({
+          text: "come in for our promo",
+          words: [{ text: "come", start: 0.1, end: 0.3 }],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }) as typeof fetch;
+
+    try {
+      const provider = createTranscribeProvider({
+        xaiApiKey: "test-key",
+        readAudio: async () => SAMPLE_AUDIO,
+      });
+      const result = await provider({
+        takeId: "main",
+        wavPath: "/tmp/main_48k.wav",
+        sourceUrl: "https://example.blob.vercel-storage.com/voice.webm",
+      });
+      assert.equal(result.stub, false);
+      assert.equal(result.words[0]!.text, "come");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   it("retries with alternate WebM MIME when xAI returns duration but empty text", async () => {
     const originalFetch = globalThis.fetch;
     let calls = 0;

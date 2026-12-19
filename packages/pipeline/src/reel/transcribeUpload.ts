@@ -1,6 +1,10 @@
 /** Sniff container so xAI batch STT gets the right filename and MIME (not fake .wav). */
 
-import { isEbmlWebm, webmContainerHasVideoTrack } from "./webmSniff.js";
+import {
+  isEbmlWebm,
+  webmContainerHasVideoTrack,
+  webmContainerIsOpusOnly,
+} from "./webmSniff.js";
 
 export interface TranscribeUploadMeta {
   mime: string;
@@ -28,17 +32,14 @@ export function inferTranscribeUploadMeta(
   }
 
   if (isEbmlWebm(bytes)) {
-    const pathHint = (sourcePath ?? "").toLowerCase();
-    const voiceWebm =
-      pathHint.includes("voiceover") ||
-      pathHint.startsWith("voice/") ||
-      pathHint.includes("/voice/");
-    // ffmpeg-derived voiceovers (e.g. smoke H.264-in-WebM) need video/webm for STT.
     if (webmContainerHasVideoTrack(bytes)) {
       return { mime: "video/webm", filename: "voice.webm" };
     }
-    // Browser mic-only WebM is often labeled video/webm but has Opus only → audio/webm.
-    if (sourceMime?.startsWith("video/") && !voiceWebm) {
+    if (webmContainerIsOpusOnly(bytes)) {
+      return { mime: "audio/webm", filename: "audio.webm" };
+    }
+    // Trust client video/* for H.264-in-WebM when codec strings are not plain ASCII in the file.
+    if (sourceMime?.startsWith("video/")) {
       return { mime: "video/webm", filename: "voice.webm" };
     }
     return { mime: "audio/webm", filename: "audio.webm" };
