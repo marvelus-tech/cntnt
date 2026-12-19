@@ -1,5 +1,10 @@
 import type { EditRecipe, PhraseEdl } from "@cntnt/edit-recipe";
-import type { CutListRow, HouseTranscribeStubRow } from "@cntnt/pipeline";
+import {
+  HOUSE_TRANSCRIBE_BLOCKED_MESSAGE,
+  type CutListRow,
+  type HouseTranscribeStubRow,
+} from "@cntnt/pipeline";
+import { encodeClientSttWavFromFile } from "../audio/clientSttWav";
 import { MAX_STUDIO_INLINE_BYTES } from "@cntnt/pipeline";
 import {
   DEFAULT_BRAND_HANDLE,
@@ -27,7 +32,11 @@ function housePrepareFailureMessage(
   status: number,
   apiError: string | undefined,
   persistOnly: boolean,
+  analyzeBlocked?: boolean,
 ): string {
+  if (analyzeBlocked) {
+    return apiError?.trim() || HOUSE_TRANSCRIBE_BLOCKED_MESSAGE;
+  }
   const trimmed = apiError?.trim();
   if (trimmed) return trimmed;
   const timedOut = status === 502 || status === 504;
@@ -46,9 +55,20 @@ function housePrepareFailureMessage(
     : "Reel analysis failed. Try again.";
 }
 
-function rethrowPrepareFetchError(e: unknown, persistOnly: boolean): never {
+function rethrowPrepareFetchError(
+  e: unknown,
+  persistOnly: boolean,
+  analyzeBlocked?: boolean,
+): never {
   if (e instanceof ApiResponseError) {
-    throw new Error(housePrepareFailureMessage(e.status, undefined, persistOnly));
+    throw new Error(
+      housePrepareFailureMessage(
+        e.status,
+        undefined,
+        persistOnly,
+        analyzeBlocked,
+      ),
+    );
   }
   throw e;
 }
@@ -59,7 +79,7 @@ async function postHousePrepareJson(
 ): Promise<HousePrepareResponse & { error?: string }> {
   try {
     const { response, data } = await fetchJson<
-      HousePrepareResponse & { error?: string }
+      HousePrepareResponse & { error?: string; analyzeBlocked?: boolean }
     >("/api/media/house/prepare", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -67,13 +87,24 @@ async function postHousePrepareJson(
       body: JSON.stringify(body),
     });
     if (!response.ok) {
-      throw new Error(
-        housePrepareFailureMessage(response.status, data.error, persistOnly),
-      );
+      const err = new Error(
+        housePrepareFailureMessage(
+          response.status,
+          data.error,
+          persistOnly,
+          data.analyzeBlocked,
+        ),
+      ) as Error & { analyzeBlocked?: boolean };
+      if (data.analyzeBlocked) err.analyzeBlocked = true;
+      throw err;
     }
     return data;
   } catch (e) {
-    rethrowPrepareFetchError(e, persistOnly);
+    rethrowPrepareFetchError(
+      e,
+      persistOnly,
+      (e as { analyzeBlocked?: boolean }).analyzeBlocked,
+    );
   }
 }
 
@@ -105,6 +136,32 @@ function needsMediaBytes(file: File): boolean {
   return isAudioSource(file) || isVideoSource(file);
 }
 
+function uint8ToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+async function attachClientSttWav(
+  file: File,
+): Promise<{ sttWavBase64?: string; sttWavBlobUrl?: string }> {
+  if (!isAudioSource(file)) return {};
+  const wav = await encodeClientSttWavFromFile(file);
+  if (!wav?.length) return {};
+  if (wav.length <= MAX_STUDIO_INLINE_BYTES) {
+    return { sttWavBase64: uint8ToBase64(wav) };
+  }
+  const sttCopy = new Uint8Array(wav);
+  const sttFile = new File([sttCopy], `stt-${file.name}.wav`, {
+    type: "audio/wav",
+  });
+  const uploaded = await uploadStudioMediaToBlob(sttFile);
+  return { sttWavBlobUrl: uploaded.blobUrl };
+}
+
 async function assetForInlineFile(file: File) {
   const mime = file.type || "application/octet-stream";
   const needsBytes = needsMediaBytes(file);
@@ -114,11 +171,13 @@ async function assetForInlineFile(file: File) {
       `${file.name} is too large to upload inline. Sign in so Studio can stream it to storage.`,
     );
   }
+  const stt = needsBytes && isAudioSource(file) ? await attachClientSttWav(file) : {};
   return {
     name: file.name,
     mime,
     ...(base64 ? { base64 } : {}),
     ...(needsBytes && !base64 ? { contentLength: file.size } : {}),
+    ...stt,
   };
 }
 
@@ -187,11 +246,14 @@ export async function prepareHouseReelViaApi(
           loadedByKey,
           options.onUploadProgress,
         );
+        const stt =
+          isAudioSource(file) ? await attachClientSttWav(file) : {};
         blobAssetByKey.set(key, {
           name: file.name,
           mime,
           blobUrl: uploaded.blobUrl,
           contentLength: uploaded.contentLength,
+          ...stt,
         });
       },
     );

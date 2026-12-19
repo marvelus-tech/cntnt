@@ -109,7 +109,7 @@ export function hasModalAudioExtract(env: NodeJS.ProcessEnv): boolean {
 const MODAL_MAX_REDIRECTS = 20;
 
 /** Wall-clock budget for Modal web POST + redirect polls (ms). Env override for prepare extract. */
-export const DEFAULT_MODAL_EXTRACT_TIMEOUT_MS = 120_000;
+export const DEFAULT_MODAL_EXTRACT_TIMEOUT_MS = 30_000;
 
 export function resolveModalExtractTimeoutMs(env: NodeJS.ProcessEnv): number {
   const raw = env.MODAL_EXTRACT_TIMEOUT_MS?.trim();

@@ -3,6 +3,7 @@ import { describe, it, mock } from "node:test";
 import {
   createTranscribeProvider,
   stubTranscribeProvider,
+  TranscribeFailedError,
 } from "../src/reel/transcribe.js";
 
 const WEBM_HEAD = Buffer.from([0x1a, 0x45, 0xdf, 0xa3]);
@@ -23,17 +24,19 @@ describe("createTranscribeProvider", () => {
     assert.ok(result.words.length >= 3);
   });
 
-  it("returns xai-stub-no-audio when keyed but readAudio is empty", async () => {
+  it("throws when keyed but readAudio is empty", async () => {
     const provider = createTranscribeProvider({
       xaiApiKey: "test-key",
       readAudio: async () => undefined,
     });
-    const result = await provider({
-      takeId: "main",
-      wavPath: "/tmp/main_48k.wav",
-    });
-    assert.equal(result.stub, true);
-    assert.equal(result.model, "xai-stub-no-audio");
+    await assert.rejects(
+      () =>
+        provider({
+          takeId: "main",
+          wavPath: "/tmp/main_48k.wav",
+        }),
+      TranscribeFailedError,
+    );
   });
 
   it("parses xAI verbose_json and marks non-stub", async () => {
@@ -84,21 +87,20 @@ describe("createTranscribeProvider", () => {
     }
   });
 
-  it("keeps xai-stub-no-audio when brief is set but audio bytes are missing", async () => {
+  it("does not use brief words when audio bytes are missing", async () => {
     const provider = createTranscribeProvider({
       xaiApiKey: "test-key",
       readAudio: async () => undefined,
     });
-    const result = await provider({
-      takeId: "main",
-      wavPath: "/tmp/main_48k.wav",
-      vocabularyHint: "come in for our promo",
-    });
-    assert.equal(result.stub, true);
-    assert.equal(result.model, "xai-stub-no-audio");
-    assert.deepEqual(
-      result.words.map((w) => w.text),
-      ["come", "in", "for", "our", "promo"],
+    await assert.rejects(
+      () =>
+        provider({
+          takeId: "main",
+          wavPath: "/tmp/main_48k.wav",
+          vocabularyHint: "come in for our promo",
+        }),
+      (e: unknown) =>
+        e instanceof TranscribeFailedError && e.code === "xai-stub-no-audio",
     );
   });
 
@@ -344,14 +346,17 @@ describe("createTranscribeProvider", () => {
         xaiApiKey: "test-key",
         readAudio: async () => h264Webm,
       });
-      const result = await provider({
-        takeId: "main",
-        wavPath: "/tmp/main_48k.wav",
-        sourceFile: "voice/voiceover-smoke.webm",
-        sourceMime: "video/webm",
-        sourceUrl: "https://example.blob.vercel-storage.com/voice.webm",
-      });
-      assert.equal(result.stub, true);
+      await assert.rejects(
+        () =>
+          provider({
+            takeId: "main",
+            wavPath: "/tmp/main_48k.wav",
+            sourceFile: "voice/voiceover-smoke.webm",
+            sourceMime: "video/webm",
+            sourceUrl: "https://example.blob.vercel-storage.com/voice.webm",
+          }),
+        TranscribeFailedError,
+      );
       assert.equal(calls, 3);
     } finally {
       globalThis.fetch = originalFetch;
@@ -402,7 +407,7 @@ describe("createTranscribeProvider", () => {
     }
   });
 
-  it("falls back to stub when xAI HTTP fails", async () => {
+  it("throws when xAI HTTP fails (fail closed)", async () => {
     const originalFetch = globalThis.fetch;
     globalThis.fetch = mock.fn(async () => new Response("nope", { status: 502 }));
 
@@ -411,13 +416,16 @@ describe("createTranscribeProvider", () => {
         xaiApiKey: "test-key",
         readAudio: async () => SAMPLE_AUDIO,
       });
-      const result = await provider({
-        takeId: "main",
-        wavPath: "/tmp/main_48k.wav",
-        sourceFile: "voice/voiceover.webm",
-      });
-      assert.equal(result.stub, true);
-      assert.equal(result.model, "xai-stub-fallback");
+      await assert.rejects(
+        () =>
+          provider({
+            takeId: "main",
+            wavPath: "/tmp/main_48k.wav",
+            sourceFile: "voice/voiceover.webm",
+          }),
+        (e: unknown) =>
+          e instanceof TranscribeFailedError && e.code === "xai-stub-fallback",
+      );
     } finally {
       globalThis.fetch = originalFetch;
     }

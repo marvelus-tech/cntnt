@@ -17,10 +17,12 @@ import {
   resolveHouseAudioPreset,
 } from "@cntnt/render-core";
 import type { HouseVoiceAudioProcessReport } from "@cntnt/render-core";
+import { assertRealTranscripts } from "./analyzeBlocked.js";
 import {
   runAudioExtract,
   voiceContainerNeedsDecode,
 } from "./audioExtract.js";
+import { isBrowserSuppliedSttWav } from "./sttWav.js";
 import { fetchStudioBlobBytes } from "./fetchStudioBlobBytes.js";
 import { applyHouseVoiceAudioReports } from "./houseVoiceAudioReports.js";
 import { applyHouseVoiceAssemblyReport } from "./houseVoiceAssembly.js";
@@ -37,6 +39,7 @@ import {
 import { decodeMonoWavToFloat32 } from "./wavSamples.js";
 import {
   createTranscribeProvider,
+  TranscribeFailedError,
   transcribeVoiceTake,
   type TranscribeProvider,
   type TranscribeResult,
@@ -64,6 +67,10 @@ export interface HousePrepareAsset {
   base64?: string;
   /** Client-uploaded source on Vercel Blob (large video/audio). */
   blobUrl?: string;
+  /** Browser-encoded 16 kHz mono WAV for xAI STT (inline). */
+  sttWavBase64?: string;
+  /** Browser-encoded STT WAV on Blob (large voice uploads). */
+  sttWavBlobUrl?: string;
   contentLength?: number;
   /**
    * Resolved media bytes on the server (from base64 or blob fetch).
@@ -295,6 +302,44 @@ export async function prepareHouseReel(
     if (role === "voice") {
       const takeId = voiceIndex === 0 ? "main" : voiceIndex === 1 ? "outro" : `take_${voiceIndex}`;
       const wavTarget = `/tmp/${takeId}_48k.wav`;
+      const sttWavTarget = `/tmp/${takeId}_stt_16k.wav`;
+      let hasClientSttWav = false;
+      const inlineStt = asset.sttWavBase64?.trim();
+      if (inlineStt) {
+        try {
+          const clientWav = Buffer.from(inlineStt, "base64");
+          if (clientWav.length && isBrowserSuppliedSttWav(clientWav)) {
+            audioBytesByPath.set(sttWavTarget, clientWav);
+            hasClientSttWav = true;
+            options.logModalExtract?.(
+              `takeId=${takeId} path=browser-stt-wav source=inline bytes=${clientWav.length}`,
+            );
+          }
+        } catch {
+          /* ignore invalid base64 */
+        }
+      }
+      const sttBlob = asset.sttWavBlobUrl?.trim();
+      if (!hasClientSttWav && sttBlob?.startsWith("https://")) {
+        try {
+          const fetched = await fetchStudioBlobBytes(sttBlob, {
+            name: `${asset.name}.stt.wav`,
+          });
+          if (fetched?.length && isBrowserSuppliedSttWav(fetched)) {
+            audioBytesByPath.set(sttWavTarget, fetched);
+            hasClientSttWav = true;
+            options.logModalExtract?.(
+              `takeId=${takeId} path=browser-stt-wav source=blob bytes=${fetched.length}`,
+            );
+          }
+        } catch (e) {
+          options.logModalExtract?.(
+            `takeId=${takeId} browser-stt-wav blob fetch failed (${
+              e instanceof Error ? e.message : "unknown"
+            })`,
+          );
+        }
+      }
       const stage1Filter = stage1Enabled
         ? buildHouseVoiceStage1Filter(
             houseVoiceTakeVariant(takeId),
@@ -342,6 +387,7 @@ export async function prepareHouseReel(
       );
       if (
         extractPlan &&
+        !hasClientSttWav &&
         !inputBytes?.length &&
         trustedBlobUrl &&
         needsDecodeFromMeta &&
@@ -414,6 +460,18 @@ export async function prepareHouseReel(
             if (!audioBytesByPath.has(wavTarget)) {
               audioBytesByPath.set(wavTarget, inputBytes);
             }
+          } else if (hasClientSttWav) {
+            options.logModalExtract?.(
+              `takeId=${takeId} skipped: Modal fallback (browser STT WAV present)`,
+            );
+            if (!audioBytesByPath.has(wavTarget)) {
+              const stt = audioBytesByPath.get(sttWavTarget);
+              if (stt?.length) {
+                audioBytesByPath.set(wavTarget, stt);
+              } else {
+                audioBytesByPath.set(wavTarget, inputBytes);
+              }
+            }
           } else if (modalExtractAttempted) {
             options.logModalExtract?.(
               `takeId=${takeId} skipped: Modal already attempted for blob voice`,
@@ -423,7 +481,7 @@ export async function prepareHouseReel(
             }
           } else {
             options.logModalExtract?.(
-              `takeId=${takeId} attempting ffmpeg=${extracted.status}`,
+              `takeId=${takeId} attempting Modal fallback ffmpeg=${extracted.status}`,
             );
             modalExtractAttempted = true;
             const modalWav = await options.modalAudioExtract({
@@ -478,6 +536,10 @@ export async function prepareHouseReel(
   }
 
   const readAudio: TranscribeAudioReader = async (req) => {
+    if (req.sttWavPath) {
+      const stt = audioBytesByPath.get(req.sttWavPath);
+      if (stt?.length) return stt;
+    }
     const atWav = audioBytesByPath.get(req.wavPath);
     if (atWav?.length) return atWav;
     if (req.sourceFile) {
@@ -505,20 +567,39 @@ export async function prepareHouseReel(
       const raw = audioBytesByPath.get(v.file);
       if (raw) audioBytesByPath.set(wavPath, raw);
     }
-    const result = await transcribeVoiceTake(
-      {
-        takeId: v.id,
-        wavPath,
-        sourceFile: v.file,
-        sourceMime: mimeByPath.get(v.file),
-        sourceUrl: sourceUrlByPath.get(v.file),
-        extractWavUrl: v.extractWavUrl,
-        vocabularyHint: input.vocabularyHint,
-        vadFilter: true,
-      },
-      provider,
-    );
+    const sttPath = `/tmp/${v.id}_stt_16k.wav`;
+    const hasStt = audioBytesByPath.has(sttPath);
+    let result: TranscribeResult;
+    try {
+      result = await transcribeVoiceTake(
+        {
+          takeId: v.id,
+          wavPath,
+          sttWavPath: hasStt ? sttPath : undefined,
+          sourceFile: v.file,
+          sourceMime: mimeByPath.get(v.file),
+          sourceUrl: sourceUrlByPath.get(v.file),
+          extractWavUrl: v.extractWavUrl,
+          vocabularyHint: input.vocabularyHint,
+          vadFilter: true,
+        },
+        provider,
+      );
+    } catch (e) {
+      if (e instanceof TranscribeFailedError) {
+        transcribe.push({
+          takeId: v.id,
+          model: e.code,
+          language: "en",
+          stub: true,
+          words: [],
+        });
+        assertRealTranscripts(transcribe);
+      }
+      throw e;
+    }
     transcribe.push(result);
+    assertRealTranscripts(transcribe);
     const wavBytes = audioBytesByPath.get(wavPath);
     const mono = wavBytes ? decodeMonoWavToFloat32(wavBytes) : undefined;
     const regions = mono

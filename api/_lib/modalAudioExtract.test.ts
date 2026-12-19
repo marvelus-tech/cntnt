@@ -105,7 +105,7 @@ describe("extractAudioViaModal", () => {
     }
   });
 
-  it("defaults extract timeout to 120s", () => {
+  it("defaults extract timeout to 30s", () => {
     assert.equal(resolveModalExtractTimeoutMs({}), DEFAULT_MODAL_EXTRACT_TIMEOUT_MS);
     assert.equal(
       resolveModalExtractTimeoutMs({ MODAL_EXTRACT_TIMEOUT_MS: "60000" }),

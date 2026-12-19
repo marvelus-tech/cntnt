@@ -64,6 +64,18 @@
       "require": "./dist/reel/audioExtract.js",
       "default": "./dist/reel/audioExtract.js"
     },
+    "./reel/analyzeBlocked": {
+      "types": "./dist/reel/analyzeBlocked.d.ts",
+      "import": "./dist/reel/analyzeBlocked.js",
+      "require": "./dist/reel/analyzeBlocked.js",
+      "default": "./dist/reel/analyzeBlocked.js"
+    },
+    "./reel/sttWav": {
+      "types": "./dist/reel/sttWav.d.ts",
+      "import": "./dist/reel/sttWav.js",
+      "require": "./dist/reel/sttWav.js",
+      "default": "./dist/reel/sttWav.js"
+    },
     "./reel/patch": {
       "types": "./dist/reel/houseProjectPatch.d.ts",
       "import": "./dist/reel/houseProjectPatch.js",
