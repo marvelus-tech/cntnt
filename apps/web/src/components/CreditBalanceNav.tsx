@@ -1,3 +1,4 @@
+import { Coins } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
   CREDITS_PER_STUDIO_GENERATE,
@@ -39,8 +40,13 @@ export function CreditBalanceNav({ balance, variant }: CreditBalanceNavProps) {
             : `${formatted} credits. Open Billing.`
       }
     >
-      <span className={styles.amount}>{formatted}</span>
-      <span className={styles.unit}> credits</span>
+      <span className={styles.balance}>
+        <span className={styles.amount}>{formatted}</span>
+        <span className={styles.coinStack} aria-hidden="true">
+          <Coins className={styles.coinRear} size={14} strokeWidth={2} />
+          <Coins className={styles.coinFront} size={14} strokeWidth={2} />
+        </span>
+      </span>
       {showCta ? (
         <span className={styles.cta}> · Add credits</span>
       ) : null}
