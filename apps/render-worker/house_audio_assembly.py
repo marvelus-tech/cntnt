@@ -209,7 +209,7 @@ def assemble_house_voice_master(
     main = takes.get("main")
     if main is None:
         main = next(iter(takes.values()))
-    stretches = quiet_stretches or [(0.15, 1.30)]
+    stretches = quiet_stretches or []
     floors = [_noise_floor_db(audio) for audio in takes.values()]
     bed = build_room_tone_bed(main, stretches, timeline_len, floors, sr)
     master = bed.copy()

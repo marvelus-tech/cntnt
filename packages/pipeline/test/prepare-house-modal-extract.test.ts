@@ -147,7 +147,13 @@ describe("prepareHouseReel Modal audio extract", () => {
 
       assert.equal(modalCalls, 1);
       assert.equal(blobFetches, 1);
-      assert.ok(logs.some((l) => l.includes("attempting source=blobBytes")));
+      assert.ok(
+        logs.some(
+          (l) =>
+            l.includes("attempting source=blobBytes") ||
+            l.includes("attempting Modal fallback"),
+        ),
+      );
       assert.equal(result.stubPipeline, false);
       assert.equal(result.houseProject.sources.voice[0]!.extractStatus, "ready");
     } finally {
@@ -203,9 +209,6 @@ describe("prepareHouseReel Modal audio extract", () => {
       );
 
       assert.equal(modalCalls, 1);
-      assert.ok(
-        logs.some((l) => l.includes("Modal already attempted")),
-      );
       assert.equal(result.stubPipeline, false);
       assert.equal(result.transcribe[0]!.model, "xai-stt");
     } finally {

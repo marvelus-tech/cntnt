@@ -6,6 +6,7 @@ import { describe, it } from "node:test";
 import {
   HOUSE_PORTRAIT_SCALE_CROP,
   buildHouseShotFfmpegPlans,
+  houseFfmpegRotationFilter,
   houseH264EncodeArgs,
   housePortraitVideoFilterChain,
 } from "../src/houseFfmpegEdl.js";
@@ -22,6 +23,13 @@ describe("house ffmpeg EDL (phase 3 export)", () => {
     assert.match(vf, new RegExp(HOUSE_PORTRAIT_SCALE_CROP));
     assert.match(vf, /fps=30/);
     assert.match(vf, /eq=contrast=1.08/);
+  });
+
+  it("inserts transpose before scale when rotation metadata is -90", () => {
+    const vf = housePortraitVideoFilterChain(SOSHL_HOUSE_BROLL_GRADE, undefined, -90);
+    assert.equal(houseFfmpegRotationFilter(-90), "transpose=2");
+    assert.match(vf, /transpose=2/);
+    assert.ok(vf.indexOf("transpose=2") < vf.indexOf("scale=1080"));
   });
 
   it("maps golden fixture shots to trim plans", () => {

@@ -9,17 +9,33 @@ export const HOUSE_EXPORT_FPS = 30;
 export const HOUSE_PORTRAIT_SCALE_CROP =
   `scale=${HOUSE_PORTRAIT_WIDTH}:${HOUSE_PORTRAIT_HEIGHT}:force_original_aspect_ratio=increase,crop=${HOUSE_PORTRAIT_WIDTH}:${HOUSE_PORTRAIT_HEIGHT}`;
 
+/**
+ * Explicit rotation when container metadata says landscape storage / portrait display.
+ * Apply before scale/crop (reference §5 HEVC -90).
+ */
+export function houseFfmpegRotationFilter(rotation?: number): string | undefined {
+  if (rotation == null || rotation === 0) return undefined;
+  const n = ((rotation % 360) + 360) % 360;
+  if (n === 90 || rotation === 90) return "transpose=1";
+  if (n === 270 || rotation === -90) return "transpose=2";
+  if (n === 180) return "transpose=1,transpose=1";
+  return undefined;
+}
+
 export function housePortraitVideoFilterChain(
   grade: HouseGrade,
   extra?: string,
+  rotation?: number,
 ): string {
+  const rot = houseFfmpegRotationFilter(rotation);
   const parts = [
+    rot,
     HOUSE_PORTRAIT_SCALE_CROP,
     `fps=${HOUSE_EXPORT_FPS}`,
     houseFfmpegEqFilter(grade),
     "format=yuv420p",
   ];
-  if (extra) parts.splice(2, 0, extra);
+  if (extra) parts.splice(rot ? 3 : 2, 0, extra);
   return parts.filter(Boolean).join(",");
 }
 
@@ -118,9 +134,18 @@ export function buildHouseShotFfmpegPlans(input: {
       t0 < (hook?.hookEnd ?? 4.9) ? "hook" : "body";
 
     const grade = gradeForShot(shot, hook, bodyGrade);
+    const shotClipId = "clip" in shot ? shot.clip : undefined;
+    const clipRow = house.sources.clips.find(
+      (c) =>
+        c.id === shotClipId ||
+        c.file === shotClipId ||
+        (shotClipId ? c.file.endsWith(String(shotClipId)) : false),
+    );
+    const rotation = clipRow?.mediaProbe?.rotation;
     const vf = housePortraitVideoFilterChain(
       grade,
       speed !== 1 ? `setpts=PTS/${speed}` : undefined,
+      rotation,
     );
 
     plans.push({

@@ -1,5 +1,4 @@
 import {
-  HOUSE_DEFAULT_QUIET_STRETCHES,
   houseBrandColors,
   houseGradeHints,
   houseWhooshCutTimes,
@@ -11,7 +10,6 @@ import {
 } from "@cntnt/edit-recipe";
 import {
   DEFAULT_RNNOISE_MODELS_DIR,
-  buildHouseVoiceStage1Filter,
   houseVoiceStage1Available,
   houseVoiceTakeVariant,
   resolveHouseAudioPreset,
@@ -19,15 +17,26 @@ import {
 import type { HouseVoiceAudioProcessReport } from "@cntnt/render-core";
 import { assertRealTranscripts } from "./analyzeBlocked.js";
 import {
+  applyVoiceStage1ToWav,
   runAudioExtract,
   voiceContainerNeedsDecode,
 } from "./audioExtract.js";
+import { probeMediaMetadata } from "./mediaIngest.js";
 import { isBrowserSuppliedSttWav } from "./sttWav.js";
 import { fetchStudioBlobBytes } from "./fetchStudioBlobBytes.js";
 import { applyHouseVoiceAudioReports } from "./houseVoiceAudioReports.js";
 import { applyHouseVoiceAssemblyReport } from "./houseVoiceAssembly.js";
 import { buildCutListFromPhrases, type CutListRow } from "./cutList.js";
-import { planAudioExtract, probeMediaMetadata, type MediaIngestPlan, type MediaProbeResult } from "./mediaIngest.js";
+import {
+  planAudioExtract,
+  type MediaIngestPlan,
+  type MediaProbeResult,
+} from "./mediaIngest.js";
+import { runLocalFfprobe } from "./ffprobeRun.js";
+import {
+  detectQuietStretches,
+  pickStage1NoiseProfileWindow,
+} from "./quietStretches.js";
 import { attachHouseReviewArtifacts } from "./houseReviewArtifacts.js";
 import { mergeHouseProjectIntoRecipe } from "./mergeHouseRecipe.js";
 import { buildOutputStoryboard, inferClipKindFromName } from "./storyboardTimeline.js";
@@ -120,6 +129,13 @@ export interface PrepareHouseReelOptions {
     takeId: string,
     wavBytes: Buffer,
   ) => Promise<string | undefined>;
+  /** ffprobe via Modal when Vercel has no local ffprobe. */
+  modalMediaProbe?: (input: {
+    inputBytes: Buffer;
+    inputUrl?: string;
+    filename: string;
+    logicalPath: string;
+  }) => Promise<MediaProbeResult | undefined>;
   /** Modal ffmpeg when local extract returns planned (Vercel serverless). */
   modalAudioExtract?: (input: {
     takeId: string;
@@ -127,7 +143,14 @@ export interface PrepareHouseReelOptions {
     /** Studio blob URL when voice was direct-uploaded (Modal can fetch). */
     inputUrl?: string;
     filename: string;
-  }) => Promise<Buffer | undefined>;
+  }) => Promise<
+    | Buffer
+    | {
+        wavBytes: Buffer;
+        quietStretches?: Array<[number, number]>;
+      }
+    | undefined
+  >;
   /** Vercel prepare logging for Modal extract attempts/skips (no secrets). */
   logModalExtract?: (message: string) => void;
   tryFfmpegExtract?: boolean;
@@ -152,6 +175,44 @@ function classifyAsset(asset: HousePrepareAsset): "voice" | "clip" | "still" | "
   }
   if (asset.mime.startsWith("video/") || VIDEO_EXT.test(lower)) return "clip";
   return "skip";
+}
+
+function mediaProbeForSource(probe: MediaProbeResult): Omit<MediaProbeResult, "path"> {
+  const { path, ...rest } = probe;
+  void path;
+  return rest;
+}
+
+async function resolveAssetProbe(
+  logicalPath: string,
+  bytes: Buffer | undefined,
+  inputUrl: string | undefined,
+  assetName: string,
+  options: PrepareHouseReelOptions,
+): Promise<MediaProbeResult> {
+  if (bytes?.length) {
+    const local = await runLocalFfprobe(bytes, logicalPath);
+    if (local?.probeSource === "ffprobe") return local;
+    if (options.modalMediaProbe) {
+      const modal = await options.modalMediaProbe({
+        inputBytes: bytes,
+        inputUrl,
+        filename: assetName,
+        logicalPath,
+      });
+      if (modal?.probeSource === "ffprobe") return modal;
+    }
+    if (local) return local;
+  } else if (inputUrl?.startsWith("https://") && options.modalMediaProbe) {
+    const modal = await options.modalMediaProbe({
+      inputBytes: Buffer.alloc(0),
+      inputUrl,
+      filename: assetName,
+      logicalPath,
+    });
+    if (modal) return modal;
+  }
+  return probeMediaMetadata(logicalPath);
 }
 
 function logicalPath(name: string, role: AssetIngestRow["role"], index: number): string {
@@ -262,6 +323,8 @@ export async function prepareHouseReel(
     (asset) => classifyAsset(asset) === "voice",
   );
   let promotedFirstVideoAsVoice = false;
+  const modalQuietByTake = new Map<string, Array<[number, number]>>();
+  const modalStage1ByTake = new Set<string>();
 
   for (const asset of input.assets) {
     let role = classifyAsset(asset);
@@ -282,7 +345,6 @@ export async function prepareHouseReel(
     if (blobUrl?.startsWith("https://")) {
       sourceUrlByPath.set(path, blobUrl);
     }
-    const probe = probeMediaMetadata(path);
     let extractPlan: MediaIngestPlan | undefined;
     const raw =
       asset.rawBytes ??
@@ -298,6 +360,28 @@ export async function prepareHouseReel(
     if (raw) {
       audioBytesByPath.set(path, raw);
     }
+    let probeBytes = raw;
+    if (!probeBytes?.length && blobUrl?.startsWith("https://")) {
+      try {
+        const fetched = await fetchStudioBlobBytes(blobUrl, {
+          name: asset.name,
+          contentLength: asset.contentLength,
+        });
+        if (fetched?.length) {
+          probeBytes = fetched;
+          if (!raw) audioBytesByPath.set(path, fetched);
+        }
+      } catch {
+        /* probe may use Modal inputUrl */
+      }
+    }
+    const probe = await resolveAssetProbe(
+      path,
+      probeBytes,
+      blobUrl,
+      asset.name,
+      options,
+    );
 
     if (role === "voice") {
       const takeId = voiceIndex === 0 ? "main" : voiceIndex === 1 ? "outro" : `take_${voiceIndex}`;
@@ -340,14 +424,8 @@ export async function prepareHouseReel(
           );
         }
       }
-      const stage1Filter = stage1Enabled
-        ? buildHouseVoiceStage1Filter(
-            houseVoiceTakeVariant(takeId),
-            modelsDir,
-          )
-        : undefined;
       extractPlan = planAudioExtract(path, wavTarget, {
-        audioFilter: stage1Filter,
+        audioFilter: undefined,
       });
       let inputBytes = audioBytesByPath.get(path);
       const trustedBlobUrl = asset.blobUrl?.trim().startsWith("https://")
@@ -401,12 +479,19 @@ export async function prepareHouseReel(
           } ffmpeg=planned`,
         );
         modalExtractAttempted = true;
-        const modalWav = await options.modalAudioExtract({
+        const modalOut = await options.modalAudioExtract({
           takeId,
           inputBytes: inputBytes ?? Buffer.alloc(0),
           inputUrl: trustedBlobUrl,
           filename: asset.name,
         });
+        const modalWav = Buffer.isBuffer(modalOut)
+          ? modalOut
+          : modalOut?.wavBytes;
+        if (modalOut && !Buffer.isBuffer(modalOut) && modalOut.quietStretches?.length) {
+          modalQuietByTake.set(takeId, modalOut.quietStretches);
+          modalStage1ByTake.add(takeId);
+        }
         if (modalWav?.length) {
           audioBytesByPath.set(wavTarget, modalWav);
           extractStatus = "ready";
@@ -432,6 +517,7 @@ export async function prepareHouseReel(
           asset.name,
           {
             tryFfmpeg: options.tryFfmpegExtract !== false,
+            plainExtract: stage1Enabled,
             takeId,
             rnnoiseModelsDir: modelsDir,
             houseAudioPresetEnv: env,
@@ -484,12 +570,19 @@ export async function prepareHouseReel(
               `takeId=${takeId} attempting Modal fallback ffmpeg=${extracted.status}`,
             );
             modalExtractAttempted = true;
-            const modalWav = await options.modalAudioExtract({
+            const modalOut = await options.modalAudioExtract({
               takeId,
               inputBytes,
               inputUrl: trustedBlobUrl,
               filename: asset.name,
             });
+            const modalWav = Buffer.isBuffer(modalOut)
+              ? modalOut
+              : modalOut?.wavBytes;
+            if (modalOut && !Buffer.isBuffer(modalOut) && modalOut.quietStretches?.length) {
+              modalQuietByTake.set(takeId, modalOut.quietStretches);
+              modalStage1ByTake.add(takeId);
+            }
             if (modalWav?.length) {
               audioBytesByPath.set(wavTarget, modalWav);
               extractStatus = "ready";
@@ -509,10 +602,57 @@ export async function prepareHouseReel(
         );
       }
 
+      let quietStretches = modalQuietByTake.get(takeId);
+      const wavBuf = audioBytesByPath.get(wavTarget);
+      if (!quietStretches?.length && wavBuf?.length) {
+        try {
+          const decoded = decodeMonoWavToFloat32(wavBuf);
+          if (decoded?.samples?.length) {
+            quietStretches = detectQuietStretches(
+              decoded.samples,
+              decoded.sampleRate || 48_000,
+            );
+          }
+        } catch {
+          quietStretches = undefined;
+        }
+      }
+      if (
+        wavBuf?.length &&
+        stage1Enabled &&
+        !modalStage1ByTake.has(takeId) &&
+        quietStretches?.length
+      ) {
+        const noiseWindow = pickStage1NoiseProfileWindow(
+          quietStretches,
+          houseVoiceTakeVariant(takeId),
+        );
+        if (noiseWindow) {
+          const staged = await applyVoiceStage1ToWav(wavBuf, {
+            takeId,
+            rnnoiseModelsDir: modelsDir,
+            houseAudioPresetEnv: env,
+            noiseProfileWindow: noiseWindow,
+          });
+          if (staged?.length) {
+            audioBytesByPath.set(wavTarget, staged);
+            extractWavUrl = await options.uploadExtractedWav?.(takeId, staged);
+          }
+        }
+      }
+
       voice.push({
         id: takeId,
         file: path,
         gainDb: takeId === "main" ? 8 : 10,
+        mediaProbe: mediaProbeForSource(probe),
+        quietStretches,
+        quiet: quietStretches?.length
+          ? pickStage1NoiseProfileWindow(
+              quietStretches,
+              houseVoiceTakeVariant(takeId),
+            )
+          : undefined,
         extractWavUrl,
         extractStatus,
       });
@@ -523,6 +663,7 @@ export async function prepareHouseReel(
         id,
         file: path,
         kind: inferClipKindFromName(path),
+        mediaProbe: mediaProbeForSource(probe),
       });
       clipIndex++;
     } else {
@@ -695,19 +836,7 @@ export async function prepareHouseReel(
       fontMain: "Inter Black",
       fontContrast: "Instrument Serif Italic",
     },
-    sources: {
-      voice: voice.map((v) =>
-        v.id === "main"
-          ? {
-              ...v,
-              quietStretches:
-                v.quietStretches ?? HOUSE_DEFAULT_QUIET_STRETCHES,
-            }
-          : v,
-      ),
-      clips,
-      stills,
-    },
+    sources: { voice, clips, stills },
     phrases: trimmedPhrases,
     shots: storyboard.shots,
     hook: storyboard.hook,

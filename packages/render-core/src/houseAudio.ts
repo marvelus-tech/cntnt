@@ -58,13 +58,22 @@ function modelPath(modelsDir: string, file: string): string {
 export function buildHouseVoiceStage1Filter(
   variant: HouseVoiceTakeVariant,
   modelsDir: string = DEFAULT_RNNOISE_MODELS_DIR,
+  noiseProfileWindow?: [number, number],
 ): string {
   const cfg = HOUSE_VOICE_STAGE1_WINDOWS[variant];
   const bd = modelPath(modelsDir, HOUSE_RNNOISE_MODEL_FILES.bd);
   const sh = modelPath(modelsDir, HOUSE_RNNOISE_MODEL_FILES.sh);
   const hp = "highpass=f=80:poles=2,highpass=f=80:poles=2";
   const afftdn = `afftdn=nr=${cfg.afftdnNr}:nf=-55:tn=0:ad=0.5:gs=8`;
-  const asendcmd = `asendcmd=c='${cfg.noiseStartSec} afftdn sn start;${cfg.noiseEndSec} afftdn sn stop'`;
+  const noiseStart =
+    noiseProfileWindow != null
+      ? noiseProfileWindow[0].toFixed(2)
+      : cfg.noiseStartSec;
+  const noiseEnd =
+    noiseProfileWindow != null
+      ? noiseProfileWindow[1].toFixed(2)
+      : cfg.noiseEndSec;
+  const asendcmd = `asendcmd=c='${noiseStart} afftdn sn start;${noiseEnd} afftdn sn stop'`;
 
   if (variant === "outro") {
     return [

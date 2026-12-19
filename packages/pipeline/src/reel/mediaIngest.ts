@@ -1,7 +1,9 @@
 /**
- * Video/audio ingest probes (reference §5). Production workers shell out to ffprobe;
- * this module defines the contract and a deterministic stub for tests.
+ * Video/audio ingest probes (reference §5). Prefer ffprobe JSON from a worker;
+ * path heuristics remain a test / last-resort fallback only.
  */
+
+import { parseFfprobeJson } from "./ffprobeParse.js";
 
 export interface MediaProbeResult {
   path: string;
@@ -13,6 +15,10 @@ export interface MediaProbeResult {
   durationSec?: number;
   audioSampleRate?: number;
   audioChannels?: number;
+  audioStreamCount?: number;
+  probeSource?: "ffprobe" | "infer";
+  /** Trimmed ffprobe payload persisted on manifests when probeSource=ffprobe. */
+  ffprobe?: Record<string, unknown>;
 }
 
 export interface MediaIngestPlan {
@@ -25,7 +31,7 @@ export interface MediaIngestPlan {
 const VIDEO_EXT = /\.(mov|mp4|m4v|webm|mkv)$/i;
 const AUDIO_EXT = /\.(m4a|wav|mp3|aac)$/i;
 
-function inferProbeFromPath(path: string): MediaProbeResult {
+export function inferProbeFromPath(path: string): MediaProbeResult {
   const lower = path.toLowerCase();
   if (VIDEO_EXT.test(lower)) {
     return {
@@ -38,6 +44,7 @@ function inferProbeFromPath(path: string): MediaProbeResult {
       durationSec: 30,
       audioSampleRate: 48_000,
       audioChannels: 1,
+      probeSource: "infer",
     };
   }
   if (AUDIO_EXT.test(lower)) {
@@ -47,9 +54,10 @@ function inferProbeFromPath(path: string): MediaProbeResult {
       durationSec: 60,
       audioSampleRate: 48_000,
       audioChannels: 1,
+      probeSource: "infer",
     };
   }
-  return { path, codec: "unknown" };
+  return { path, codec: "unknown", probeSource: "infer" };
 }
 
 /**
@@ -59,34 +67,8 @@ export function probeMediaMetadata(
   path: string,
   ffprobeJson?: Record<string, unknown>,
 ): MediaProbeResult {
-  if (ffprobeJson) {
-    const streams = (ffprobeJson.streams as Array<Record<string, unknown>>) ?? [];
-    const fmt = (ffprobeJson.format as Record<string, unknown>) ?? {};
-    const video = streams.find((s) => s.codec_type === "video");
-    const audio = streams.find((s) => s.codec_type === "audio");
-    return {
-      path,
-      codec: String(video?.codec_name ?? audio?.codec_name ?? "unknown"),
-      width: video?.width as number | undefined,
-      height: video?.height as number | undefined,
-      rotation: video?.rotation as number | undefined,
-      fps: video?.r_frame_rate
-        ? parseFps(String(video.r_frame_rate))
-        : undefined,
-      durationSec: fmt.duration ? Number(fmt.duration) : undefined,
-      audioSampleRate: audio?.sample_rate
-        ? Number(audio.sample_rate)
-        : undefined,
-      audioChannels: audio?.channels as number | undefined,
-    };
-  }
+  if (ffprobeJson) return parseFfprobeJson(path, ffprobeJson);
   return inferProbeFromPath(path);
-}
-
-function parseFps(rate: string): number | undefined {
-  const [n, d] = rate.split("/").map(Number);
-  if (!n || !d) return undefined;
-  return n / d;
 }
 
 export interface PlanAudioExtractOptions {

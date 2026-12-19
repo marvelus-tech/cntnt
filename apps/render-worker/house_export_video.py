@@ -14,6 +14,51 @@ PORTRAIT_VF_PREFIX = (
 )
 
 
+def _rotation_filter(rotation: int | float | None) -> str:
+    if rotation is None:
+        return ""
+    try:
+        raw = int(rotation)
+    except (TypeError, ValueError):
+        return ""
+    if raw == -90:
+        return "transpose=2,"
+    deg = raw % 360
+    if deg == 0:
+        return ""
+    if deg == 90:
+        return "transpose=1,"
+    if deg == 270:
+        return "transpose=2,"
+    if deg == 180:
+        return "transpose=1,transpose=1,"
+    return ""
+
+
+def _clip_rotation(
+    clip_id: str | None, file_hint: str | None, house: dict[str, Any]
+) -> int | None:
+    clips = (house.get("sources") or {}).get("clips") or []
+    for row in clips:
+        if not isinstance(row, dict):
+            continue
+        probe = row.get("mediaProbe") or {}
+        if clip_id and row.get("id") == clip_id:
+            return probe.get("rotation")
+        fpath = row.get("file")
+        if file_hint and fpath and (fpath == file_hint or fpath.endswith(file_hint)):
+            return probe.get("rotation")
+        if clip_id and isinstance(fpath, str) and clip_id in fpath:
+            return probe.get("rotation")
+    hook = house.get("hook") or {}
+    if isinstance(hook, dict) and clip_id and hook.get("clip") == clip_id:
+        for row in clips:
+            if row.get("id") == clip_id or row.get("file") == hook.get("clip"):
+                probe = row.get("mediaProbe") or {}
+                return probe.get("rotation")
+    return None
+
+
 def _eq_filter(grade: dict[str, Any]) -> str:
     c = grade.get("contrast", 1.08)
     s = grade.get("saturation", 1.1)
@@ -49,6 +94,7 @@ def render_shot_segment(
     out_path: Path,
     crf: int,
     preset: str,
+    house: dict[str, Any] | None = None,
 ) -> None:
     t0 = float(shot.get("t0", 0))
     t1 = float(shot.get("t1", t0 + 1))
@@ -83,9 +129,16 @@ def render_shot_segment(
     if not input_path or not input_path.is_file():
         raise FileNotFoundError(f"no local media for shot type={stype} clip={clip_id}")
 
-    vf = f"{PORTRAIT_VF_PREFIX},{_eq_filter(grade)},format=yuv420p"
+    house_ctx = house if isinstance(house, dict) else {}
+    rot = _rotation_filter(
+        _clip_rotation(clip_id, str(input_path.name), house_ctx)
+    )
+    vf_prefix = f"{rot}{PORTRAIT_VF_PREFIX}" if rot else PORTRAIT_VF_PREFIX
+    vf = f"{vf_prefix},{_eq_filter(grade)},format=yuv420p"
     if abs(speed - 1.0) > 1e-3:
-        vf = f"{PORTRAIT_VF_PREFIX},setpts=PTS/{speed},{_eq_filter(grade)},format=yuv420p"
+        vf = (
+            f"{vf_prefix},setpts=PTS/{speed},{_eq_filter(grade)},format=yuv420p"
+        )
 
     cmd = [
         "ffmpeg",
@@ -152,6 +205,7 @@ def render_timeline_video(
             seg_path,
             crf,
             preset,
+            house,
         )
         seg_paths.append(seg_path)
         cursor = t1
