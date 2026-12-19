@@ -95,9 +95,45 @@ function syncHouseTextLayers(
   return layers;
 }
 
+function housePathBasename(path: string): string {
+  return path.replace(/^.*\//, "");
+}
+
+/** First screen b-roll clip, else first clip — matches Studio preview expectation. */
+export function primaryHouseClipFile(
+  houseProject: HouseReelProject,
+): string | undefined {
+  const clips = houseProject.sources.clips;
+  if (clips.length === 0) return undefined;
+  const preferred = clips.find((c) => c.kind === "screen") ?? clips[0]!;
+  return preferred.file;
+}
+
+export function videoSourceFromHouseClips(
+  houseProject: HouseReelProject,
+  clipSourceUrls?: Map<string, string>,
+): EditRecipe["videoSource"] | undefined {
+  if (!clipSourceUrls?.size) return undefined;
+  const primaryPath = primaryHouseClipFile(houseProject);
+  if (!primaryPath) return undefined;
+  const direct = clipSourceUrls.get(primaryPath);
+  if (direct?.startsWith("https://")) {
+    return { url: direct, inPointSec: 0 };
+  }
+  const base = housePathBasename(primaryPath);
+  for (const [path, url] of clipSourceUrls) {
+    if (!url.startsWith("https://")) continue;
+    if (path === primaryPath || housePathBasename(path) === base) {
+      return { url, inPointSec: 0 };
+    }
+  }
+  return undefined;
+}
+
 export function mergeHouseProjectIntoRecipe(
   recipe: EditRecipe,
   houseProject: HouseReelProject,
+  options?: { clipSourceUrls?: Map<string, string> },
 ): EditRecipe {
   const minDuration = durationFromPhrases(houseProject.phrases);
   const durationSec = Math.min(
@@ -106,6 +142,9 @@ export function mergeHouseProjectIntoRecipe(
   );
   const textLayers = syncHouseTextLayers(recipe, houseProject, durationSec);
   const exportTier = houseProject.exportProfile?.tier ?? "master";
+  const videoSource =
+    videoSourceFromHouseClips(houseProject, options?.clipSourceUrls) ??
+    recipe.videoSource;
   return parseEditRecipe({
     ...recipe,
     renderPreset: "soshl-house",
@@ -116,6 +155,7 @@ export function mergeHouseProjectIntoRecipe(
     houseExportTier: exportTier,
     durationSec,
     textLayers,
+    ...(videoSource ? { videoSource } : {}),
     visual:
       recipe.visual?.preset === "soshl-house"
         ? recipe.visual

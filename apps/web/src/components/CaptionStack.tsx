@@ -1,6 +1,8 @@
+import type { EditRecipe } from "@cntnt/edit-recipe";
 import type { GenerateResult, PlatformOutput } from "@cntnt/pipeline";
 import { InstagramOutputCard } from "./InstagramOutputCard";
 import { SourcesUsed } from "./SourcesUsed";
+import { StudioReelPreview } from "./StudioReelPreview";
 import styles from "./CaptionStack.module.css";
 
 interface CaptionStackProps {
@@ -18,6 +20,11 @@ interface CaptionStackProps {
   /** House reel upload / analysis while preview is still empty or captions are shown. */
   preparingReel?: boolean;
   reelUploadPercent?: number | null;
+  /** Mobile step 3: show 9:16 preview here when export pane is hidden. */
+  showReelPreview?: boolean;
+  recipe?: EditRecipe;
+  mediaFiles?: File[];
+  previewBlobUrlsByFileName?: Record<string, string>;
 }
 
 function ReelPreparePreview({
@@ -76,6 +83,10 @@ export function CaptionStack({
   hideRegenerate,
   preparingReel = false,
   reelUploadPercent = null,
+  showReelPreview = false,
+  recipe,
+  mediaFiles = [],
+  previewBlobUrlsByFileName,
 }: CaptionStackProps) {
   const rootClass = [styles.stack, compact ? styles.stackCompact : "", className]
     .filter(Boolean)
@@ -106,8 +117,14 @@ export function CaptionStack({
           preparingReel ? "reel-prepare-status" : "output-placeholder"
         }
       >
-        {preparingReel ? (
-          <ReelPreparePreview reelUploadPercent={reelUploadPercent} />
+        {preparingReel || showReelPreview ? (
+          <StudioReelPreview
+            recipe={recipe}
+            mediaFiles={mediaFiles}
+            blobUrlsByFileName={previewBlobUrlsByFileName}
+            preparingReel={preparingReel}
+            reelUploadPercent={reelUploadPercent}
+          />
         ) : (
           <div className={styles.reelFrame}>
             <p id="output-placeholder" className={styles.empty}>
@@ -133,7 +150,15 @@ export function CaptionStack({
       <h2 id="output-heading" className="sr-only">
         Output
       </h2>
-      {preparingReel ? (
+      {showReelPreview ? (
+        <StudioReelPreview
+          recipe={recipe ?? result.recipe}
+          mediaFiles={mediaFiles}
+          blobUrlsByFileName={previewBlobUrlsByFileName}
+          preparingReel={preparingReel}
+          reelUploadPercent={reelUploadPercent}
+        />
+      ) : preparingReel ? (
         <ReelPreparePreview reelUploadPercent={reelUploadPercent} />
       ) : null}
       {(busy || regenerating) && (

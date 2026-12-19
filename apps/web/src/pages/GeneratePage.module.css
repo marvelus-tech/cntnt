@@ -338,18 +338,7 @@
 
 .exportDock {
   flex-shrink: 0;
-  margin-top: auto;
-  padding-top: 1rem;
-  border-top: 1px solid rgb(18 17 16 / 8%);
-}
-
-.exportDockCard {
-  box-shadow: none;
-  border-color: rgb(18 17 16 / 10%);
-}
-
-.exportSubordinate {
-  opacity: 0.92;
+  margin-top: 0.25rem;
 }
 
 .columnSources,
