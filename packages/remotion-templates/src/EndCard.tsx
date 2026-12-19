@@ -3,7 +3,8 @@ import { houseColors, houseTypography } from "./tokens.js";
 
 export type EndCardProps = {
   brandName: string;
-  handle: string;
+  /** Reserved for future creator handles; not shown in UI yet. */
+  handle?: string;
   logoUrl?: string;
   textColor?: string;
   accentColor?: string;
@@ -12,7 +13,6 @@ export type EndCardProps = {
 
 export function EndCard({
   brandName,
-  handle,
   logoUrl,
   textColor = houseColors.cream,
   accentColor = houseColors.accent,
@@ -21,20 +21,22 @@ export function EndCard({
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const popFrames = Math.round(0.18 * fps);
+  const showLogo = Boolean(logoUrl);
 
-  const logoOpacity = interpolate(frame, [0, popFrames], [0, 1], {
-    extrapolateRight: "clamp",
-  });
-  const nameOpacity = interpolate(frame, [popFrames * 0.2, popFrames * 1.2], [0, 1], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
-  const handleOpacity = interpolate(frame, [popFrames * 0.8, popFrames * 1.8], [0, 1], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
-
-  const normalizedHandle = handle.startsWith("@") ? handle : `@${handle}`;
+  const logoOpacity = showLogo
+    ? interpolate(frame, [0, popFrames], [0, 1], {
+        extrapolateRight: "clamp",
+      })
+    : 0;
+  const nameOpacity = interpolate(
+    frame,
+    showLogo ? [popFrames * 0.2, popFrames * 1.2] : [0, popFrames],
+    [0, 1],
+    {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+    },
+  );
 
   return (
     <AbsoluteFill
@@ -50,43 +52,32 @@ export function EndCard({
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
-          gap: 28,
+          gap: showLogo ? 28 : 0,
           textAlign: "center",
         }}
       >
-        <div
-          style={{
-            opacity: logoOpacity,
-            width: 160,
-            height: 160,
-            borderRadius: 36,
-            border: `2px solid ${accentColor}`,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            overflow: "hidden",
-            background: logoUrl ? "transparent" : `color-mix(in srgb, ${accentColor} 18%, ${inkColor})`,
-          }}
-        >
-          {logoUrl ? (
+        {showLogo ? (
+          <div
+            style={{
+              opacity: logoOpacity,
+              width: 160,
+              height: 160,
+              borderRadius: 36,
+              border: `2px solid ${accentColor}`,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              overflow: "hidden",
+              background: "transparent",
+            }}
+          >
             <img
               src={logoUrl}
               alt=""
               style={{ width: "100%", height: "100%", objectFit: "cover" }}
             />
-          ) : (
-            <span
-              style={{
-                fontFamily: houseTypography.sansFamily,
-                fontWeight: 900,
-                fontSize: 56,
-                color: accentColor,
-              }}
-            >
-              {brandName.slice(0, 1).toUpperCase()}
-            </span>
-          )}
-        </div>
+          </div>
+        ) : null}
         <p
           style={{
             opacity: nameOpacity,
@@ -100,18 +91,6 @@ export function EndCard({
           }}
         >
           {brandName}
-        </p>
-        <p
-          style={{
-            opacity: handleOpacity,
-            margin: 0,
-            fontFamily: houseTypography.serifFamily,
-            fontStyle: "italic",
-            fontSize: 44,
-            color: accentColor,
-          }}
-        >
-          {normalizedHandle}
         </p>
       </div>
     </AbsoluteFill>

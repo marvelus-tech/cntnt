@@ -406,6 +406,9 @@ export function GeneratePage() {
   const showReelExportCard =
     (reelMediaReady || result?.recipe) &&
     (houseProjectReady || !preparingReel);
+  const exportOwnsReelPreview = Boolean(
+    showReelExportCard && !previewInCaptionStack,
+  );
 
   return (
     <StudioCanvas>
@@ -539,6 +542,7 @@ export function GeneratePage() {
                     preparingReel={preparingReel}
                     reelUploadPercent={reelUploadPercent}
                     showReelPreview={previewInCaptionStack}
+                    exportOwnsReelPreview={exportOwnsReelPreview}
                     recipe={recipeForExport}
                     mediaFiles={files}
                     previewBlobUrlsByFileName={reelPreviewBlobUrls}

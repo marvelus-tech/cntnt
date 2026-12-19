@@ -70,7 +70,7 @@ export interface HousePrepareAsset {
 
 export interface PrepareHouseBrand {
   name: string;
-  handle: string;
+  handle?: string;
   logo?: string;
 }
 
@@ -220,7 +220,6 @@ export async function prepareHouseReel(
   const explicitBrand = Boolean(input.brand);
   const brand: PrepareHouseBrand = input.brand ?? {
     name: "R33L",
-    handle: "@r33l",
   };
 
   const voice: HouseReelProject["sources"]["voice"] = [];

@@ -74,7 +74,7 @@ const houseKineticProps = z.object({
 
 const endCardProps = z.object({
   brandName: z.string().min(1).max(80),
-  handle: z.string().min(1).max(40),
+  handle: z.string().min(1).max(40).optional(),
   logoUrl: z.string().url().optional(),
   textColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default("#EFEAD8"),
   accentColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default("#C8F55A"),
