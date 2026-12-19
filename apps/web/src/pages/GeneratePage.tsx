@@ -1,8 +1,5 @@
 import type { EditRecipe } from "@cntnt/edit-recipe";
-import { houseWhooshCutTimes, parseEditRecipe } from "@cntnt/edit-recipe";
 import {
-  mergeHouseProjectIntoRecipe,
-  movePhraseInOrder,
   type GenerateResult,
   type HouseTranscribeStubRow,
   type PlatformOutput,
@@ -35,10 +32,7 @@ import {
 } from "../lib/api/generateClient";
 import { InsufficientCreditsPanel } from "../components/InsufficientCreditsPanel";
 import type { InsufficientCreditsError } from "../lib/api/insufficientCredits";
-import {
-  persistHouseProjectViaApi,
-  prepareHouseReelViaApi,
-} from "../lib/api/housePrepareClient";
+import { prepareHouseReelViaApi } from "../lib/api/housePrepareClient";
 import {
   clearStudioDraft,
   loadStudioDraft,
@@ -99,10 +93,8 @@ export function GeneratePage() {
   const [reelTranscribe, setReelTranscribe] = useState<
     HouseTranscribeStubRow[] | undefined
   >(undefined);
-  const [persistingReel, setPersistingReel] = useState(false);
   const copyFocusRef = useRef<(() => void) | null>(null);
   const runLoadedRef = useRef(false);
-  const persistTimerRef = useRef<number | null>(null);
 
   const loadStylePack = useCallback(async () => {
     if (stylePack) return stylePack;
@@ -259,160 +251,6 @@ export function GeneratePage() {
       }
     },
     [brief, files, mergeRecipe, result?.recipe, result?.runId],
-  );
-
-  const queuePersistHouseProject = useCallback(
-    (
-      recipe: EditRecipe,
-      extra?: {
-        endCard?: NonNullable<EditRecipe["houseProject"]>["endCard"];
-        exportTier?: "master" | "chat" | "small";
-      },
-    ) => {
-      const runId = result?.runId;
-      if (!runId || runId.startsWith("local_")) return;
-      if (persistTimerRef.current) {
-        window.clearTimeout(persistTimerRef.current);
-      }
-      persistTimerRef.current = window.setTimeout(() => {
-        void (async () => {
-          setPersistingReel(true);
-          try {
-            const saved = await persistHouseProjectViaApi(runId, recipe, {
-              phrases: recipe.houseProject?.phrases,
-              whooshEnabled: recipe.houseProject?.whooshEnabled,
-              endCard: extra?.endCard ?? recipe.houseProject?.endCard,
-              exportTier:
-                extra?.exportTier ??
-                recipe.houseExportTier ??
-                recipe.houseProject?.exportProfile?.tier,
-            });
-            mergeRecipe(saved.recipe);
-          } catch (e) {
-            setError(
-              e instanceof Error ? e.message : "Could not save reel edits",
-            );
-          } finally {
-            setPersistingReel(false);
-          }
-        })();
-      }, 500);
-    },
-    [mergeRecipe, result?.runId],
-  );
-
-  const onTogglePhraseApproved = useCallback(
-    (phraseId: string, approved: boolean) => {
-      const recipe = result?.recipe;
-      const project = recipe?.houseProject;
-      if (!recipe || !project) return;
-      const phrases = project.phrases.map((p) =>
-        p.id === phraseId ? { ...p, approved } : p,
-      );
-      const next = parseEditRecipe({
-        ...recipe,
-        houseProject: { ...project, phrases },
-      });
-      mergeRecipe(next);
-      queuePersistHouseProject(next);
-    },
-    [mergeRecipe, queuePersistHouseProject, result?.recipe],
-  );
-
-  const onWhooshEnabledChange = useCallback(
-    (enabled: boolean) => {
-      const recipe = result?.recipe;
-      const project = recipe?.houseProject;
-      if (!recipe || !project) return;
-      const next = parseEditRecipe({
-        ...recipe,
-        houseProject: {
-          ...project,
-          whooshEnabled: enabled,
-          sfx: {
-            whoosh: enabled,
-            cuts: houseWhooshCutTimes(project.phrases),
-          },
-        },
-      });
-      mergeRecipe(next);
-      queuePersistHouseProject(next);
-    },
-    [mergeRecipe, queuePersistHouseProject, result?.recipe],
-  );
-
-  const onExportTierChange = useCallback(
-    (tier: "master" | "chat" | "small") => {
-      const recipe = result?.recipe;
-      const project = recipe?.houseProject;
-      if (!recipe || !project) return;
-      const next = parseEditRecipe({
-        ...recipe,
-        houseExportTier: tier,
-        houseProject: {
-          ...project,
-          exportProfile: { tier },
-        },
-      });
-      mergeRecipe(next);
-      queuePersistHouseProject(next, { exportTier: tier });
-    },
-    [mergeRecipe, queuePersistHouseProject, result?.recipe],
-  );
-
-  const onBrandColorsChange = useCallback(
-    (patch: { textColor: string; accent: string }) => {
-      const recipe = result?.recipe;
-      const project = recipe?.houseProject;
-      if (!recipe || !project) return;
-      const houseProject = {
-        ...project,
-        brand: {
-          ...project.brand,
-          textColor: patch.textColor,
-          accent: patch.accent,
-        },
-      };
-      const next = mergeHouseProjectIntoRecipe(recipe, houseProject);
-      mergeRecipe(next);
-      queuePersistHouseProject(next);
-    },
-    [mergeRecipe, queuePersistHouseProject, result?.recipe],
-  );
-
-  const onEndCardChange = useCallback(
-    (patch: { hold: number }) => {
-      const recipe = result?.recipe;
-      const project = recipe?.houseProject;
-      if (!recipe || !project) return;
-      const start =
-        project.endCard?.start ??
-        Math.max((recipe.durationSec ?? 0) - patch.hold, 0);
-      const houseProject = {
-        ...project,
-        endCard: { start, hold: patch.hold },
-      };
-      const next = mergeHouseProjectIntoRecipe(recipe, houseProject);
-      mergeRecipe(next);
-      queuePersistHouseProject(next, { endCard: houseProject.endCard });
-    },
-    [mergeRecipe, queuePersistHouseProject, result?.recipe],
-  );
-
-  const onMovePhrase = useCallback(
-    (phraseId: string, direction: "up" | "down") => {
-      const recipe = result?.recipe;
-      const project = recipe?.houseProject;
-      if (!recipe || !project) return;
-      const phrases = movePhraseInOrder(project.phrases, phraseId, direction);
-      const next = parseEditRecipe({
-        ...recipe,
-        houseProject: { ...project, phrases },
-      });
-      mergeRecipe(next);
-      queuePersistHouseProject(next);
-    },
-    [mergeRecipe, queuePersistHouseProject, result?.recipe],
   );
 
   const runGenerate = useCallback(
@@ -709,7 +547,7 @@ export function GeneratePage() {
                     result={displayResult}
                     captionVariants={captionVariants}
                     activeVariantIndex={variantIndex}
-                    onSelectVariant={setVariantIndex}
+                    onSelectVariant={reelMediaReady ? undefined : setVariantIndex}
                     onCopyReady={(focusCopy) => {
                       copyFocusRef.current = focusCopy;
                     }}
@@ -738,13 +576,6 @@ export function GeneratePage() {
                       reelStubPipeline={reelStubPipeline}
                       reelTranscribe={reelTranscribe}
                       onAnalyzeReel={() => void runAnalyzeReel()}
-                      onBrandColorsChange={onBrandColorsChange}
-                      onTogglePhraseApproved={onTogglePhraseApproved}
-                      onMovePhrase={onMovePhrase}
-                      onWhooshEnabledChange={onWhooshEnabledChange}
-                      onEndCardChange={onEndCardChange}
-                      onExportTierChange={onExportTierChange}
-                      reelReviewBusy={persistingReel}
                       exportStepStatus={getStepChipStatus(4, activeStep, reelState)}
                     />
                   ) : (
