@@ -380,14 +380,14 @@ export function StudioComposerCard({
   const submitCtaLabel = preparingReel
     ? typeof reelUploadPercent === "number"
       ? `Uploading ${Math.round(reelUploadPercent)}%…`
-      : "Making reel…"
+      : "Analyzing…"
     : primaryActionIsReel
       ? "Make reel"
       : "Generate";
   const reelProgressLabel =
     typeof reelUploadPercent === "number"
       ? `Uploading clips… ${Math.round(reelUploadPercent)}%`
-      : "Planning your house cut from uploads…";
+      : "Analyzing your clips…";
 
   function clearAllMedia() {
     onFilesChange([]);
@@ -576,7 +576,7 @@ export function StudioComposerCard({
           </p>
         ) : null}
         {preparingReel ? (
-          <p className={styles.reelProgress} role="status" aria-live="assertive">
+          <p className={styles.reelProgress} role="status" aria-live="polite">
             {reelProgressLabel}
             {typeof reelUploadPercent === "number" ? (
               <progress

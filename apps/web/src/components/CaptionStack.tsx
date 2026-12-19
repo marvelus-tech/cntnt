@@ -28,7 +28,7 @@ function ReelPreparePreview({
   const label =
     typeof reelUploadPercent === "number"
       ? `Uploading clips… ${Math.round(reelUploadPercent)}%`
-      : "Planning cuts from your uploads. This usually takes a few seconds.";
+      : "Analyzing your clips. This usually takes a few seconds.";
 
   return (
     <div

@@ -69,5 +69,13 @@ export async function uploadStudioMediaToBlob(
       : undefined,
   });
 
+  // Multipart uploads often stall at 99% until complete; signal done for the UI.
+  onProgress?.({
+    fileName: file.name,
+    loaded: file.size,
+    total: file.size,
+    percentage: 100,
+  });
+
   return { blobUrl: result.url, contentLength: file.size };
 }

@@ -237,6 +237,7 @@ export function GeneratePage() {
           recipe: opts?.recipe ?? result?.recipe,
           brief,
           onUploadProgress: (p) => setReelUploadPercent(p.percentage),
+          onUploadsComplete: () => setReelUploadPercent(null),
         });
         mergeRecipe(prepared.recipe);
         setReelStubPipeline(prepared.stubPipeline);
