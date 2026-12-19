@@ -382,7 +382,7 @@ export async function prepareHouseReel(
         wavPath,
         sourceFile: v.file,
         sourceMime: mimeByPath.get(v.file),
-        sourceUrl: sourceUrlByPath.get(v.file),
+        sourceUrl: sourceUrlByPath.get(v.file) ?? v.extractWavUrl,
         vocabularyHint: input.vocabularyHint,
         vadFilter: true,
       },
