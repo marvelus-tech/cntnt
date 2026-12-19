@@ -17,6 +17,11 @@ import {
 import type { HouseVoiceAudioProcessReport } from "@cntnt/render-core";
 import { assertRealTranscripts } from "./analyzeBlocked.js";
 import {
+  attachManifestToRecipe,
+  buildPrepareRunManifest,
+} from "../qa/runManifest.js";
+import { buildToolVersionsForManifest } from "../qa/toolVersions.js";
+import {
   applyVoiceStage1ToWav,
   runAudioExtract,
   voiceContainerNeedsDecode,
@@ -875,6 +880,15 @@ export async function prepareHouseReel(
     clipSourceUrls: sourceUrlByPath,
   });
   const stubPipeline = transcribe.every((t) => t.stub);
+
+  const pipelineRunManifest = {
+    ...buildPrepareRunManifest(
+      { ingest, transcribe, houseProject, stubPipeline },
+      input.vocabularyHint,
+    ),
+    toolVersions: buildToolVersionsForManifest(),
+  };
+  recipe = attachManifestToRecipe(recipe, pipelineRunManifest);
 
   return {
     houseProject,

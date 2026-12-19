@@ -123,3 +123,16 @@ export {
   analyzeStyleFlavor,
   type StyleFlavorResult,
 } from "./reel/visionIngest.js";
+export {
+  evaluateVideoSpecGate,
+  evaluateLoudnessGate,
+  evaluateCaptionGate,
+  evaluateFrameSanityGate,
+  buildPrepareRunManifest,
+  runPostExportQa,
+  attachManifestToRecipe,
+  mergeRenderIntoManifest,
+  runManifestComplete,
+  loadVersionLock,
+  REFERENCE_REEL_VIDEO,
+} from "./qa/index.js";

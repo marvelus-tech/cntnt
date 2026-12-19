@@ -1,0 +1,12 @@
+{
+  "schemaVersion": "1.0.0",
+  "ffmpeg": "6.1.1-3ubuntu5",
+  "fasterWhisper": "1.2.1",
+  "fonts": {
+    "inter": "google/fonts ofl/inter variable",
+    "instrumentSerifItalic": "google/fonts ofl/instrumentserif InstrumentSerif-Italic.ttf"
+  },
+  "modalImage": "cntnt-render (see apps/render-worker/modal_app.py)",
+  "lockedAt": "2026-12-19T12:08:40.869Z",
+  "notes": "Regenerate with: node scripts/generate-golden-fixtures.mjs"
+}

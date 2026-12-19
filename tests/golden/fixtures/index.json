@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "1.0.0",
+  "fixtures": [
+    {
+      "id": "voice-opus-webm",
+      "path": "voice-opus-webm.webm",
+      "role": "voice",
+      "description": "Opus voice (lavfi sine); mic-style WebM regression"
+    },
+    {
+      "id": "voice-wav",
+      "path": "voice-48k-mono.wav",
+      "role": "voice",
+      "description": "48 kHz mono WAV for energy cuts / STT"
+    },
+    {
+      "id": "smoke-h264-webm",
+      "path": "smoke-h264-container.mkv",
+      "role": "clip",
+      "description": "H.264 Matroska clip (legacy smoke shape; WebM cannot mux H.264)"
+    },
+    {
+      "id": "rotated-hevc-iphone",
+      "path": "rotated-hevc-iphone.mov",
+      "role": "clip",
+      "description": "Landscape encode with rotate metadata (portrait export)",
+      "ffprobeFixture": "rotated-hevc-iphone.ffprobe.json"
+    },
+    {
+      "id": "main-outro-pair",
+      "paths": [
+        "voice-main-take.wav",
+        "voice-outro-take.wav"
+      ],
+      "role": "voice",
+      "description": "Main take + outro pairing for assembly EDL"
+    }
+  ]
+}

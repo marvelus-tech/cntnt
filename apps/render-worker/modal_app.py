@@ -46,7 +46,7 @@ image = (
         *_rnnoise_image_commands(),
         "mkdir -p /opt/cntnt/fonts",
         "curl -fsSL -o /opt/cntnt/fonts/Inter-Black.ttf "
-        "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/static/Inter_18pt-Black.ttf",
+        "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf",
         "curl -fsSL -o /opt/cntnt/fonts/InstrumentSerif-Italic.ttf "
         "https://raw.githubusercontent.com/google/fonts/main/ofl/instrumentserif/InstrumentSerif-Italic.ttf",
     )
@@ -243,12 +243,30 @@ def render_recipe(job_id: str, recipe: dict) -> dict:
     else:
         raise ValueError("recipe requires houseProject for export")
 
-    output_mp4_url = _upload_mp4_to_vercel_blob(job_id, out_mp4)
+    from house_export_qa import run_export_qa
 
+    master_wav = None
+    if export_manifest.get("masterWavPath"):
+        master_wav = Path(str(export_manifest["masterWavPath"]))
+    qa_gates = run_export_qa(out_mp4, recipe, master_wav)
+    plan["qaGates"] = qa_gates
+    plan["ffmpegVersion"] = qa_gates.get("ffmpegVersion")
     if export_manifest:
         plan["audioAssembly"] = export_manifest.get("audioAssembly")
         plan["audioReports"] = export_manifest.get("audioReports")
         plan["houseExportManifest"] = export_manifest
+
+    if not qa_gates.get("pass"):
+        return {
+            "jobId": job_id,
+            "outputPath": str(out_mp4),
+            "outputMp4Url": None,
+            "status": "failed",
+            "error": "; ".join((qa_gates.get("failures") or [])[:6]),
+            "plan": plan,
+        }
+
+    output_mp4_url = _upload_mp4_to_vercel_blob(job_id, out_mp4)
 
     return {
         "jobId": job_id,

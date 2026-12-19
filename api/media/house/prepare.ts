@@ -226,7 +226,10 @@ export default async function handler(
       await updateRun(
         principal.userId,
         body.runId,
-        { recipe: prepared.recipe },
+        {
+          recipe: prepared.recipe,
+          pipelineRunManifest: prepared.recipe.pipelineRunManifest,
+        },
         env,
       );
     }
@@ -248,6 +251,7 @@ export default async function handler(
         .filter((v) => v.audioProcess)
         .map((v) => ({ takeId: v.id, ...v.audioProcess })),
       audioAssembly: prepared.houseProject.audioAssembly,
+      pipelineRunManifest: prepared.recipe.pipelineRunManifest,
     });
   } catch (e) {
     if (e instanceof HouseAnalyzeBlockedError) {

@@ -9,6 +9,8 @@ export interface ModalRenderTriggerResult {
   hint?: string;
   status?: string;
   outputMp4Url?: string;
+  qaGates?: { pass: boolean; failures: string[] };
+  plan?: Record<string, unknown>;
 }
 
 export async function triggerModalRender(
@@ -54,14 +56,42 @@ export async function triggerModalRender(
     status?: string;
     outputMp4Url?: string | null;
     jobId?: string;
+    error?: string;
+    plan?: {
+      qaGates?: { pass: boolean; failures: string[] };
+      [key: string]: unknown;
+    };
   };
   const modalCallId = body.callId ?? `modal_${jobId}`;
+  const qaGates = body.plan?.qaGates;
+  if (body.status === "failed") {
+    return {
+      ok: false,
+      modalCallId,
+      status: body.status,
+      hint: body.error ?? qaGates?.failures?.join("; ") ?? "Modal render failed QA",
+      qaGates,
+      plan: body.plan,
+    };
+  }
+  if (body.status === "succeeded" && qaGates && !qaGates.pass) {
+    return {
+      ok: false,
+      modalCallId,
+      status: "failed",
+      hint: qaGates.failures.join("; ") || "Export QA gates failed",
+      qaGates,
+      plan: body.plan,
+    };
+  }
   if (body.status === "succeeded" && body.outputMp4Url) {
     return {
       ok: true,
       modalCallId,
       status: body.status,
       outputMp4Url: body.outputMp4Url,
+      qaGates,
+      plan: body.plan,
     };
   }
   if (body.status === "succeeded") {
