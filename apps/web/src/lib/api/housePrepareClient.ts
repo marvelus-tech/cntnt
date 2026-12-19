@@ -15,6 +15,12 @@ import {
   uploadStudioMediaToBlob,
   type StudioUploadProgress,
 } from "./studioBlobUpload";
+import {
+  mapWithConcurrency,
+  reportAggregateBlobUploadProgress,
+  STUDIO_BLOB_UPLOAD_CONCURRENCY,
+  studioFileKey,
+} from "./studioUploadAggregate";
 
 export interface HousePrepareResponse {
   houseProject: EditRecipe["houseProject"];
@@ -38,6 +44,27 @@ async function fileToBase64(file: File): Promise<string | undefined> {
   return btoa(binary);
 }
 
+function needsMediaBytes(file: File): boolean {
+  return isAudioSource(file) || isVideoSource(file);
+}
+
+async function assetForInlineFile(file: File) {
+  const mime = file.type || "application/octet-stream";
+  const needsBytes = needsMediaBytes(file);
+  const base64 = needsBytes ? await fileToBase64(file) : undefined;
+  if (needsBytes && !base64 && file.size > MAX_STUDIO_INLINE_BYTES) {
+    throw new Error(
+      `${file.name} is too large to upload inline. Sign in so Studio can stream it to storage.`,
+    );
+  }
+  return {
+    name: file.name,
+    mime,
+    ...(base64 ? { base64 } : {}),
+    ...(needsBytes && !base64 ? { contentLength: file.size } : {}),
+  };
+}
+
 export async function prepareHouseReelViaApi(
   files: File[],
   options: {
@@ -57,46 +84,71 @@ export async function prepareHouseReelViaApi(
     throw new Error("Upload video, audio, or stills to analyze the reel");
   }
 
-  const assetForFile = async (file: File) => {
-    const mime = file.type || "application/octet-stream";
-    const needsBytes = isAudioSource(file) || isVideoSource(file);
-
-    if (needsBytes && shouldBlobUploadMedia(file)) {
-      const uploaded = await uploadStudioMediaToBlob(
-        file,
-        options.onUploadProgress,
-      );
-      return {
-        name: file.name,
-        mime,
-        blobUrl: uploaded.blobUrl,
-        contentLength: uploaded.contentLength,
-      };
-    }
-
-    const base64 = needsBytes ? await fileToBase64(file) : undefined;
-    if (needsBytes && !base64 && file.size > MAX_STUDIO_INLINE_BYTES) {
-      throw new Error(
-        `${file.name} is too large to upload inline. Sign in so Studio can stream it to storage.`,
-      );
-    }
-    return {
-      name: file.name,
-      mime,
-      ...(base64 ? { base64 } : {}),
-      ...(needsBytes && !base64 ? { contentLength: file.size } : {}),
-    };
-  };
-
-  // Upload large clips one at a time so progress % maps to a single file (e.g. ~50 MB screen recordings).
-  const blobFirst = [...media].sort(
+  const orderedMedia = [...media].sort(
     (a, b) =>
       Number(shouldBlobUploadMedia(b)) - Number(shouldBlobUploadMedia(a)) ||
       b.size - a.size,
   );
+
+  const blobFiles = orderedMedia.filter(
+    (file) => needsMediaBytes(file) && shouldBlobUploadMedia(file),
+  );
+  const loadedByKey = new Map<string, number>();
+  const blobAssetByKey = new Map<
+    string,
+    {
+      name: string;
+      mime: string;
+      blobUrl: string;
+      contentLength: number;
+    }
+  >();
+
+  if (blobFiles.length > 0) {
+    reportAggregateBlobUploadProgress(
+      blobFiles,
+      loadedByKey,
+      options.onUploadProgress,
+    );
+    await mapWithConcurrency(
+      blobFiles,
+      STUDIO_BLOB_UPLOAD_CONCURRENCY,
+      async (file) => {
+        const key = studioFileKey(file);
+        const mime = file.type || "application/octet-stream";
+        const uploaded = await uploadStudioMediaToBlob(file, (info) => {
+          loadedByKey.set(key, info.loaded);
+          reportAggregateBlobUploadProgress(
+            blobFiles,
+            loadedByKey,
+            options.onUploadProgress,
+          );
+        });
+        loadedByKey.set(key, file.size);
+        reportAggregateBlobUploadProgress(
+          blobFiles,
+          loadedByKey,
+          options.onUploadProgress,
+        );
+        blobAssetByKey.set(key, {
+          name: file.name,
+          mime,
+          blobUrl: uploaded.blobUrl,
+          contentLength: uploaded.contentLength,
+        });
+      },
+    );
+  }
+
   const assets = [];
-  for (const file of blobFirst) {
-    assets.push(await assetForFile(file));
+  for (const file of orderedMedia) {
+    const key = studioFileKey(file);
+    const blobAsset = blobAssetByKey.get(key);
+    if (blobAsset) {
+      assets.push(blobAsset);
+    } else {
+      assets.push(await assetForInlineFile(file));
+    }
   }
 
   options.onUploadsComplete?.();
