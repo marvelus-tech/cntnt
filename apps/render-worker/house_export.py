@@ -71,6 +71,7 @@ def export_house_recipe(recipe: dict[str, Any], work: Path) -> tuple[Path, dict[
         "exportTier": tier,
         "encode": encode,
         **audio_manifest,
+        "masterWavPath": str(audio_wav),
         "clipCount": len(local_clips),
         "captionBlocks": len(captions),
     }

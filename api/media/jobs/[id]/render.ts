@@ -10,6 +10,7 @@ import {
   hasModalCredentials,
   updateMediaJob,
 } from "../../../_lib/mediaJobs.js";
+import { mergeRenderIntoManifest } from "@cntnt/pipeline";
 import { triggerModalRender } from "../../../_lib/modalClient.js";
 
 export default async function handler(
@@ -128,6 +129,20 @@ export default async function handler(
       process.env,
     );
     if (triggered.ok && triggered.outputMp4Url) {
+      const pipelineRunManifest = mergeRenderIntoManifest(
+        jobForBilling.recipe.pipelineRunManifest,
+        {
+          renderStatus: "succeeded",
+          exportQa: triggered.qaGates,
+          toolVersions: triggered.plan?.ffmpegVersion
+            ? { modalFfmpeg: String(triggered.plan.ffmpegVersion) }
+            : undefined,
+        },
+      );
+      const recipeWithManifest = {
+        ...jobForBilling.recipe,
+        pipelineRunManifest,
+      };
       const done = await updateMediaJob(
         id,
         {
@@ -135,6 +150,7 @@ export default async function handler(
           outputMp4Url: triggered.outputMp4Url,
           modalCallId: triggered.modalCallId,
           error: undefined,
+          recipe: recipeWithManifest,
         },
         process.env,
       );
@@ -145,12 +161,26 @@ export default async function handler(
       const message =
         triggered.hint ??
         "Modal render is not available on this deployment.";
+      const pipelineRunManifest = mergeRenderIntoManifest(
+        jobForBilling.recipe.pipelineRunManifest,
+        {
+          renderStatus: "failed",
+          exportQa: triggered.qaGates ?? {
+            pass: false,
+            failures: [message],
+          },
+        },
+      );
       const failed = await updateMediaJob(
         id,
         {
           status: "failed",
           error: message,
-          modalCallId: undefined,
+          modalCallId: triggered.modalCallId,
+          recipe: {
+            ...jobForBilling.recipe,
+            pipelineRunManifest,
+          },
         },
         process.env,
       );

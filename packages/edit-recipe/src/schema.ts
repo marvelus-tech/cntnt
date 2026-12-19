@@ -6,6 +6,7 @@ import {
   type HouseRenderSection,
 } from "./houseReel.js";
 import { HOUSE_EXPORT_TIERS } from "./houseExport.js";
+import { pipelineRunManifestSchema } from "./pipelineRunManifest.js";
 
 export { HOUSE_RENDER_SECTIONS } from "./houseReel.js";
 export type { HouseRenderSection };
@@ -166,6 +167,8 @@ export const editRecipeSchema = z
       .optional(),
     /** Logical asset path → trusted HTTPS blob URL for Modal export ingest. */
     houseSourceUrls: z.record(z.string().url()).optional(),
+    /** Prepare + render contract (probe, STT, cuts, QA gates). */
+    pipelineRunManifest: pipelineRunManifestSchema.optional(),
     textLayers: z.array(textLayerSchema).min(1),
     maskTrack: maskTrackSchema.optional(),
     audio: z.object({

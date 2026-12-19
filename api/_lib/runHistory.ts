@@ -1,5 +1,5 @@
 import { del, get, put } from "@vercel/blob";
-import type { EditRecipe } from "@cntnt/edit-recipe";
+import type { EditRecipe, PipelineRunManifest } from "@cntnt/edit-recipe";
 import { blobAccess } from "./blobAccess.js";
 import { hasBlobToken } from "./mediaJobs.js";
 export interface RunOwner {
@@ -23,6 +23,7 @@ export interface RunRecord {
   };
   model?: string;
   stub?: boolean;
+  pipelineRunManifest?: PipelineRunManifest;
 }
 
 const memoryRuns = new Map<string, RunRecord[]>();
@@ -132,7 +133,7 @@ export async function getRun(
 export async function updateRun(
   userId: string,
   runId: string,
-  patch: Partial<Pick<RunRecord, "recipe" | "caption">>,
+  patch: Partial<Pick<RunRecord, "recipe" | "caption" | "pipelineRunManifest">>,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<RunRecord | undefined> {
   const existing = await getRun(userId, runId, env);
