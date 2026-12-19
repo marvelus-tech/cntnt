@@ -76,7 +76,7 @@ interface XaiVerboseJson {
 }
 
 function audioBufferToBlob(audio: Buffer, mime: string): Blob {
-  return new Blob([audio.subarray(0)], { type: mime });
+  return new Blob([Uint8Array.from(audio)], { type: mime });
 }
 
 function wordsFromVerboseJson(body: XaiVerboseJson): TranscribeWord[] {
