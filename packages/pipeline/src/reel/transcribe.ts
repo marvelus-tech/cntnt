@@ -34,6 +34,8 @@ export interface TranscribeRequest {
   sourceMime?: string;
   /** HTTPS blob URL for server-side STT fetch (Vercel Blob after Studio upload). */
   sourceUrl?: string;
+  /** 48 kHz mono WAV on Blob when ffmpeg/Modal extract succeeded. */
+  extractWavUrl?: string;
   /** Domain/filler hint for initial_prompt */
   vocabularyHint?: string;
   vadFilter?: boolean;
@@ -187,8 +189,69 @@ function wordsFromVerboseJson(body: XaiVerboseJson): TranscribeWord[] {
   return [];
 }
 
+function redactSttUrl(url: string): string {
+  try {
+    const u = new URL(url);
+    const path = u.pathname.length > 56 ? `${u.pathname.slice(0, 56)}…` : u.pathname;
+    return `${u.hostname}${path}`;
+  } catch {
+    return "(invalid-url)";
+  }
+}
+
 function logXaiSttFailure(takeId: string, detail: string): void {
   console.warn(`[cntnt] xAI STT failed takeId=${takeId} ${detail}`);
+}
+
+async function fetchHttpsMedia(url: string): Promise<Buffer> {
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error(
+      `source fetch failed status=${res.status} url=${redactSttUrl(url)}`,
+    );
+  }
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (!buf.length) {
+    throw new Error(`source fetch empty url=${redactSttUrl(url)}`);
+  }
+  return buf;
+}
+
+async function multipartSttWithWebmRetry(
+  apiKey: string,
+  sttBytes: Buffer,
+  req: TranscribeRequest,
+  attempts: string[],
+): Promise<{ words: TranscribeWord[]; parsed: unknown }> {
+  const upload = inferTranscribeUploadMeta(
+    sttBytes,
+    req.sourceFile,
+    req.sourceMime,
+  );
+  let { words, parsed } = await postXaiStt(
+    apiKey,
+    sttBytes,
+    upload,
+    req.vocabularyHint,
+  );
+  attempts.push(`file mime=${upload.mime}`);
+  if (
+    !words.length &&
+    isEbmlWebm(sttBytes) &&
+    sttResponseHadDuration(parsed)
+  ) {
+    const alt = alternateWebmUploadMeta(upload);
+    if (alt) {
+      ({ words, parsed } = await postXaiStt(
+        apiKey,
+        sttBytes,
+        alt,
+        req.vocabularyHint,
+      ));
+      attempts.push(`file mime=${alt.mime}`);
+    }
+  }
+  return { words, parsed };
 }
 
 function appendVocabularyKeyterms(form: FormData, hint?: string): void {
@@ -290,13 +353,17 @@ async function postXaiStt(
   return { words, parsed };
 }
 
-function emptySttError(parsed: unknown, attempts: string[]): Error {
+function emptySttError(
+  parsed: unknown,
+  attempts: string[],
+  extra = "",
+): Error {
   const preview = JSON.stringify(parsed ?? null)
     .replace(/\s+/g, " ")
     .slice(0, 240);
   const via = attempts.length ? ` attempts=${attempts.join(",")}` : "";
   return new Error(
-    `response had no words or text preview=${preview || "(empty)"}${via}`,
+    `response had no words or text preview=${preview || "(empty)"}${via}${extra}`,
   );
 }
 
@@ -329,43 +396,55 @@ export function createTranscribeProvider(options?: {
         attempts.push("url");
       }
 
-      if (!words.length && raw?.length) {
-        const inputName =
-          req.sourceFile?.replace(/^.*\//, "") ?? `${req.takeId}.bin`;
-        const sttBytes =
-          (await extractWavForStt(raw, inputName)) ?? raw;
-        const upload = inferTranscribeUploadMeta(
-          sttBytes,
-          req.sourceFile,
-          req.sourceMime,
-        );
-        ({ words, parsed } = await postXaiStt(
-          options.xaiApiKey!,
-          sttBytes,
-          upload,
-          req.vocabularyHint,
-        ));
-        attempts.push(`file mime=${upload.mime}`);
-        if (
-          !words.length &&
-          isEbmlWebm(sttBytes) &&
-          sttResponseHadDuration(parsed)
-        ) {
-          const alt = alternateWebmUploadMeta(upload);
-          if (alt) {
-            ({ words, parsed } = await postXaiStt(
-              options.xaiApiKey!,
-              sttBytes,
-              alt,
-              req.vocabularyHint,
-            ));
-            attempts.push(`file mime=${alt.mime}`);
-          }
+      let bytesForMultipart = raw;
+      if (!words.length) {
+        if (!bytesForMultipart?.length && hasSourceUrl) {
+          console.info(
+            `[cntnt] xAI STT takeId=${req.takeId} empty url=; fetching ${redactSttUrl(sourceUrl!)} for multipart`,
+          );
+          bytesForMultipart = await fetchHttpsMedia(sourceUrl!);
+          attempts.push("fetch-source");
+        }
+        if (bytesForMultipart?.length) {
+          const inputName =
+            req.sourceFile?.replace(/^.*\//, "") ?? `${req.takeId}.bin`;
+          const sttBytes =
+            (await extractWavForStt(bytesForMultipart, inputName)) ??
+            bytesForMultipart;
+          ({ words, parsed } = await multipartSttWithWebmRetry(
+            options.xaiApiKey!,
+            sttBytes,
+            req,
+            attempts,
+          ));
         }
       }
 
+      const extractWavUrl = req.extractWavUrl?.trim();
+      if (!words.length && extractWavUrl?.startsWith("https://")) {
+        ({ words, parsed } = await postXaiSttFromUrl(
+          options.xaiApiKey!,
+          extractWavUrl,
+          req.vocabularyHint,
+        ));
+        attempts.push("url-wav");
+      }
+      if (!words.length && extractWavUrl?.startsWith("https://")) {
+        const wavBytes = await fetchHttpsMedia(extractWavUrl);
+        ({ words, parsed } = await postXaiStt(
+          options.xaiApiKey!,
+          wavBytes,
+          { mime: "audio/wav", filename: "audio.wav" },
+          req.vocabularyHint,
+        ));
+        attempts.push("file mime=audio/wav");
+      }
+
       if (!words.length) {
-        throw emptySttError(parsed, attempts);
+        const urlHint = hasSourceUrl
+          ? ` sourceUrl=${redactSttUrl(sourceUrl!)}`
+          : "";
+        throw emptySttError(parsed, attempts, urlHint);
       }
       return {
         takeId: req.takeId,

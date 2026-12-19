@@ -48,4 +48,54 @@ describe("prepareHouseReel blob URL assets", () => {
       globalThis.fetch = originalFetch;
     }
   });
+
+  it("fetches deferred blob bytes when url STT returns empty duration", async () => {
+    const originalFetch = globalThis.fetch;
+    let xaiCalls = 0;
+    const webm = Buffer.concat([
+      Buffer.from([0x1a, 0x45, 0xdf, 0xa3]),
+      Buffer.from("V_MPEG4/ISO/AVC", "ascii"),
+    ]);
+    globalThis.fetch = mock.fn(async (url: string | URL | Request) => {
+      const u = String(url);
+      if (u.startsWith(BLOB_VOICE)) {
+        return new Response(webm);
+      }
+      xaiCalls += 1;
+      if (xaiCalls === 1) {
+        return new Response(
+          JSON.stringify({ text: "", language: "", duration: 25.695 }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          words: [{ text: "real", start: 0.2, end: 0.5 }],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }) as typeof fetch;
+
+    try {
+      const result = await prepareHouseReel(
+        {
+          assets: [
+            {
+              name: "voiceover.webm",
+              mime: "video/webm",
+              blobUrl: BLOB_VOICE,
+              contentLength: 2048,
+            },
+          ],
+          brand: { name: "Acme", handle: "@acme" },
+        },
+        { xaiApiKey: "test-key" },
+      );
+      assert.equal(result.stubPipeline, false);
+      assert.equal(result.transcribe[0]!.model, "xai-stt");
+      assert.equal(xaiCalls, 2);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
 });
