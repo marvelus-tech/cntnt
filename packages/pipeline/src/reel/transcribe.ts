@@ -279,7 +279,7 @@ export function createTranscribeProvider(options?: {
         req.sourceFile?.replace(/^.*\//, "") ?? `${req.takeId}.bin`;
       const sttBytes =
         (await extractWavForStt(raw, inputName)) ?? raw;
-      let upload = inferTranscribeUploadMeta(
+      const upload = inferTranscribeUploadMeta(
         sttBytes,
         req.sourceFile,
         req.sourceMime,
