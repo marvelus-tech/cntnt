@@ -522,7 +522,30 @@ def _stub_mux(recipe: dict, out_mp4: Path, section: str | None) -> None:
     )
 
 
-@app.function(image=image, timeout=60 * 10, cpu=2, memory=4096)
+def _download_https_blob(url: str, timeout_s: float = 90.0) -> bytes:
+    """Fetch trusted studio / Vercel Blob URLs from the worker (public or token-backed)."""
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "cntnt-modal-extract/1",
+            "Accept": "*/*",
+        },
+        method="GET",
+    )
+    token = os.environ.get("BLOB_READ_WRITE_TOKEN", "").strip()
+    if token and "blob.vercel-storage.com" in url:
+        req.add_header("Authorization", f"Bearer {token}")
+    with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+        return resp.read()
+
+
+@app.function(
+    image=image,
+    timeout=60 * 10,
+    cpu=2,
+    memory=4096,
+    min_containers=1,
+)
 def extract_audio_48k(
     job_id: str,
     input_b64: str,
@@ -532,7 +555,6 @@ def extract_audio_48k(
 ) -> dict:
     """48 kHz mono WAV extract for house reel ingest (reference §5 + §8.1 stage 1)."""
     import base64
-    import urllib.request
 
     work = Path("/tmp") / f"extract_{job_id}"
     work.mkdir(parents=True, exist_ok=True)
@@ -541,8 +563,20 @@ def extract_audio_48k(
     output_path = work / "out_48k.wav"
     url = (input_url or "").strip()
     if url.startswith("https://"):
-        with urllib.request.urlopen(url, timeout=120) as resp:
-            input_path.write_bytes(resp.read())
+        if "blob.vercel-storage.com" not in url:
+            return {
+                "jobId": job_id,
+                "status": "error",
+                "error": "inputUrl host not allowed",
+            }
+        try:
+            input_path.write_bytes(_download_https_blob(url, timeout_s=90.0))
+        except Exception as exc:  # noqa: BLE001
+            return {
+                "jobId": job_id,
+                "status": "error",
+                "error": f"inputUrl fetch failed: {exc}",
+            }
     elif input_b64:
         input_path.write_bytes(base64.b64decode(input_b64))
     else:

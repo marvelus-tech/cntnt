@@ -269,9 +269,11 @@ export async function extractAudioViaModal(
   }
 
   const inputUrl = options.inputUrl?.trim();
+  /** POST body cap — prefer Vercel prefetch + base64 for studio voice blobs under this size. */
+  const MODAL_EXTRACT_INLINE_B64_MAX = 12 * 1024 * 1024;
   const useInputUrl = Boolean(
     inputUrl?.startsWith("https://") &&
-      (!inputBytes.length || inputBytes.length > 256 * 1024),
+      (!inputBytes.length || inputBytes.length > MODAL_EXTRACT_INLINE_B64_MAX),
   );
   if (!useInputUrl && !inputBytes.length) {
     return { ok: false, error: "Modal extract missing input bytes or inputUrl" };

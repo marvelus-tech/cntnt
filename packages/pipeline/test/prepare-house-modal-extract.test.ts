@@ -139,15 +139,15 @@ describe("prepareHouseReel Modal audio extract", () => {
           modalAudioExtract: async (input) => {
             modalCalls += 1;
             assert.equal(input.inputUrl, blobVoice);
-            assert.equal(input.inputBytes.length, 0);
+            assert.ok(input.inputBytes.length > 0);
             return modalWav;
           },
         },
       );
 
       assert.equal(modalCalls, 1);
-      assert.equal(blobFetches, 0);
-      assert.ok(logs.some((l) => l.includes("attempting")));
+      assert.equal(blobFetches, 1);
+      assert.ok(logs.some((l) => l.includes("attempting source=blobBytes")));
       assert.equal(result.stubPipeline, false);
       assert.equal(result.houseProject.sources.voice[0]!.extractStatus, "ready");
     } finally {
