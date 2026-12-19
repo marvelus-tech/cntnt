@@ -85,4 +85,68 @@ describe("prepareHouseReel Modal audio extract", () => {
       globalThis.fetch = originalFetch;
     }
   });
+
+  it("invokes Modal when voice is blob-only (Studio direct upload) without rawBytes", async () => {
+    const originalFetch = globalThis.fetch;
+    const blobVoice =
+      "https://abc.public.blob.vercel-storage.com/studio/voiceover-smoke.webm";
+    const modalWav = tinyWav();
+    let modalCalls = 0;
+    globalThis.fetch = async (url, init) => {
+      const u = String(url);
+      if (u.startsWith(blobVoice) && !init?.body) {
+        return new Response(H264_WEBM);
+      }
+      const body = init?.body;
+      if (body instanceof FormData) {
+        const file = body.get("file");
+        if (file instanceof Blob && file.type === "audio/wav") {
+          return new Response(
+            JSON.stringify({
+              words: [{ word: "smoke", start: 0.1, end: 0.4 }],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return new Response(
+          JSON.stringify({ text: "", language: "", duration: 25.695 }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response("not found", { status: 404 });
+    };
+
+    const logs: string[] = [];
+    try {
+      const result = await prepareHouseReel(
+        {
+          assets: [
+            {
+              name: "voiceover-smoke.webm",
+              mime: "video/webm",
+              blobUrl: blobVoice,
+              contentLength: H264_WEBM.length,
+            },
+          ],
+          brand: { name: "Acme", handle: "@acme" },
+        },
+        {
+          tryFfmpegExtract: false,
+          xaiApiKey: "test-key",
+          logModalExtract: (m) => logs.push(m),
+          modalAudioExtract: async () => {
+            modalCalls += 1;
+            return modalWav;
+          },
+        },
+      );
+
+      assert.equal(modalCalls, 1);
+      assert.ok(logs.some((l) => l.includes("attempting")));
+      assert.equal(result.stubPipeline, false);
+      assert.equal(result.houseProject.sources.voice[0]!.extractStatus, "ready");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
 });
