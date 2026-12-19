@@ -20,6 +20,17 @@ describe("inferTranscribeUploadMeta", () => {
     assert.equal(meta.filename, "audio.webm");
   });
 
+  it("uses video/webm when client mime is video", () => {
+    const buf = Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0, 0, 0, 0]);
+    const meta = inferTranscribeUploadMeta(
+      buf,
+      "voice/voiceover-smoke.webm",
+      "video/webm",
+    );
+    assert.equal(meta.mime, "video/webm");
+    assert.equal(meta.filename, "voice.webm");
+  });
+
   it("falls back to path extension for MP4 container", () => {
     const buf = Buffer.alloc(12);
     buf.write("????ftyp", 0);
@@ -51,7 +62,7 @@ describe("buildStubPipelineNotice", () => {
     assert.equal(
       buildStubPipelineNotice({
         stubPipeline: false,
-        transcribe: [{ takeId: "main", model: "xai-whisper-1", stub: false }],
+        transcribe: [{ takeId: "main", model: "xai-stt", stub: false }],
       }),
       null,
     );

@@ -15,6 +15,7 @@ function extFromPath(sourcePath?: string): string | undefined {
 export function inferTranscribeUploadMeta(
   bytes: Buffer,
   sourcePath?: string,
+  sourceMime?: string,
 ): TranscribeUploadMeta {
   if (bytes.length >= 12) {
     const riff = bytes.toString("latin1", 0, 4);
@@ -31,6 +32,9 @@ export function inferTranscribeUploadMeta(
     bytes[2] === 0xdf &&
     bytes[3] === 0xa3
   ) {
+    if (sourceMime?.startsWith("video/")) {
+      return { mime: "video/webm", filename: "voice.webm" };
+    }
     return { mime: "audio/webm", filename: "audio.webm" };
   }
 
