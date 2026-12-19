@@ -348,13 +348,16 @@ export async function prepareHouseReel(
         options.modalAudioExtract
       ) {
         extractStatus = "planned";
+        await loadVoiceBytesFromBlob();
         options.logModalExtract?.(
-          `takeId=${takeId} attempting source=blobUrl ffmpeg=planned`,
+          `takeId=${takeId} attempting source=${
+            inputBytes?.length ? "blobBytes" : "blobUrl"
+          } ffmpeg=planned`,
         );
         modalExtractAttempted = true;
         const modalWav = await options.modalAudioExtract({
           takeId,
-          inputBytes: Buffer.alloc(0),
+          inputBytes: inputBytes ?? Buffer.alloc(0),
           inputUrl: trustedBlobUrl,
           filename: asset.name,
         });

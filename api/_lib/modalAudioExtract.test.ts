@@ -168,7 +168,7 @@ describe("extractAudioViaModal", () => {
     }
   });
 
-  it("prefers inputUrl over large base64 POST body", async () => {
+  it("prefers inputUrl when bytes are missing or exceed inline b64 cap", async () => {
     const wav = Buffer.from("fake-wav");
     let posted: string | undefined;
     const originalFetch = globalThis.fetch;
@@ -184,7 +184,7 @@ describe("extractAudioViaModal", () => {
     }) as typeof fetch;
 
     try {
-      const big = Buffer.alloc(300_000, 1);
+      const big = Buffer.alloc(13 * 1024 * 1024, 1);
       const out = await extractAudioViaModal(
         big,
         "voiceover-smoke.webm",
@@ -194,7 +194,7 @@ describe("extractAudioViaModal", () => {
           MODAL_EXTRACT_WEB_URL: "https://modal/extract_audio_web",
           MODAL_EXTRACT_RETRY: "0",
         },
-        { inputUrl: "https://blob.example/voice.webm" },
+        { inputUrl: "https://abc.public.blob.vercel-storage.com/voice.webm" },
       );
       assert.equal(out.ok, true);
       assert.ok(posted?.includes("inputUrl"));
