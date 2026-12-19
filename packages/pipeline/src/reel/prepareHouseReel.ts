@@ -117,6 +117,8 @@ export interface PrepareHouseReelOptions {
   modalAudioExtract?: (input: {
     takeId: string;
     inputBytes: Buffer;
+    /** Studio blob URL when voice was direct-uploaded (Modal can fetch). */
+    inputUrl?: string;
     filename: string;
   }) => Promise<Buffer | undefined>;
   /** Vercel prepare logging for Modal extract attempts/skips (no secrets). */
@@ -303,14 +305,21 @@ export async function prepareHouseReel(
         audioFilter: stage1Filter,
       });
       let inputBytes = audioBytesByPath.get(path);
-      if (!inputBytes?.length && asset.blobUrl?.trim().startsWith("https://")) {
+      const trustedBlobUrl = asset.blobUrl?.trim().startsWith("https://")
+        ? asset.blobUrl.trim()
+        : undefined;
+
+      const loadVoiceBytesFromBlob = async (): Promise<Buffer | undefined> => {
+        if (inputBytes?.length) return inputBytes;
+        if (!trustedBlobUrl) return undefined;
         try {
-          inputBytes = await fetchStudioBlobBytes(asset.blobUrl.trim(), {
+          const fetched = await fetchStudioBlobBytes(trustedBlobUrl, {
             name: asset.name,
             contentLength: asset.contentLength,
           });
-          if (inputBytes?.length) {
-            audioBytesByPath.set(path, inputBytes);
+          if (fetched?.length) {
+            inputBytes = fetched;
+            audioBytesByPath.set(path, fetched);
           }
         } catch (e) {
           options.logModalExtract?.(
@@ -319,12 +328,48 @@ export async function prepareHouseReel(
             })`,
           );
         }
-      }
+        return inputBytes;
+      };
 
       let extractWavUrl: string | undefined;
       let extractStatus: "planned" | "ready" | "queued" | "stub" | undefined;
 
-      if (inputBytes?.length && extractPlan) {
+      const needsDecodeFromMeta = voiceContainerNeedsDecode(
+        Buffer.alloc(0),
+        asset.mime,
+        asset.name,
+      );
+      if (
+        extractPlan &&
+        !inputBytes?.length &&
+        trustedBlobUrl &&
+        needsDecodeFromMeta &&
+        options.modalAudioExtract
+      ) {
+        extractStatus = "planned";
+        options.logModalExtract?.(
+          `takeId=${takeId} attempting source=blobUrl ffmpeg=planned`,
+        );
+        const modalWav = await options.modalAudioExtract({
+          takeId,
+          inputBytes: Buffer.alloc(0),
+          inputUrl: trustedBlobUrl,
+          filename: asset.name,
+        });
+        if (modalWav?.length) {
+          audioBytesByPath.set(wavTarget, modalWav);
+          extractStatus = "ready";
+          extractWavUrl = await options.uploadExtractedWav?.(takeId, modalWav);
+        }
+      }
+
+      const hasExtractedWav = () => audioBytesByPath.has(wavTarget);
+
+      if (!inputBytes?.length && extractPlan && !hasExtractedWav()) {
+        await loadVoiceBytesFromBlob();
+      }
+
+      if (inputBytes?.length && extractPlan && !hasExtractedWav()) {
         const needsDecode = voiceContainerNeedsDecode(
           inputBytes,
           asset.mime,
@@ -371,6 +416,7 @@ export async function prepareHouseReel(
             const modalWav = await options.modalAudioExtract({
               takeId,
               inputBytes,
+              inputUrl: trustedBlobUrl,
               filename: asset.name,
             });
             if (modalWav?.length) {
@@ -385,7 +431,7 @@ export async function prepareHouseReel(
             }
           }
         }
-      } else if (extractPlan && !inputBytes?.length) {
+      } else if (extractPlan && !inputBytes?.length && !hasExtractedWav()) {
         extractStatus = "planned";
         options.logModalExtract?.(
           `takeId=${takeId} skipped: no voice bytes (inline or blob)`,

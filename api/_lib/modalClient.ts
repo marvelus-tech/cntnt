@@ -108,6 +108,36 @@ export function hasModalAudioExtract(env: NodeJS.ProcessEnv): boolean {
 
 const MODAL_MAX_REDIRECTS = 20;
 
+/** Wall-clock budget for Modal web POST + redirect polls (ms). Env override for prepare extract. */
+export const DEFAULT_MODAL_EXTRACT_TIMEOUT_MS = 120_000;
+
+export function resolveModalExtractTimeoutMs(env: NodeJS.ProcessEnv): number {
+  const raw = env.MODAL_EXTRACT_TIMEOUT_MS?.trim();
+  if (!raw) return DEFAULT_MODAL_EXTRACT_TIMEOUT_MS;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed < 50) {
+    return DEFAULT_MODAL_EXTRACT_TIMEOUT_MS;
+  }
+  return Math.min(parsed, 240_000);
+}
+
+function resolveModalExtractRetryCount(env: NodeJS.ProcessEnv): number {
+  const raw = env.MODAL_EXTRACT_RETRY?.trim();
+  if (raw === "0") return 0;
+  if (raw === "1" || raw === "") return 1;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed)) return 1;
+  return Math.max(0, Math.min(2, Math.floor(parsed)));
+}
+
+function isRetryableModalExtractError(e: unknown): boolean {
+  if (e instanceof Error) {
+    if (e.name === "AbortError" || e.name === "TimeoutError") return true;
+    if (e.message.includes("timed out after")) return true;
+  }
+  return false;
+}
+
 /** Headers for Modal web endpoints (proxy auth when token id is set). */
 export function modalWebAuthHeaders(env: NodeJS.ProcessEnv): Record<string, string> {
   const secret = env.MODAL_TOKEN_SECRET?.trim();
@@ -135,26 +165,52 @@ function resolveRedirectUrl(location: string, requestUrl: string): string {
  * POST JSON to a Modal `@modal.fastapi_endpoint` URL.
  * Follows Modal 303 "result URL" redirects (POST → GET per HTTP), up to 20 hops.
  */
+export interface PostModalWebJsonOptions {
+  /** Total wall-clock budget across redirect hops (ms). */
+  timeoutMs?: number;
+}
+
 export async function postModalWebJson<TPayload extends object>(
   url: string,
   payload: TPayload,
   env: NodeJS.ProcessEnv,
+  options: PostModalWebJsonOptions = {},
 ): Promise<Response> {
   const auth = modalWebAuthHeaders(env);
   const body = JSON.stringify(payload);
   const jsonHeaders = { ...auth, "Content-Type": "application/json" };
+
+  const timeoutMs = options.timeoutMs ?? resolveModalExtractTimeoutMs(env);
+  const deadline = Date.now() + timeoutMs;
 
   let currentUrl = url;
   let method: "POST" | "GET" = "POST";
   let requestBody: string | undefined = body;
 
   for (let hop = 0; hop <= MODAL_MAX_REDIRECTS; hop += 1) {
-    const res = await fetch(currentUrl, {
-      method,
-      headers: method === "POST" ? jsonHeaders : auth,
-      body: method === "POST" ? requestBody : undefined,
-      redirect: "manual",
-    });
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) {
+      throw new Error(`Modal web POST timed out after ${timeoutMs}ms`);
+    }
+    const controller = new AbortController();
+    const abortTimer = setTimeout(() => controller.abort(), remainingMs);
+    let res: Response;
+    try {
+      res = await fetch(currentUrl, {
+        method,
+        headers: method === "POST" ? jsonHeaders : auth,
+        body: method === "POST" ? requestBody : undefined,
+        redirect: "manual",
+        signal: controller.signal,
+      });
+    } catch (e) {
+      if (controller.signal.aborted) {
+        throw new Error(`Modal web POST timed out after ${timeoutMs}ms`);
+      }
+      throw e;
+    } finally {
+      clearTimeout(abortTimer);
+    }
 
     if (res.status >= 300 && res.status < 400) {
       const location = res.headers.get("location");
@@ -182,29 +238,70 @@ export async function postModalWebJson<TPayload extends object>(
  * 48 kHz mono WAV via Modal ffmpeg when Vercel prepare has no local ffmpeg.
  * Used before xAI STT for H.264-in-WebM smoke voiceovers.
  */
+export interface ExtractAudioViaModalOptions {
+  /** Trusted HTTPS blob URL; Modal fetches instead of a large base64 POST body. */
+  inputUrl?: string;
+}
+
 export async function extractAudioViaModal(
   inputBytes: Buffer,
   filename: string,
   takeId: string,
   env: NodeJS.ProcessEnv,
+  options: ExtractAudioViaModalOptions = {},
 ): Promise<ModalAudioExtractResult> {
   const base = resolveModalExtractWebUrl(env);
   if (!env.MODAL_TOKEN_SECRET?.trim() || !base) {
     return { ok: false, error: "Modal extract not configured" };
   }
 
-  const jobId = `stt_${takeId}_${Date.now()}`;
-  const res = await postModalWebJson(
-    base,
-    {
+  const inputUrl = options.inputUrl?.trim();
+  const useInputUrl = Boolean(
+    inputUrl?.startsWith("https://") &&
+      (!inputBytes.length || inputBytes.length > 256 * 1024),
+  );
+  if (!useInputUrl && !inputBytes.length) {
+    return { ok: false, error: "Modal extract missing input bytes or inputUrl" };
+  }
+
+  const timeoutMs = resolveModalExtractTimeoutMs(env);
+  const maxAttempts = 1 + resolveModalExtractRetryCount(env);
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    const jobId = `stt_${takeId}_${Date.now()}_a${attempt}`;
+    const payload: Record<string, string> = {
       jobId,
-      inputB64: inputBytes.toString("base64"),
       filename,
       takeId,
-    },
-    env,
-  );
+    };
+    if (useInputUrl && inputUrl) {
+      payload.inputUrl = inputUrl;
+    } else {
+      payload.inputB64 = inputBytes.toString("base64");
+    }
 
+    try {
+      const res = await postModalWebJson(base, payload, env, { timeoutMs });
+      return await parseModalExtractResponse(res);
+    } catch (e) {
+      const retryable = isRetryableModalExtractError(e);
+      const message =
+        e instanceof Error ? e.message : "Modal extract request failed";
+      if (!retryable || attempt >= maxAttempts - 1) {
+        return {
+          ok: false,
+          error: retryable ? `Modal extract timed out after ${timeoutMs}ms` : message,
+        };
+      }
+    }
+  }
+
+  return { ok: false, error: "Modal extract failed after retries" };
+}
+
+async function parseModalExtractResponse(
+  res: Response,
+): Promise<ModalAudioExtractResult> {
   if (!res.ok) {
     const text = await res.text().catch(() => "");
     return {

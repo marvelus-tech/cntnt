@@ -92,9 +92,11 @@ describe("prepareHouseReel Modal audio extract", () => {
       "https://abc.public.blob.vercel-storage.com/studio/voiceover-smoke.webm";
     const modalWav = tinyWav();
     let modalCalls = 0;
+    let blobFetches = 0;
     globalThis.fetch = async (url, init) => {
       const u = String(url);
       if (u.startsWith(blobVoice) && !init?.body) {
+        blobFetches += 1;
         return new Response(H264_WEBM);
       }
       const body = init?.body;
@@ -134,14 +136,17 @@ describe("prepareHouseReel Modal audio extract", () => {
           tryFfmpegExtract: false,
           xaiApiKey: "test-key",
           logModalExtract: (m) => logs.push(m),
-          modalAudioExtract: async () => {
+          modalAudioExtract: async (input) => {
             modalCalls += 1;
+            assert.equal(input.inputUrl, blobVoice);
+            assert.equal(input.inputBytes.length, 0);
             return modalWav;
           },
         },
       );
 
       assert.equal(modalCalls, 1);
+      assert.equal(blobFetches, 0);
       assert.ok(logs.some((l) => l.includes("attempting")));
       assert.equal(result.stubPipeline, false);
       assert.equal(result.houseProject.sources.voice[0]!.extractStatus, "ready");
