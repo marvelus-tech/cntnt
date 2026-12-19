@@ -31,68 +31,92 @@ function kineticWordsFromCaptionBlock(
   });
 }
 
+/** LLM/stub recipe layers that must not persist after house STT captions exist. */
+const STALE_BRIEF_COMPOSITIONS = new Set<
+  EditRecipe["textLayers"][number]["composition"]
+>(["BottomCaption", "HookTypography", "TypewriterLine"]);
+
+function kineticLayerFromCaptionBlock(
+  block: HouseReelProject["captions"][number],
+  index: number,
+  brand: HouseReelProject["brand"],
+  durationSec: number,
+): EditRecipe["textLayers"][number] {
+  return {
+    id: index === 0 ? "hook-kinetic" : `house-kinetic-${index + 1}`,
+    composition: "HouseKineticCaption",
+    zIndex: 10 + index,
+    startSec: Math.max(0, block.t0),
+    endSec: Math.min(durationSec, block.t1),
+    behindSubject: false,
+    props: {
+      words: kineticWordsFromCaptionBlock(block),
+      color: brand.textColor ?? houseBrandColors.text,
+      accentColor: brand.accent ?? houseBrandColors.accent,
+      baseFontSize: block.lines[0]?.[0]?.size ?? 140,
+      appearSec: 0.16,
+    },
+  };
+}
+
+function endCardLayer(
+  end: NonNullable<HouseReelProject["endCard"]>,
+  brand: HouseReelProject["brand"],
+  durationSec: number,
+): EditRecipe["textLayers"][number] {
+  return {
+    id: "end-card",
+    composition: "EndCard",
+    zIndex: 20,
+    startSec: end.start,
+    endSec: Math.min(durationSec, end.start + end.hold),
+    behindSubject: false,
+    props: {
+      brandName: brand.name,
+      handle: brand.handle,
+      logo: brand.logo,
+      textColor: brand.textColor ?? houseBrandColors.text,
+      accentColor: brand.accent ?? houseBrandColors.accent,
+      inkColor: brand.ink ?? houseBrandColors.ink,
+    },
+  };
+}
+
 function syncHouseTextLayers(
   recipe: EditRecipe,
   houseProject: HouseReelProject,
   durationSec: number,
 ): EditRecipe["textLayers"] {
   const brand = houseProject.brand;
-  let layers = [...recipe.textLayers];
+  const captions = houseProject.captions;
+  const end = houseProject.endCard;
 
-  const hookCaption = houseProject.captions[0];
-  if (hookCaption) {
-    const hookIdx = layers.findIndex(
-      (l) => l.composition === "HouseKineticCaption",
+  if (captions.length > 0) {
+    const kineticLayers = captions.map((block, index) =>
+      kineticLayerFromCaptionBlock(block, index, brand, durationSec),
     );
-    const hookLayer = {
-      id: "hook-kinetic",
-      composition: "HouseKineticCaption" as const,
-      zIndex: 10,
-      startSec: Math.max(0, hookCaption.t0),
-      endSec: Math.min(durationSec, hookCaption.t1),
-      behindSubject: false,
-      props: {
-        words: kineticWordsFromCaptionBlock(hookCaption),
-        color: brand.textColor ?? houseBrandColors.text,
-        accentColor: brand.accent ?? houseBrandColors.accent,
-        baseFontSize: hookCaption.lines[0]?.[0]?.size ?? 140,
-        appearSec: 0.16,
-      },
-    };
-    if (hookIdx >= 0) {
-      layers[hookIdx] = { ...layers[hookIdx]!, ...hookLayer };
-    } else {
-      layers = [hookLayer, ...layers];
+    const layers: EditRecipe["textLayers"] = [...kineticLayers];
+    if (end) {
+      layers.push(endCardLayer(end, brand, durationSec));
     }
+    return layers;
   }
 
-  const end = houseProject.endCard;
+  let layers = recipe.textLayers.filter(
+    (l) => !STALE_BRIEF_COMPOSITIONS.has(l.composition),
+  );
+
   if (end) {
     const endIdx = layers.findIndex((l) => l.composition === "EndCard");
-    const endLayer = {
-      id: "end-card",
-      composition: "EndCard" as const,
-      zIndex: 20,
-      startSec: end.start,
-      endSec: Math.min(durationSec, end.start + end.hold),
-      behindSubject: false,
-      props: {
-        brandName: brand.name,
-        handle: brand.handle,
-        logo: brand.logo,
-        textColor: brand.textColor ?? houseBrandColors.text,
-        accentColor: brand.accent ?? houseBrandColors.accent,
-        inkColor: brand.ink ?? houseBrandColors.ink,
-      },
-    };
+    const layer = endCardLayer(end, brand, durationSec);
     if (endIdx >= 0) {
-      layers[endIdx] = { ...layers[endIdx]!, ...endLayer };
+      layers[endIdx] = layer;
     } else {
-      layers.push(endLayer);
+      layers.push(layer);
     }
   }
 
-  return layers;
+  return layers.length > 0 ? layers : recipe.textLayers;
 }
 
 function housePathBasename(path: string): string {
