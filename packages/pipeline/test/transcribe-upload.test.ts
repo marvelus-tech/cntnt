@@ -20,7 +20,7 @@ describe("inferTranscribeUploadMeta", () => {
     assert.equal(meta.filename, "audio.webm");
   });
 
-  it("uses audio/webm for voiceover webm even when client mime is video", () => {
+  it("uses audio/webm for opus-only voiceover when client mime is video", () => {
     const buf = Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0, 0, 0, 0]);
     const meta = inferTranscribeUploadMeta(
       buf,
@@ -29,6 +29,20 @@ describe("inferTranscribeUploadMeta", () => {
     );
     assert.equal(meta.mime, "audio/webm");
     assert.equal(meta.filename, "audio.webm");
+  });
+
+  it("uses video/webm for H.264-in-WebM smoke voiceover", () => {
+    const buf = Buffer.concat([
+      Buffer.from([0x1a, 0x45, 0xdf, 0xa3]),
+      Buffer.from("V_MPEG4/ISO/AVC", "ascii"),
+    ]);
+    const meta = inferTranscribeUploadMeta(
+      buf,
+      "voice/voiceover-smoke.webm",
+      "video/webm",
+    );
+    assert.equal(meta.mime, "video/webm");
+    assert.equal(meta.filename, "voice.webm");
   });
 
   it("uses video/webm for non-voice webm when client mime is video", () => {

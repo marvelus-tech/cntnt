@@ -205,6 +205,50 @@ describe("createTranscribeProvider", () => {
     }
   });
 
+  it("retries with alternate WebM MIME when xAI returns duration but empty text", async () => {
+    const originalFetch = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = mock.fn(async () => {
+      calls += 1;
+      if (calls === 1) {
+        return new Response(
+          JSON.stringify({ text: "", language: "", duration: 25.695 }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          text: "come in for our promo",
+          words: [{ text: "come", start: 0.1, end: 0.3 }],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }) as typeof fetch;
+
+  const h264Webm = Buffer.concat([
+      WEBM_HEAD,
+      Buffer.from("V_MPEG4/ISO/AVC", "ascii"),
+    ]);
+
+    try {
+      const provider = createTranscribeProvider({
+        xaiApiKey: "test-key",
+        readAudio: async () => h264Webm,
+      });
+      const result = await provider({
+        takeId: "main",
+        wavPath: "/tmp/main_48k.wav",
+        sourceFile: "voice/voiceover-smoke.webm",
+        sourceMime: "video/webm",
+      });
+      assert.equal(result.stub, false);
+      assert.equal(calls, 2);
+      assert.equal(result.words[0]!.text, "come");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   it("falls back to stub when xAI HTTP fails", async () => {
     const originalFetch = globalThis.fetch;
     globalThis.fetch = mock.fn(async () => new Response("nope", { status: 502 }));
