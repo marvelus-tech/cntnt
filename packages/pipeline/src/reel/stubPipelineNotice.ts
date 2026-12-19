@@ -31,9 +31,7 @@ export function buildStubPipelineNotice(input: {
 
   if ([...models].some((m) => m.startsWith("xai-stub"))) {
     return (
-      "Caption preview is showing placeholder or brief-hint words, not a full transcript. " +
-      "xAI could not transcribe the uploaded audio (common when ffmpeg is unavailable and the clip format was rejected). " +
-      "Confirm XAI_API_KEY is set, re-upload with a clear voice track, or use a .m4a / .wav voiceover."
+      "Could not transcribe your voice. Try re-recording or upload again."
     );
   }
 

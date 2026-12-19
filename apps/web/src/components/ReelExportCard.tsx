@@ -20,6 +20,8 @@ interface ReelExportCardProps {
   reelTrimNotice?: string | null;
   reelStubPipeline?: boolean;
   reelTranscribe?: HouseTranscribeStubRow[];
+  reelAnalyzeBlocked?: boolean;
+  reelAnalyzeBlockedMessage?: string | null;
   onAnalyzeReel?: () => void;
   exportStepStatus?: StepChipStatus;
   mediaFiles?: File[];
@@ -101,6 +103,8 @@ export function ReelExportCard({
   reelTrimNotice,
   reelStubPipeline,
   reelTranscribe,
+  reelAnalyzeBlocked = false,
+  reelAnalyzeBlockedMessage,
   onAnalyzeReel,
   exportStepStatus = "active",
   mediaFiles = [],
@@ -213,6 +217,13 @@ export function ReelExportCard({
   const hasPreviewFootage = Boolean(
     recipe.videoSource?.url || mediaFiles.some((f) => f.type.startsWith("video/")),
   );
+  const exportBlocked =
+    reelAnalyzeBlocked ||
+    reelStubPipeline === true ||
+    Boolean(
+      reelTranscribe?.length &&
+        reelTranscribe.every((r) => r.stub),
+    );
 
   return (
     <section
@@ -251,11 +262,27 @@ export function ReelExportCard({
           : "Preview timed captions. Export renders your full reel with clips and audio."}
       </p>
 
+      {exportBlocked ? (
+        <p className={styles.error} role="alert">
+          {reelAnalyzeBlockedMessage ??
+            buildStubPipelineNotice({
+              stubPipeline: reelStubPipeline,
+              transcribe: reelTranscribe,
+            }) ??
+            "Could not transcribe your voice. Try re-recording or upload again."}
+        </p>
+      ) : null}
+
       <div className={styles.actions}>
         <button
           type="button"
           className={styles.exportBtn}
-          disabled={exporting || analyzingReel || !recipe.houseProject}
+          disabled={
+            exporting ||
+            analyzingReel ||
+            !recipe.houseProject ||
+            exportBlocked
+          }
           onClick={() =>
             void startExport(recipe, { exportTier: DEFAULT_EXPORT_TIER })
           }

@@ -10,10 +10,7 @@ import {
   hasModalCredentials,
   updateMediaJob,
 } from "../../../_lib/mediaJobs.js";
-import {
-  mockRenderComplete,
-  triggerModalRender,
-} from "../../../_lib/modalClient.js";
+import { triggerModalRender } from "../../../_lib/modalClient.js";
 
 export default async function handler(
   req: VercelRequest,
@@ -107,20 +104,18 @@ export default async function handler(
   await updateMediaJob(id, { status: "queued" }, process.env);
 
   if (!hasModalCredentials(process.env)) {
-    const mock = await mockRenderComplete(id);
-    const done = await updateMediaJob(
+    const failed = await updateMediaJob(
       id,
       {
-        status: "succeeded",
-        outputMp4Url: mock.outputMp4Url,
+        status: "failed",
+        error:
+          "Export is not configured on this deployment (Modal credentials missing).",
       },
       process.env,
     );
-    res.status(501).json({
-      stub: true,
-      localMock: true,
-      job: done,
-      hint: "Modal credentials missing; returned mock MP4 URL for local/dev",
+    res.status(503).json({
+      error: failed.error,
+      job: failed,
     });
     return;
   }
@@ -147,42 +142,36 @@ export default async function handler(
       return;
     }
     if (!triggered.ok) {
-      const mock = await mockRenderComplete(id);
-      const done = await updateMediaJob(
+      const message =
+        triggered.hint ??
+        "Modal render is not available on this deployment.";
+      const failed = await updateMediaJob(
         id,
         {
-          status: "succeeded",
-          outputMp4Url: mock.outputMp4Url,
+          status: "failed",
+          error: message,
           modalCallId: undefined,
-          error: triggered.hint,
         },
         process.env,
       );
-      res.status(501).json({
-        stub: true,
-        job: done,
-        hint: triggered.hint,
-      });
+      res.status(503).json({ error: message, job: failed });
       return;
     }
 
     if (triggered.hint && triggered.status === "succeeded") {
-      const mock = await mockRenderComplete(id);
-      const done = await updateMediaJob(
+      const message =
+        triggered.hint ??
+        "Render finished without an output URL.";
+      const failed = await updateMediaJob(
         id,
         {
-          status: "succeeded",
-          outputMp4Url: mock.outputMp4Url,
+          status: "failed",
+          error: message,
           modalCallId: triggered.modalCallId,
-          error: triggered.hint,
         },
         process.env,
       );
-      res.status(501).json({
-        stub: true,
-        job: done,
-        hint: triggered.hint,
-      });
+      res.status(503).json({ error: message, job: failed });
       return;
     }
 
@@ -196,14 +185,15 @@ export default async function handler(
     );
     res.status(202).json({ job: pending, hint: triggered.hint });
   } catch (e) {
+    const message = e instanceof Error ? e.message : "Render failed";
     await updateMediaJob(
       id,
       {
         status: "failed",
-        error: e instanceof Error ? e.message : "Render failed",
+        error: message,
       },
       process.env,
     );
-    res.status(500).json({ error: "Render trigger failed" });
+    res.status(500).json({ error: message });
   }
 }

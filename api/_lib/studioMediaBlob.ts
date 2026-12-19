@@ -88,6 +88,8 @@ export async function resolvePrepareAssetsFromBlob(
         mime: asset.mime,
         blobUrl: asset.blobUrl,
         contentLength: asset.contentLength,
+        sttWavBase64: asset.sttWavBase64,
+        sttWavBlobUrl: asset.sttWavBlobUrl,
       });
       continue;
     }

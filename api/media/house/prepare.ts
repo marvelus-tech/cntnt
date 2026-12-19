@@ -6,6 +6,7 @@ import {
   parseHouseVoiceAudioReports,
 } from "@cntnt/render-core";
 import type { HousePrepareAsset } from "@cntnt/pipeline/reel/prepare";
+import { HouseAnalyzeBlockedError } from "@cntnt/pipeline/reel/analyzeBlocked";
 import { prepareHouseReel } from "@cntnt/pipeline/reel/prepare";
 import { persistHouseProjectEdits } from "@cntnt/pipeline/reel/patch";
 import { MAX_STUDIO_INLINE_BYTES } from "@cntnt/pipeline";
@@ -227,6 +228,14 @@ export default async function handler(
       audioAssembly: prepared.houseProject.audioAssembly,
     });
   } catch (e) {
+    if (e instanceof HouseAnalyzeBlockedError) {
+      res.status(422).json({
+        error: e.message,
+        analyzeBlocked: true,
+        transcribe: e.transcribe,
+      });
+      return;
+    }
     res.status(400).json({
       error: e instanceof Error ? e.message : "House prepare failed",
     });

@@ -40,11 +40,23 @@ export {
   transcribeVoiceTake,
   stubTranscribeProvider,
   createTranscribeProvider,
-  buildStubPipelineNotice,
   type TranscribeResult,
   type TranscribeWord,
-  type HouseTranscribeStubRow,
 } from "./reel/transcribe.js";
+export {
+  buildStubPipelineNotice,
+  type HouseTranscribeStubRow,
+} from "./reel/stubPipelineNotice.js";
+export {
+  HOUSE_TRANSCRIBE_BLOCKED_MESSAGE,
+  HouseAnalyzeBlockedError,
+} from "./reel/analyzeBlocked.js";
+export {
+  STT_WAV_SAMPLE_RATE,
+  encodeMonoPcm16Wav,
+  mixChannelsToMono,
+  resampleMonoLinear,
+} from "./reel/sttWav.js";
 export {
   inferTranscribeUploadMeta,
   type TranscribeUploadMeta,

@@ -3,13 +3,9 @@
  */
 
 import { extractWavForStt } from "./audioExtract.js";
+import { isBrowserSuppliedSttWav } from "./sttWav.js";
 import { inferTranscribeUploadMeta, type TranscribeUploadMeta } from "./transcribeUpload.js";
 import { isEbmlWebm } from "./webmSniff.js";
-
-export {
-  buildStubPipelineNotice,
-  type HouseTranscribeStubRow,
-} from "./stubPipelineNotice.js";
 
 export interface TranscribeWord {
   text: string;
@@ -36,6 +32,8 @@ export interface TranscribeRequest {
   sourceUrl?: string;
   /** 48 kHz mono WAV on Blob when ffmpeg/Modal extract succeeded. */
   extractWavUrl?: string;
+  /** 16 kHz mono WAV from browser (primary STT input). */
+  sttWavPath?: string;
   /** Domain/filler hint for initial_prompt */
   vocabularyHint?: string;
   vadFilter?: boolean;
@@ -49,6 +47,16 @@ export type TranscribeProvider = (
 export type TranscribeAudioReader = (
   req: TranscribeRequest,
 ) => Promise<Buffer | undefined>;
+
+export class TranscribeFailedError extends Error {
+  constructor(
+    public readonly code: string,
+    message?: string,
+  ) {
+    super(message ?? code);
+    this.name = "TranscribeFailedError";
+  }
+}
 
 /** Deterministic stub for unit tests and offline dev. */
 export const stubTranscribeProvider: TranscribeProvider = async (req) => ({
@@ -380,7 +388,7 @@ export function createTranscribeProvider(options?: {
     const sourceUrl = req.sourceUrl?.trim();
     const hasSourceUrl = Boolean(sourceUrl?.startsWith("https://"));
     if (!raw?.length && !hasSourceUrl) {
-      return hintOrStub(req, "xai-stub-no-audio");
+      throw new TranscribeFailedError("xai-stub-no-audio", "no audio for STT");
     }
     try {
       const attempts: string[] = [];
@@ -408,9 +416,10 @@ export function createTranscribeProvider(options?: {
         if (bytesForMultipart?.length) {
           const inputName =
             req.sourceFile?.replace(/^.*\//, "") ?? `${req.takeId}.bin`;
-          const sttBytes =
-            (await extractWavForStt(bytesForMultipart, inputName)) ??
-            bytesForMultipart;
+          const sttBytes = isBrowserSuppliedSttWav(bytesForMultipart)
+            ? bytesForMultipart
+            : ((await extractWavForStt(bytesForMultipart, inputName)) ??
+              bytesForMultipart);
           ({ words, parsed } = await multipartSttWithWebmRetry(
             options.xaiApiKey!,
             sttBytes,
@@ -454,37 +463,13 @@ export function createTranscribeProvider(options?: {
         words,
       };
     } catch (err) {
+      if (err instanceof TranscribeFailedError) {
+        throw err;
+      }
       const detail =
         err instanceof Error ? err.message : typeof err === "string" ? err : "unknown";
       logXaiSttFailure(req.takeId, detail);
-      return hintOrStub(req, "xai-stub-fallback");
+      throw new TranscribeFailedError("xai-stub-fallback", detail);
     }
   };
-}
-
-async function hintOrStub(
-  req: TranscribeRequest,
-  model: string,
-): Promise<TranscribeResult> {
-  const stub = await stubTranscribeProvider(req);
-  const hintWords = (req.vocabularyHint ?? "")
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 8);
-  if (hintWords.length > 0) {
-    let t = 0.2;
-    const words = hintWords.map((text) => {
-      const start = t;
-      const end = t + 0.32;
-      t = end + 0.08;
-      return { text, start, end };
-    });
-    return {
-      ...stub,
-      model,
-      stub: true,
-      words,
-    };
-  }
-  return { ...stub, model, stub: true };
 }

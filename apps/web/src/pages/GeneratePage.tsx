@@ -93,6 +93,9 @@ export function GeneratePage() {
   const [reelTranscribe, setReelTranscribe] = useState<
     HouseTranscribeStubRow[] | undefined
   >(undefined);
+  const [reelAnalyzeBlockedMessage, setReelAnalyzeBlockedMessage] = useState<
+    string | null
+  >(null);
   const [reelPreviewBlobUrls, setReelPreviewBlobUrls] = useState<
     Record<string, string>
   >({});
@@ -230,6 +233,7 @@ export function GeneratePage() {
       setReelTrimNotice(null);
       setReelStubPipeline(undefined);
       setReelTranscribe(undefined);
+      setReelAnalyzeBlockedMessage(null);
       setError(null);
       try {
         const prepared = await prepareHouseReelViaApi(files, {
@@ -252,9 +256,18 @@ export function GeneratePage() {
         document.getElementById("reel")?.scrollIntoView({ behavior: "smooth" });
       } catch (e) {
         reelAnalyzeKickoffRef.current = null;
-        setError(
-          e instanceof Error ? e.message : "Reel analysis failed. Try again.",
+        const message =
+          e instanceof Error ? e.message : "Reel analysis failed. Try again.";
+        const blocked = Boolean(
+          e && typeof e === "object" && "analyzeBlocked" in e && e.analyzeBlocked,
         );
+        if (blocked) {
+          setReelAnalyzeBlockedMessage(message);
+          setError(null);
+        } else {
+          setReelAnalyzeBlockedMessage(null);
+          setError(message);
+        }
       } finally {
         setPreparingReel(false);
         setReelUploadPercent(null);
@@ -605,6 +618,8 @@ export function GeneratePage() {
                       reelTrimNotice={reelTrimNotice}
                       reelStubPipeline={reelStubPipeline}
                       reelTranscribe={reelTranscribe}
+                      reelAnalyzeBlocked={Boolean(reelAnalyzeBlockedMessage)}
+                      reelAnalyzeBlockedMessage={reelAnalyzeBlockedMessage}
                       onAnalyzeReel={() => void runAnalyzeReel()}
                       exportStepStatus={getStepChipStatus(4, activeStep, reelState)}
                       mediaFiles={files}
