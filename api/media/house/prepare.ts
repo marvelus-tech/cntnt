@@ -159,6 +159,11 @@ export default async function handler(
             takeId,
             env,
           );
+          if (!out.ok) {
+            console.warn(
+              `[cntnt] Modal extract takeId=${takeId} failed: ${out.error ?? "unknown"}`,
+            );
+          }
           return out.ok ? out.wavBytes : undefined;
         },
         env,

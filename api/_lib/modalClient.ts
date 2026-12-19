@@ -37,14 +37,11 @@ export async function triggerModalRender(
     };
   }
 
-  const res = await fetch(base, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${env.MODAL_TOKEN_SECRET}`,
-    },
-    body: JSON.stringify({ jobId, recipe: JSON.parse(recipeJson) }),
-  });
+  const res = await postModalWebJson(
+    base,
+    { jobId, recipe: JSON.parse(recipeJson) as object },
+    env,
+  );
 
   if (!res.ok) {
     const text = await res.text().catch(() => "");
@@ -109,6 +106,78 @@ export function hasModalAudioExtract(env: NodeJS.ProcessEnv): boolean {
   );
 }
 
+const MODAL_MAX_REDIRECTS = 20;
+
+/** Headers for Modal web endpoints (proxy auth when token id is set). */
+export function modalWebAuthHeaders(env: NodeJS.ProcessEnv): Record<string, string> {
+  const secret = env.MODAL_TOKEN_SECRET?.trim();
+  if (!secret) return {};
+  const id = env.MODAL_TOKEN_ID?.trim();
+  if (id) {
+    return {
+      Authorization: `Bearer ${id}.${secret}`,
+      "Modal-Key": id,
+      "Modal-Secret": secret,
+    };
+  }
+  return { Authorization: `Bearer ${secret}` };
+}
+
+function resolveRedirectUrl(location: string, requestUrl: string): string {
+  try {
+    return new URL(location, requestUrl).toString();
+  } catch {
+    return location;
+  }
+}
+
+/**
+ * POST JSON to a Modal `@modal.fastapi_endpoint` URL.
+ * Follows Modal 303 "result URL" redirects (POST → GET per HTTP), up to 20 hops.
+ */
+export async function postModalWebJson<TPayload extends object>(
+  url: string,
+  payload: TPayload,
+  env: NodeJS.ProcessEnv,
+): Promise<Response> {
+  const auth = modalWebAuthHeaders(env);
+  const body = JSON.stringify(payload);
+  const jsonHeaders = { ...auth, "Content-Type": "application/json" };
+
+  let currentUrl = url;
+  let method: "POST" | "GET" = "POST";
+  let requestBody: string | undefined = body;
+
+  for (let hop = 0; hop <= MODAL_MAX_REDIRECTS; hop += 1) {
+    const res = await fetch(currentUrl, {
+      method,
+      headers: method === "POST" ? jsonHeaders : auth,
+      body: method === "POST" ? requestBody : undefined,
+      redirect: "manual",
+    });
+
+    if (res.status >= 300 && res.status < 400) {
+      const location = res.headers.get("location");
+      if (!location || hop >= MODAL_MAX_REDIRECTS) {
+        return res;
+      }
+      currentUrl = resolveRedirectUrl(location, currentUrl);
+      if (res.status === 307 || res.status === 308) {
+        method = "POST";
+        requestBody = body;
+      } else {
+        method = "GET";
+        requestBody = undefined;
+      }
+      continue;
+    }
+
+    return res;
+  }
+
+  throw new Error("Modal web POST exceeded redirect limit");
+}
+
 /**
  * 48 kHz mono WAV via Modal ffmpeg when Vercel prepare has no local ffmpeg.
  * Used before xAI STT for H.264-in-WebM smoke voiceovers.
@@ -125,19 +194,16 @@ export async function extractAudioViaModal(
   }
 
   const jobId = `stt_${takeId}_${Date.now()}`;
-  const res = await fetch(base, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${env.MODAL_TOKEN_SECRET}`,
-    },
-    body: JSON.stringify({
+  const res = await postModalWebJson(
+    base,
+    {
       jobId,
       inputB64: inputBytes.toString("base64"),
       filename,
       takeId,
-    }),
-  });
+    },
+    env,
+  );
 
   if (!res.ok) {
     const text = await res.text().catch(() => "");
@@ -147,11 +213,12 @@ export async function extractAudioViaModal(
     };
   }
 
-  const body = (await res.json()) as {
-    status?: string;
-    wavB64?: string;
-    error?: string;
-  };
+  let body: { status?: string; wavB64?: string; error?: string };
+  try {
+    body = (await res.json()) as typeof body;
+  } catch {
+    return { ok: false, error: "Modal extract response was not JSON" };
+  }
   if (body.status !== "ready" || !body.wavB64) {
     return {
       ok: false,
