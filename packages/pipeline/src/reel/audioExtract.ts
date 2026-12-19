@@ -123,3 +123,51 @@ function execFile(cmd: string, args: string[]): Promise<void> {
     });
   });
 }
+
+function isRiffWav(bytes: Buffer): boolean {
+  return (
+    bytes.length >= 12 &&
+    bytes.toString("latin1", 0, 4) === "RIFF" &&
+    bytes.toString("latin1", 8, 12) === "WAVE"
+  );
+}
+
+/**
+ * Lightweight mono WAV for xAI STT when ffmpeg is on PATH (local / worker).
+ * Skips RNNoise stage-1 — transcription only needs intelligible speech bytes.
+ */
+export async function extractWavForStt(
+  inputBytes: Buffer,
+  inputName: string,
+): Promise<Buffer | undefined> {
+  if (!inputBytes.length || isRiffWav(inputBytes)) {
+    return inputBytes.length ? inputBytes : undefined;
+  }
+  if (!(await commandExists("ffmpeg"))) {
+    return undefined;
+  }
+
+  const work = await mkdtemp(join(tmpdir(), "cntnt-stt-"));
+  try {
+    const safeName = inputName.replace(/[^\w.-]+/g, "_") || "input.bin";
+    const inputPath = join(work, safeName);
+    const outputPath = join(work, "stt_16k.wav");
+    await writeFile(inputPath, inputBytes);
+    await execFile("ffmpeg", [
+      "-y",
+      "-i",
+      inputPath,
+      "-vn",
+      "-ac",
+      "1",
+      "-ar",
+      "16000",
+      outputPath,
+    ]);
+    return await readFile(outputPath);
+  } catch {
+    return undefined;
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
+}

@@ -2,7 +2,9 @@
  * Transcription hooks (reference §6). Workers run faster-whisper; API uses xAI when keyed.
  */
 
-import { inferTranscribeUploadMeta } from "./transcribeUpload.js";
+import { extractWavForStt } from "./audioExtract.js";
+import { inferTranscribeUploadMeta, type TranscribeUploadMeta } from "./transcribeUpload.js";
+import { isEbmlWebm } from "./webmSniff.js";
 
 export {
   buildStubPipelineNotice,
@@ -198,6 +200,67 @@ function appendVocabularyKeyterms(form: FormData, hint?: string): void {
   }
 }
 
+function alternateWebmUploadMeta(
+  current: TranscribeUploadMeta,
+): TranscribeUploadMeta | undefined {
+  if (current.mime === "video/webm") {
+    return { mime: "audio/webm", filename: "audio.webm" };
+  }
+  if (current.mime === "audio/webm") {
+    return { mime: "video/webm", filename: "voice.webm" };
+  }
+  return undefined;
+}
+
+function sttResponseHadDuration(parsed: unknown): boolean {
+  if (!parsed || typeof parsed !== "object") return false;
+  const d = (parsed as Record<string, unknown>).duration;
+  return typeof d === "number" && d > 0;
+}
+
+async function postXaiStt(
+  apiKey: string,
+  audio: Buffer,
+  upload: TranscribeUploadMeta,
+  vocabularyHint?: string,
+): Promise<{ words: TranscribeWord[]; parsed: unknown }> {
+  const form = new FormData();
+  const blob = audioBufferToBlob(audio, upload.mime);
+  form.append("model", XAI_STT_MODEL);
+  form.append("language", "en");
+  appendVocabularyKeyterms(form, vocabularyHint);
+  form.append("file", blob, upload.filename);
+
+  const res = await fetch(XAI_STT_URL, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}` },
+    body: form,
+  });
+  if (!res.ok) {
+    const errBody = (await res.text()).replace(/\s+/g, " ").slice(0, 240);
+    throw new Error(`status=${res.status} body=${errBody || "(empty)"}`);
+  }
+  const rawText = await res.text();
+  let parsed: unknown;
+  try {
+    parsed = rawText ? JSON.parse(rawText) : null;
+  } catch {
+    throw new Error(
+      `invalid JSON body=${rawText.replace(/\s+/g, " ").slice(0, 200) || "(empty)"}`,
+    );
+  }
+  const body = normalizeXaiSttResponse(parsed);
+  const words = wordsFromVerboseJson(body);
+  return { words, parsed };
+}
+
+function emptySttError(parsed: unknown): Error {
+  const preview = JSON.stringify(parsed ?? null)
+    .replace(/\s+/g, " ")
+    .slice(0, 240);
+  return new Error(`response had no words or text preview=${preview || "(empty)"}`);
+}
+
 /** Word timestamps from xAI when keyed; deterministic stub without XAI_API_KEY or audio bytes. */
 export function createTranscribeProvider(options?: {
   xaiApiKey?: string;
@@ -207,51 +270,43 @@ export function createTranscribeProvider(options?: {
     return stubTranscribeProvider;
   }
   return async (req) => {
-    const audio = await options.readAudio?.(req);
-    if (!audio?.length) {
+    const raw = await options.readAudio?.(req);
+    if (!raw?.length) {
       return hintOrStub(req, "xai-stub-no-audio");
     }
     try {
-      const form = new FormData();
+      const inputName =
+        req.sourceFile?.replace(/^.*\//, "") ?? `${req.takeId}.bin`;
+      const sttBytes =
+        (await extractWavForStt(raw, inputName)) ?? raw;
       const upload = inferTranscribeUploadMeta(
-        audio,
+        sttBytes,
         req.sourceFile,
         req.sourceMime,
       );
-      const blob = audioBufferToBlob(audio, upload.mime);
-      form.append("model", XAI_STT_MODEL);
-      form.append("language", "en");
-      appendVocabularyKeyterms(form, req.vocabularyHint);
-      // xAI requires the file field after all other multipart fields.
-      form.append("file", blob, upload.filename);
-
-      const res = await fetch(XAI_STT_URL, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${options.xaiApiKey}`,
-        },
-        body: form,
-      });
-      if (!res.ok) {
-        const errBody = (await res.text()).replace(/\s+/g, " ").slice(0, 240);
-        throw new Error(`status=${res.status} body=${errBody || "(empty)"}`);
+      let { words, parsed } = await postXaiStt(
+        options.xaiApiKey!,
+        sttBytes,
+        upload,
+        req.vocabularyHint,
+      );
+      if (
+        !words.length &&
+        isEbmlWebm(sttBytes) &&
+        sttResponseHadDuration(parsed)
+      ) {
+        const alt = alternateWebmUploadMeta(upload);
+        if (alt) {
+          ({ words, parsed } = await postXaiStt(
+            options.xaiApiKey!,
+            sttBytes,
+            alt,
+            req.vocabularyHint,
+          ));
+        }
       }
-      const rawText = await res.text();
-      let parsed: unknown;
-      try {
-        parsed = rawText ? JSON.parse(rawText) : null;
-      } catch {
-        throw new Error(
-          `invalid JSON body=${rawText.replace(/\s+/g, " ").slice(0, 200) || "(empty)"}`,
-        );
-      }
-      const body = normalizeXaiSttResponse(parsed);
-      const words = wordsFromVerboseJson(body);
       if (!words.length) {
-        const preview = JSON.stringify(parsed ?? null)
-          .replace(/\s+/g, " ")
-          .slice(0, 240);
-        throw new Error(`response had no words or text preview=${preview || "(empty)"}`);
+        throw emptySttError(parsed);
       }
       return {
         takeId: req.takeId,
