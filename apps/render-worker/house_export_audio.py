@@ -19,7 +19,7 @@ def _rnnoise_dir() -> str:
     return "/opt/rnnoise"
 
 
-def _stage1_af_chain(take_id: str) -> str | None:
+def _stage1_af_chain(take_id: str, row: dict[str, Any] | None = None) -> str | None:
     import os
 
     if os.environ.get("SOSHL_HOUSE_AUDIO_PRESET", "").strip().lower() in (
@@ -28,17 +28,29 @@ def _stage1_af_chain(take_id: str) -> str | None:
     ):
         return None
     mdir = _rnnoise_dir()
+    quiet = None
+    if row:
+        stretches = row.get("quietStretches") or []
+        if stretches and isinstance(stretches[0], (list, tuple)):
+            quiet = stretches[0]
+        elif row.get("quiet"):
+            quiet = row.get("quiet")
+    start, end = (0.15, 1.30)
+    if take_id == "outro":
+        start, end = (0.05, 0.60)
+    if quiet and len(quiet) >= 2:
+        start, end = float(quiet[0]), float(quiet[1])
     if take_id == "outro":
         return (
             f"volume=10dB,highpass=f=80:poles=2,highpass=f=80:poles=2,"
             f"arnndn=m={mdir}/bd.rnnn:mix=1.0,arnndn=m={mdir}/sh.rnnn:mix=0.5,"
-            "asendcmd=c='0.05 afftdn sn start;0.60 afftdn sn stop',"
+            f"asendcmd=c='{start:.2f} afftdn sn start;{end:.2f} afftdn sn stop',"
             "afftdn=nr=8:nf=-55:tn=0:ad=0.5:gs=8"
         )
     return (
         f"volume=8dB,highpass=f=80:poles=2,highpass=f=80:poles=2,"
         f"arnndn=m={mdir}/bd.rnnn:mix=0.8,"
-        "asendcmd=c='0.15 afftdn sn start;1.30 afftdn sn stop',"
+        f"asendcmd=c='{start:.2f} afftdn sn start;{end:.2f} afftdn sn stop',"
         "afftdn=nr=6:nf=-55:tn=0:ad=0.5:gs=8"
     )
 
@@ -82,7 +94,7 @@ def _download_voice_wav(
 
         _download_https_blob(src_url, src_local, token)
     out = work / "audio" / f"{take_id}_48k.wav"
-    stage1 = _stage1_af_chain(take_id)
+    stage1 = _stage1_af_chain(take_id, row)
     cmd = ["ffmpeg", "-y", "-i", str(src_local)]
     if stage1:
         cmd += ["-af", stage1]
@@ -140,7 +152,7 @@ def build_master_audio(
     if not quiet and main_voice and main_voice.get("quiet"):
         quiet = [main_voice["quiet"]]
     if not quiet:
-        quiet = [[0.15, 1.3]]
+        quiet = []
 
     from house_audio_assembly import assemble_from_payload
 

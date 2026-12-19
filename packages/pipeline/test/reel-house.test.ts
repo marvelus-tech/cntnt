@@ -18,10 +18,29 @@ const fixtureRoot = join(
 );
 
 describe("reel house pipeline stubs", () => {
-  it("probes phone HEVC path with rotation metadata", () => {
-    const probe = probeMediaMetadata("clips/HOOK_CLIP.mov");
+  it("probes phone HEVC via ffprobe JSON (not filename guess)", () => {
+    const probe = probeMediaMetadata("clips/HOOK_CLIP.mov", {
+      format: { duration: "30.0" },
+      streams: [
+        {
+          codec_type: "video",
+          codec_name: "hevc",
+          width: 1920,
+          height: 1080,
+          r_frame_rate: "30000/1001",
+          side_data_list: [{ rotation: -90 }],
+        },
+        {
+          codec_type: "audio",
+          codec_name: "aac",
+          sample_rate: "48000",
+          channels: 1,
+        },
+      ],
+    });
     assert.equal(probe.codec, "hevc");
     assert.equal(probe.rotation, -90);
+    assert.equal(probe.probeSource, "ffprobe");
     assert.equal(probe.audioSampleRate, 48_000);
   });
 

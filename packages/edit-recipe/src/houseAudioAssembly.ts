@@ -64,9 +64,7 @@ export function buildHouseVoiceAssemblyPayload(
   const mainVoice = project.sources.voice.find((v) => v.id === "main");
   const quietStretches =
     mainVoice?.quietStretches ??
-    (mainVoice?.quiet
-      ? [mainVoice.quiet]
-      : HOUSE_DEFAULT_QUIET_STRETCHES);
+    (mainVoice?.quiet ? [mainVoice.quiet] : []);
 
   return {
     phrases: buildHouseVoiceAssemblyPhrases(project.phrases),

@@ -19,7 +19,10 @@ import { resolvePrincipal } from "../../_lib/resolvePrincipal.js";
 import {
   extractAudioViaModal,
   hasModalAudioExtract,
+  hasModalMediaProbe,
+  probeMediaViaModal,
 } from "../../_lib/modalClient.js";
+import type { MediaProbeResult } from "@cntnt/pipeline/reel/mediaIngest";
 import { voiceContainerNeedsDecode } from "@cntnt/pipeline/reel/audioExtract";
 
 interface PrepareBody {
@@ -160,6 +163,21 @@ export default async function handler(
         logModalExtract: (message) => {
           console.warn(`[cntnt] Modal extract ${message}`);
         },
+        modalMediaProbe: async ({ inputBytes, inputUrl, filename, logicalPath }) => {
+          if (!hasModalMediaProbe(env)) return undefined;
+          const out = await probeMediaViaModal(
+            inputBytes,
+            filename,
+            logicalPath,
+            env,
+            { inputUrl },
+          );
+          if (!out.ok || !out.probe) return undefined;
+          return {
+            path: logicalPath,
+            ...out.probe,
+          } as MediaProbeResult;
+        },
         modalAudioExtract: async ({ takeId, inputBytes, inputUrl, filename }) => {
           if (!hasModalAudioExtract(env)) {
             console.warn(
@@ -192,7 +210,11 @@ export default async function handler(
               `[cntnt] Modal extract takeId=${takeId} ok wavBytes=${out.wavBytes?.length ?? 0}`,
             );
           }
-          return out.ok ? out.wavBytes : undefined;
+          if (!out.ok || !out.wavBytes) return undefined;
+          return {
+            wavBytes: out.wavBytes,
+            quietStretches: out.quietStretches,
+          };
         },
         env,
         audioReports: parseHouseVoiceAudioReports(body.audioReports),

@@ -63,6 +63,8 @@ image = (
     .add_local_python_source("house_export_captions")
     .add_local_python_source("house_export_media")
     .add_local_python_source("house_export_video")
+    .add_local_python_source("house_media_probe")
+    .add_local_python_source("house_quiet_stretches")
 )
 
 HOUSE_SECTIONS = ("hook", "body", "end")
@@ -110,14 +112,74 @@ def _house_stages6_enabled() -> bool:
     return raw not in ("0", "false", "off")
 
 
-def _house_stage1_filter(take_id: str) -> str | None:
+def _house_stage1_filter(
+    take_id: str, noise_window: tuple[float, float] | None = None
+) -> str | None:
     if _house_audio_preset_v1():
         return None
     bd = Path(RNNOISE_MODELS_DIR) / "bd.rnnn"
     sh = Path(RNNOISE_MODELS_DIR) / "sh.rnnn"
     if not bd.is_file() or not sh.is_file():
         return None
-    return _STAGE1_OUTRO if take_id == "outro" else _STAGE1_MAIN
+    base = _STAGE1_OUTRO if take_id == "outro" else _STAGE1_MAIN
+    if not noise_window:
+        return base
+    start, end = noise_window
+    return base.replace(
+        "asendcmd=c='0.15 afftdn sn start;1.30 afftdn sn stop'",
+        f"asendcmd=c='{start:.2f} afftdn sn start;{end:.2f} afftdn sn stop'",
+    ).replace(
+        "asendcmd=c='0.05 afftdn sn start;0.60 afftdn sn stop'",
+        f"asendcmd=c='{start:.2f} afftdn sn start;{end:.2f} afftdn sn stop'",
+    )
+
+
+def probe_media_impl(
+    job_id: str,
+    input_b64: str,
+    filename: str,
+    logical_path: str = "",
+    input_url: str = "",
+    *,
+    runner: str = "remote",
+) -> dict[str, Any]:
+    import base64
+
+    from house_media_probe import probe_file
+
+    work = Path("/tmp") / f"probe_{job_id}"
+    work.mkdir(parents=True, exist_ok=True)
+    safe = "".join(c for c in filename if c.isalnum() or c in "._-") or "input.bin"
+    input_path = work / safe
+    url = (input_url or "").strip()
+    if url.startswith("https://"):
+        if "blob.vercel-storage.com" not in url:
+            return {
+                "jobId": job_id,
+                "status": "error",
+                "error": "inputUrl host not allowed",
+                "probeRunner": runner,
+            }
+        raw = _download_https_blob(url, timeout_s=90.0)
+        input_path.write_bytes(raw)
+    elif input_b64:
+        input_path.write_bytes(base64.b64decode(input_b64))
+    else:
+        return {
+            "jobId": job_id,
+            "status": "error",
+            "error": "missing inputB64 or inputUrl",
+            "probeRunner": runner,
+        }
+    path = logical_path or filename
+    probe = probe_file(path, input_path)
+    return {
+        "jobId": job_id,
+        "status": "ready",
+        "probe": probe,
+        "ffprobe": probe.get("ffprobe"),
+        "probeRunner": runner,
+    }
 
 
 @app.function(image=image, timeout=60 * 30, cpu=4, memory=8192)
@@ -706,21 +768,65 @@ def extract_audio_48k_impl(
         }
     timing_ms["input"] = int((time.perf_counter() - t_input) * 1000)
 
-    cmd = ["ffmpeg", "-y", "-i", str(input_path)]
-    stage1 = _house_stage1_filter(take_id)
-    if stage1:
-        cmd += ["-af", stage1]
-    cmd += [
-        "-ac",
-        "1",
-        "-ar",
-        "48000",
-        "-c:a",
-        "pcm_s16le",
-        str(output_path),
-    ]
+    plain_path = work / "plain_48k.wav"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-i",
+            str(input_path),
+            "-ac",
+            "1",
+            "-ar",
+            "48000",
+            "-c:a",
+            "pcm_s16le",
+            str(plain_path),
+        ],
+        check=True,
+    )
+    quiet_stretches: list[list[float]] = []
+    noise_window: tuple[float, float] | None = None
+    try:
+        from house_quiet_stretches import (
+            detect_quiet_stretches,
+            load_wav_mono_float,
+            pick_stage1_noise_window,
+        )
+
+        samples, sr = load_wav_mono_float(plain_path)
+        if sr != 48_000:
+            samples = samples  # noqa: F841 — future resample hook
+        stretches = detect_quiet_stretches(samples, 48_000)
+        quiet_stretches = [[a, b] for a, b in stretches]
+        noise_window = pick_stage1_noise_window(stretches, take_id)
+    except Exception:
+        quiet_stretches = []
+        noise_window = None
+
+    stage1 = _house_stage1_filter(take_id, noise_window)
     t_ffmpeg = time.perf_counter()
-    subprocess.run(cmd, check=True)
+    if stage1:
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-y",
+                "-i",
+                str(plain_path),
+                "-af",
+                stage1,
+                "-ac",
+                "1",
+                "-ar",
+                "48000",
+                "-c:a",
+                "pcm_s16le",
+                str(output_path),
+            ],
+            check=True,
+        )
+    else:
+        output_path.write_bytes(plain_path.read_bytes())
     timing_ms["ffmpeg"] = int((time.perf_counter() - t_ffmpeg) * 1000)
 
     t_enc = time.perf_counter()
@@ -732,6 +838,8 @@ def extract_audio_48k_impl(
     meta = {
         "stage1": bool(stage1),
         "takeId": take_id,
+        "quietStretches": quiet_stretches,
+        "noiseProfileWindow": list(noise_window) if noise_window else None,
         "stages23Available": _house_stages23_enabled(),
         "stages45Available": _house_stages45_enabled(),
         "stages6Available": _house_stages6_enabled(),
@@ -922,5 +1030,25 @@ def extract_audio_web(payload: dict) -> dict:
         filename,
         take_id,
         input_url,
+        runner="web",
+    )
+
+
+@app.function(
+    image=image,
+    timeout=60 * 5,
+    cpu=2,
+    memory=2048,
+    min_containers=1,
+)
+@modal.fastapi_endpoint(method="POST")
+def probe_media_web(payload: dict) -> dict:
+    job_id = payload.get("jobId", "probe_unknown")
+    return probe_media_impl(
+        job_id,
+        payload.get("inputB64") or "",
+        payload.get("filename") or "media.bin",
+        payload.get("logicalPath") or payload.get("filename") or "media.bin",
+        payload.get("inputUrl") or "",
         runner="web",
     )

@@ -59,6 +59,7 @@ export {
   HOUSE_PORTRAIT_WIDTH,
   buildHouseShotFfmpegPlans,
   houseH264EncodeArgs,
+  houseFfmpegRotationFilter,
   housePortraitVideoFilterChain,
   type HouseShotFfmpegPlan,
 } from "./houseFfmpegEdl.js";

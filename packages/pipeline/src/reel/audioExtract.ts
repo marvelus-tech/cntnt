@@ -22,6 +22,8 @@ export interface AudioExtractResult {
 }
 
 export interface RunAudioExtractOptions {
+  /** Skip RNNoise stage-1 (plain 48 kHz for quiet-stretch detection). */
+  plainExtract?: boolean;
   /** When false, only return planned status (no ffmpeg attempt). */
   tryFfmpeg?: boolean;
   /** House voice take id (`main`, `outro`, …) for stage-1 RNNoise when preset is v2. */
@@ -59,7 +61,9 @@ export async function runAudioExtract(
     await writeFile(inputPath, inputBytes);
 
     const args = ["-y", "-i", inputPath];
-    const stage1 = await resolveStage1Filter(options);
+    const stage1 = options.plainExtract
+      ? undefined
+      : await resolveStage1Filter(options);
     if (stage1) {
       args.push("-af", stage1);
     }
@@ -88,21 +92,6 @@ export async function runAudioExtract(
   } finally {
     await rm(work, { recursive: true, force: true });
   }
-}
-
-async function resolveStage1Filter(
-  options: RunAudioExtractOptions,
-): Promise<string | undefined> {
-  const preset = resolveHouseAudioPreset(options.houseAudioPresetEnv);
-  if (preset !== "soshl_house_voice_v2") return undefined;
-  const modelsDir =
-    options.rnnoiseModelsDir?.trim() ||
-    process.env.CNTNT_RNNOISE_MODELS_DIR?.trim() ||
-    DEFAULT_RNNOISE_MODELS_DIR;
-  if (!(await houseVoiceStage1Available(modelsDir))) return undefined;
-  const takeId = options.takeId ?? "main";
-  const variant = houseVoiceTakeVariant(takeId);
-  return buildHouseVoiceStage1Filter(variant, modelsDir);
 }
 
 function commandExists(cmd: string): Promise<boolean> {
@@ -147,6 +136,58 @@ function voiceMetaNeedsDecode(mime?: string, filename?: string): boolean {
 }
 
 /** True when Modal/ffmpeg decode is needed before reliable xAI STT (e.g. H.264-in-WebM voiceovers). */
+export async function applyVoiceStage1ToWav(
+  wavBytes: Buffer,
+  options: RunAudioExtractOptions & {
+    noiseProfileWindow?: [number, number];
+  },
+): Promise<Buffer | undefined> {
+  if (!(await commandExists("ffmpeg"))) return undefined;
+  const stage1 = await resolveStage1Filter(options, options.noiseProfileWindow);
+  if (!stage1) return wavBytes;
+  const work = await mkdtemp(join(tmpdir(), "cntnt-stage1-"));
+  try {
+    const inputPath = join(work, "in.wav");
+    const outputPath = join(work, "out_48k.wav");
+    await writeFile(inputPath, wavBytes);
+    await execFile("ffmpeg", [
+      "-y",
+      "-i",
+      inputPath,
+      "-af",
+      stage1,
+      "-ac",
+      "1",
+      "-ar",
+      "48000",
+      "-sample_fmt",
+      "flt",
+      outputPath,
+    ]);
+    return await readFile(outputPath);
+  } catch {
+    return wavBytes;
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
+}
+
+async function resolveStage1Filter(
+  options: RunAudioExtractOptions,
+  noiseProfileWindow?: [number, number],
+): Promise<string | undefined> {
+  const preset = resolveHouseAudioPreset(options.houseAudioPresetEnv);
+  if (preset !== "soshl_house_voice_v2") return undefined;
+  const modelsDir =
+    options.rnnoiseModelsDir?.trim() ||
+    process.env.CNTNT_RNNOISE_MODELS_DIR?.trim() ||
+    DEFAULT_RNNOISE_MODELS_DIR;
+  if (!(await houseVoiceStage1Available(modelsDir))) return undefined;
+  const takeId = options.takeId ?? "main";
+  const variant = houseVoiceTakeVariant(takeId);
+  return buildHouseVoiceStage1Filter(variant, modelsDir, noiseProfileWindow);
+}
+
 export function voiceContainerNeedsDecode(
   bytes: Buffer,
   mime?: string,

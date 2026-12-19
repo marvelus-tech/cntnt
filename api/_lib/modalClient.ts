@@ -86,6 +86,8 @@ export async function mockRenderComplete(
 export interface ModalAudioExtractResult {
   ok: boolean;
   wavBytes?: Buffer;
+  quietStretches?: Array<[number, number]>;
+  noiseProfileWindow?: [number, number];
   error?: string;
 }
 
@@ -104,6 +106,87 @@ export function hasModalAudioExtract(env: NodeJS.ProcessEnv): boolean {
   return Boolean(
     env.MODAL_TOKEN_SECRET?.trim() && resolveModalExtractWebUrl(env),
   );
+}
+
+/** HTTPS endpoint for Modal `probe_media_web`. */
+export function resolveModalProbeWebUrl(env: NodeJS.ProcessEnv): string | undefined {
+  const explicit = env.MODAL_PROBE_WEB_URL?.trim();
+  if (explicit) return explicit;
+  const extract = resolveModalExtractWebUrl(env);
+  if (extract?.includes("extract_audio_web")) {
+    return extract.replace("extract_audio_web", "probe_media_web");
+  }
+  const render = env.MODAL_RENDER_WEB_URL?.trim();
+  if (render?.includes("render_web")) {
+    return render.replace("render_web", "probe_media_web");
+  }
+  return undefined;
+}
+
+export function hasModalMediaProbe(env: NodeJS.ProcessEnv): boolean {
+  return Boolean(
+    env.MODAL_TOKEN_SECRET?.trim() && resolveModalProbeWebUrl(env),
+  );
+}
+
+export interface ModalMediaProbeResult {
+  ok: boolean;
+  probe?: Record<string, unknown>;
+  error?: string;
+}
+
+export async function probeMediaViaModal(
+  inputBytes: Buffer,
+  filename: string,
+  logicalPath: string,
+  env: NodeJS.ProcessEnv,
+  options: ExtractAudioViaModalOptions = {},
+): Promise<ModalMediaProbeResult> {
+  const base = resolveModalProbeWebUrl(env);
+  if (!env.MODAL_TOKEN_SECRET?.trim() || !base) {
+    return { ok: false, error: "Modal probe not configured" };
+  }
+  const inputUrl = options.inputUrl?.trim();
+  const useInputUrl = Boolean(inputUrl?.startsWith("https://") && !inputBytes.length);
+  if (!useInputUrl && !inputBytes.length) {
+    return { ok: false, error: "Modal probe missing input bytes or inputUrl" };
+  }
+  const payload: Record<string, string> = {
+    jobId: `probe_${Date.now()}`,
+    filename,
+    logicalPath,
+  };
+  if (useInputUrl && inputUrl) {
+    payload.inputUrl = inputUrl;
+  } else {
+    payload.inputB64 = inputBytes.toString("base64");
+  }
+  try {
+    const res = await postModalWebJson(base, payload, env, {
+      timeoutMs: resolveModalExtractTimeoutMs(env),
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      return {
+        ok: false,
+        error: `Modal probe HTTP ${res.status}${text ? ` ${text.slice(0, 200)}` : ""}`,
+      };
+    }
+    const body = (await res.json()) as {
+      status?: string;
+      probe?: Record<string, unknown>;
+      error?: string;
+    };
+    if (body.status !== "ready" || !body.probe) {
+      return { ok: false, error: body.error ?? "Modal probe failed" };
+    }
+    return { ok: true, probe: body.probe };
+  } catch (e) {
+    return {
+      ok: false,
+      error: e instanceof Error ? e.message : "Modal probe request failed",
+    };
+  }
 }
 
 const MODAL_MAX_REDIRECTS = 20;
@@ -340,7 +423,13 @@ async function parseModalExtractResponse(
     };
   }
 
-  let body: { status?: string; wavB64?: string; error?: string };
+  let body: {
+    status?: string;
+    wavB64?: string;
+    error?: string;
+    quietStretches?: number[][];
+    noiseProfileWindow?: number[];
+  };
   try {
     body = (await res.json()) as typeof body;
   } catch {
@@ -352,5 +441,34 @@ async function parseModalExtractResponse(
       error: body.error ?? `Modal extract status=${body.status ?? "unknown"}`,
     };
   }
-  return { ok: true, wavBytes: Buffer.from(body.wavB64, "base64") };
+  const quietStretches = parseStretchPairs(body.quietStretches);
+  const noiseProfileWindow = parseStretchPair(body.noiseProfileWindow);
+  return {
+    ok: true,
+    wavBytes: Buffer.from(body.wavB64, "base64"),
+    quietStretches,
+    noiseProfileWindow,
+  };
+}
+
+function parseStretchPairs(raw?: number[][]): Array<[number, number]> | undefined {
+  if (!Array.isArray(raw) || !raw.length) return undefined;
+  const out: Array<[number, number]> = [];
+  for (const row of raw) {
+    if (!Array.isArray(row) || row.length < 2) continue;
+    const a = Number(row[0]);
+    const b = Number(row[1]);
+    if (Number.isFinite(a) && Number.isFinite(b)) out.push([a, b]);
+  }
+  return out.length ? out : undefined;
+}
+
+function parseStretchPair(
+  raw?: number[],
+): [number, number] | undefined {
+  if (!Array.isArray(raw) || raw.length < 2) return undefined;
+  const a = Number(raw[0]);
+  const b = Number(raw[1]);
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return undefined;
+  return [a, b];
 }

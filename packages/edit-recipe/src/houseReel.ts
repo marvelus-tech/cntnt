@@ -52,10 +52,25 @@ export const houseAudioAssemblySchema = z.object({
   notes: z.array(z.string()).max(8).optional(),
 });
 
+export const mediaProbeSchema = z.object({
+  codec: z.string(),
+  width: z.number().optional(),
+  height: z.number().optional(),
+  rotation: z.number().optional(),
+  fps: z.number().optional(),
+  durationSec: z.number().optional(),
+  audioSampleRate: z.number().optional(),
+  audioChannels: z.number().optional(),
+  audioStreamCount: z.number().int().nonnegative().optional(),
+  probeSource: z.enum(["ffprobe", "infer"]).optional(),
+  ffprobe: z.record(z.unknown()).optional(),
+});
+
 export const voiceSourceSchema = z.object({
   id: z.string().min(1),
   file: z.string().min(1),
   gainDb: z.number().optional(),
+  mediaProbe: mediaProbeSchema.optional(),
   quiet: z.tuple([z.number(), z.number()]).optional(),
   /** Quiet source windows on main take for room-tone bed (reference §8.4). */
   quietStretches: z.array(z.tuple([z.number(), z.number()])).optional(),
@@ -70,6 +85,7 @@ export const clipSourceSchema = z.object({
   id: z.string().min(1),
   file: z.string().min(1),
   kind: z.enum(["broll", "screen", "still", "hook"]).default("broll"),
+  mediaProbe: mediaProbeSchema.optional(),
 });
 
 export const phraseKindSchema = z.enum(["hook", "line", "laugh", "outro"]);
