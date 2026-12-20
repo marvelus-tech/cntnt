@@ -89,12 +89,13 @@ describe("inferTranscribeUploadMeta", () => {
 });
 
 describe("buildStubPipelineNotice", () => {
-  it("explains missing xAI key", () => {
+  it("explains missing transcription in plain language", () => {
     const msg = buildStubPipelineNotice({
       stubPipeline: true,
       transcribe: [{ takeId: "main", model: "stub-medium.en", stub: true }],
     });
-    assert.match(msg ?? "", /XAI_API_KEY/);
+    assert.match(msg ?? "", /placeholder words/i);
+    assert.doesNotMatch(msg ?? "", /XAI_API_KEY/);
   });
 
   it("returns null when not stubbed", () => {

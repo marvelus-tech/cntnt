@@ -1,0 +1,194 @@
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.orbs {
+  position: absolute;
+  inset: -35%;
+}
+
+.orb {
+  position: absolute;
+  width: clamp(9rem, 42vw, 16rem);
+  height: clamp(9rem, 42vw, 16rem);
+  border-radius: 50%;
+  filter: blur(95px);
+  opacity: 0.55;
+  animation: orbDrift 28s var(--ease-out-expo) infinite alternate;
+  will-change: transform;
+}
+
+.orb:nth-child(1) {
+  top: 8%;
+  left: 5%;
+  background: #e8e4dc;
+  animation-duration: 32s;
+}
+
+.orb:nth-child(2) {
+  top: 42%;
+  right: 0;
+  background: #d4cfc4;
+  animation-duration: 26s;
+  animation-delay: -6s;
+}
+
+.orb:nth-child(3) {
+  bottom: 5%;
+  left: 28%;
+  background: #f0ebe3;
+  animation-duration: 38s;
+  animation-delay: -12s;
+}
+
+.orb:nth-child(4) {
+  top: 18%;
+  right: 22%;
+  background: #c9c2b6;
+  animation-duration: 22s;
+  animation-delay: -3s;
+}
+
+.orb:nth-child(5) {
+  bottom: 22%;
+  right: 38%;
+  background: #ede8df;
+  animation-duration: 34s;
+  animation-delay: -9s;
+}
+
+.scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    165deg,
+    rgb(250 249 247 / 88%) 0%,
+    rgb(242 240 235 / 92%) 55%,
+    rgb(242 240 235 / 94%) 100%
+  );
+}
+
+.panel {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.65rem;
+  min-width: min(20rem, 88%);
+  max-width: 22rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid rgb(18 17 16 / 10%);
+  border-radius: var(--radius-md);
+  background: rgb(250 249 247 / 94%);
+  box-shadow: var(--shadow-float);
+}
+
+.statusLine {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink);
+  text-align: center;
+  animation: statusFade var(--duration-standard) var(--ease-out-expo);
+}
+
+.progressTrack {
+  height: 4px;
+  border-radius: var(--radius-lg);
+  background: rgb(18 17 16 / 8%);
+  overflow: hidden;
+}
+
+.progressFill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ink);
+  transition: width var(--duration-quick) var(--ease-out-expo);
+}
+
+.progressPulse {
+  display: block;
+  height: 4px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(
+    90deg,
+    rgb(18 17 16 / 12%) 0%,
+    rgb(18 17 16 / 35%) 50%,
+    rgb(18 17 16 / 12%) 100%
+  );
+  background-size: 200% 100%;
+  animation: progressShimmer 1.4s linear infinite;
+}
+
+@keyframes orbDrift {
+  0% {
+    transform: translate(0, 0) scale(1);
+  }
+
+  50% {
+    transform: translate(6%, -4%) scale(1.06);
+  }
+
+  100% {
+    transform: translate(-5%, 7%) scale(0.96);
+  }
+}
+
+@keyframes statusFade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes progressShimmer {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orb {
+    animation: none;
+    filter: blur(72px);
+    opacity: 0.35;
+  }
+
+  .orbs {
+    background: linear-gradient(
+      135deg,
+      #e8e4dc 0%,
+      #f2f0eb 45%,
+      #dedcd8 100%
+    );
+  }
+
+  .statusLine {
+    animation: none;
+  }
+
+  .progressPulse {
+    animation: none;
+    background: rgb(18 17 16 / 20%);
+  }
+}

@@ -1,11 +1,15 @@
 import type { EditRecipe } from "@cntnt/edit-recipe";
-import { buildStubPipelineNotice, type HouseTranscribeStubRow } from "@cntnt/pipeline";
-import { useEffect } from "react";
+import {
+  buildStubPipelineNotice,
+  stubPipelineTechnicalDetail,
+  type HouseTranscribeStubRow,
+} from "@cntnt/pipeline";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { useMediaJob } from "../hooks/useMediaJob";
+import type { MediaJob } from "../hooks/useMediaJob";
+import { posterStyleFromRunId } from "../lib/runPoster";
+import { ReelReviewDrawer } from "./ReelReviewDrawer";
 import { StudioReelPreview } from "./StudioReelPreview";
-import { StudioStepChip } from "./StudioStepChip";
-import type { StepChipStatus } from "./studioStepUtils";
 import styles from "./ReelExportCard.module.css";
 
 /** Studio uses a single export profile; quality tiers are not exposed in the UI. */
@@ -23,75 +27,26 @@ interface ReelExportCardProps {
   reelAnalyzeBlocked?: boolean;
   reelAnalyzeBlockedMessage?: string | null;
   onAnalyzeReel?: () => void;
-  exportStepStatus?: StepChipStatus;
   mediaFiles?: File[];
   previewBlobUrlsByFileName?: Record<string, string>;
-  reelUploadPercent?: number | null;
   showInlinePreview?: boolean;
   onBackToEdit?: () => void;
+  onBackToPreview?: () => void;
+  onMakeAnother?: () => void;
   onRegenerate?: () => void;
   regenerating?: boolean;
   canRegenerate?: boolean;
-}
-
-function ToolbarIconButton({
-  label,
-  onClick,
-  disabled,
-  children,
-}: {
-  label: string;
-  onClick?: () => void;
-  disabled?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      className={styles.iconBtn}
-      onClick={onClick}
-      disabled={disabled}
-      aria-label={label}
-      title={label}
-    >
-      {children}
-    </button>
-  );
-}
-
-function EditIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path
-        d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0 0-3L16.5 4.5a2.1 2.1 0 0 0-3 0L3 15v5h1Z"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinejoin="round"
-      />
-      <path d="m13.5 6.5 4 4" stroke="currentColor" strokeWidth="1.75" />
-    </svg>
-  );
-}
-
-function RegenerateIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path
-        d="M4 4v6h6M20 20v-6h-6"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M20 9.5A8.5 8.5 0 0 0 6.2 6.2L4 10M4 14.5A8.5 8.5 0 0 0 17.8 17.8L20 14"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
+  runId?: string;
+  /** Parent page owns the generating overlay; skip duplicate prepare UI in preview. */
+  pageGenerating?: boolean;
+  job: MediaJob | null;
+  exportError: string | null;
+  exporting: boolean;
+  startExport: (
+    recipe: EditRecipe,
+    options?: { exportTier?: typeof DEFAULT_EXPORT_TIER },
+  ) => Promise<void>;
+  resetExport: () => void;
 }
 
 export function ReelExportCard({
@@ -106,25 +61,32 @@ export function ReelExportCard({
   reelAnalyzeBlocked = false,
   reelAnalyzeBlockedMessage,
   onAnalyzeReel,
-  exportStepStatus = "active",
   mediaFiles = [],
   previewBlobUrlsByFileName,
-  reelUploadPercent = null,
   showInlinePreview = true,
   onBackToEdit,
+  onBackToPreview,
+  onMakeAnother,
   onRegenerate,
   regenerating = false,
   canRegenerate = false,
+  runId,
+  pageGenerating = false,
+  job,
+  exportError,
+  exporting,
+  startExport,
+  resetExport,
 }: ReelExportCardProps) {
-  const { job, error, exporting, statusLabel, startExport } = useMediaJob();
+  const [reviewOpen, setReviewOpen] = useState(false);
 
   useEffect(() => {
-    const notice = buildStubPipelineNotice({
+    const technical = stubPipelineTechnicalDetail({
       stubPipeline: reelStubPipeline,
       transcribe: reelTranscribe,
     });
-    if (notice && import.meta.env.DEV) {
-      console.info("[studio] reel pipeline notice:", notice);
+    if (technical && import.meta.env.DEV) {
+      console.info("[studio] reel pipeline:", technical);
     }
   }, [reelStubPipeline, reelTranscribe]);
 
@@ -132,34 +94,9 @@ export function ReelExportCard({
     return null;
   }
 
-  const headerActions =
-    onBackToEdit || onRegenerate ? (
-      <div className={styles.toolbarActions}>
-        {onBackToEdit ? (
-          <ToolbarIconButton label="Back to edit" onClick={onBackToEdit}>
-            <EditIcon />
-          </ToolbarIconButton>
-        ) : null}
-        {onRegenerate ? (
-          <ToolbarIconButton
-            label={regenerating ? "Regenerating" : "Regenerate"}
-            onClick={() => void onRegenerate()}
-            disabled={!canRegenerate || regenerating}
-          >
-            <RegenerateIcon />
-          </ToolbarIconButton>
-        ) : null}
-      </div>
-    ) : null;
+  const houseProject = recipe?.houseProject;
 
   if (!recipe && canAnalyzeReel) {
-    const prepareLabel =
-      typeof reelUploadPercent === "number"
-        ? `Uploading clips… ${Math.round(reelUploadPercent)}%`
-        : analyzingReel
-          ? "Analyzing your clips…"
-          : "Starting analysis…";
-
     return (
       <section
         className={[styles.card, className].filter(Boolean).join(" ")}
@@ -167,12 +104,14 @@ export function ReelExportCard({
         aria-busy={analyzingReel}
       >
         <header className={styles.toolbar}>
-          <StudioStepChip
-            step={4}
-            label="Export"
-            status={exportStepStatus}
-            mono
-          />
+          <h2 id="reel-analyze-heading" className={styles.toolbarTitle}>
+            Export
+          </h2>
+          {onBackToEdit ? (
+            <button type="button" className={styles.textBtn} onClick={onBackToEdit}>
+              Edit brief
+            </button>
+          ) : null}
         </header>
 
         {showInlinePreview ? (
@@ -181,19 +120,10 @@ export function ReelExportCard({
             mediaFiles={mediaFiles}
             blobUrlsByFileName={previewBlobUrlsByFileName}
             preparingReel={analyzingReel}
-            reelUploadPercent={reelUploadPercent}
+            suppressPrepareOverlay={pageGenerating}
             className={styles.previewFrame}
           />
         ) : null}
-
-        <p
-          id="reel-analyze-heading"
-          className={styles.muted}
-          role="status"
-          aria-live="polite"
-        >
-          {prepareLabel}
-        </p>
 
         {onAnalyzeReel && !analyzingReel ? (
           <div className={styles.actions}>
@@ -220,99 +150,186 @@ export function ReelExportCard({
   const exportBlocked =
     reelAnalyzeBlocked ||
     reelStubPipeline === true ||
-    Boolean(
-      reelTranscribe?.length &&
-        reelTranscribe.every((r) => r.stub),
-    );
+    Boolean(reelTranscribe?.length && reelTranscribe.every((r) => r.stub));
+
+  const exportReady = job?.status === "succeeded" && Boolean(job.outputMp4Url);
+  const poster = posterStyleFromRunId(runId ?? recipe.houseProject?.id ?? "reel");
 
   return (
-    <section
-      className={[styles.card, className].filter(Boolean).join(" ")}
-      aria-labelledby="reel-heading"
-    >
-      <header className={styles.toolbar}>
-        <h2 id="reel-heading" className={styles.toolbarTitle}>
-          <StudioStepChip
-            step={4}
-            label="Export"
-            status={exportStepStatus}
-            mono
-          />
-        </h2>
-        {headerActions}
-        <Link className={styles.advanced} to="/studio/video">
-          Advanced
-        </Link>
-      </header>
+    <>
+      <section
+        className={[styles.card, className].filter(Boolean).join(" ")}
+        aria-labelledby="reel-heading"
+      >
+        <header className={styles.toolbar}>
+          <h2 id="reel-heading" className={styles.toolbarTitle}>
+            Export
+          </h2>
+          <div className={styles.toolbarActions}>
+            {onBackToEdit ? (
+              <button type="button" className={styles.textBtn} onClick={onBackToEdit}>
+                Edit brief
+              </button>
+            ) : null}
+            {onRegenerate ? (
+              <button
+                type="button"
+                className={styles.textBtn}
+                onClick={() => void onRegenerate()}
+                disabled={!canRegenerate || regenerating}
+              >
+                {regenerating ? "Refreshing…" : "Refresh captions"}
+              </button>
+            ) : null}
+          </div>
+        </header>
 
-      {showInlinePreview ? (
-        <StudioReelPreview
-          recipe={recipe}
-          mediaFiles={mediaFiles}
-          blobUrlsByFileName={previewBlobUrlsByFileName}
-          preparingReel={analyzingReel}
-          reelUploadPercent={reelUploadPercent}
-          className={styles.previewFrame}
+        {exportReady ? (
+          <div className={styles.doneCard}>
+            <div
+              className={styles.donePoster}
+              style={{
+                background: poster.background,
+                color: poster.foreground,
+              }}
+              aria-hidden
+            >
+              <span className={styles.donePosterLabel}>Ready</span>
+            </div>
+            <DoneBody className={styles.doneBody}>
+              <p className={styles.doneLead}>Your reel is ready to download.</p>
+              <div className={styles.doneActions}>
+                <a className={styles.exportBtn} href={job!.outputMp4Url}>
+                  Download MP4
+                </a>
+                {onMakeAnother ? (
+                  <button
+                    type="button"
+                    className={styles.secondaryBtn}
+                    onClick={() => {
+                      resetExport();
+                      onMakeAnother();
+                    }}
+                  >
+                    Make another
+                  </button>
+                ) : null}
+                {onBackToPreview ? (
+                  <button
+                    type="button"
+                    className={styles.secondaryBtn}
+                    onClick={onBackToPreview}
+                  >
+                    Back to preview
+                  </button>
+                ) : null}
+              </div>
+            </DoneBody>
+          </div>
+        ) : (
+          <>
+            {showInlinePreview ? (
+              <StudioReelPreview
+                recipe={recipe}
+                mediaFiles={mediaFiles}
+                blobUrlsByFileName={previewBlobUrlsByFileName}
+                preparingReel={analyzingReel}
+                suppressPrepareOverlay={pageGenerating}
+                reelReady={Boolean(houseProject) && !analyzingReel}
+                className={styles.previewFrame}
+              />
+            ) : null}
+
+            <p className={styles.muted}>
+              {hasPreviewFootage
+                ? "Preview timed captions on your clip, then export when timing looks right."
+                : "Preview timed captions. Export renders your full reel with clips and audio."}
+            </p>
+
+            {houseProject ? (
+              <button
+                type="button"
+                className={styles.reviewLink}
+                onClick={() => setReviewOpen(true)}
+              >
+                Tweak captions and cuts
+              </button>
+            ) : null}
+
+            {exportBlocked ? (
+              <p className={styles.error} role="alert">
+                {reelAnalyzeBlockedMessage ??
+                  buildStubPipelineNotice({
+                    stubPipeline: reelStubPipeline,
+                    transcribe: reelTranscribe,
+                  }) ??
+                  "Could not transcribe your voice. Try re-recording or upload again."}
+              </p>
+            ) : null}
+
+            <div className={styles.actions}>
+              <button
+                type="button"
+                className={styles.exportBtn}
+                disabled={
+                  exporting ||
+                  analyzingReel ||
+                  !recipe.houseProject ||
+                  exportBlocked
+                }
+                onClick={() =>
+                  void startExport(recipe, { exportTier: DEFAULT_EXPORT_TIER })
+                }
+                aria-busy={exporting}
+              >
+                {exporting ? "Exporting…" : "Export MP4"}
+              </button>
+            </div>
+
+            {reelTrimNotice && recipe.houseProject ? (
+              <p className={styles.trimNotice} role="status" aria-live="polite">
+                {reelTrimNotice}
+              </p>
+            ) : null}
+
+            {(exportError || job?.error) && (
+              <p className={styles.error} role="alert">
+                {exportError ?? job?.error ?? "Export failed. Try again."}
+              </p>
+            )}
+          </>
+        )}
+
+        {import.meta.env.DEV ? (
+          <details className={styles.devTools}>
+            <summary>Developer</summary>
+            <Link className={styles.advanced} to="/studio/video">
+              Template lab
+            </Link>
+          </details>
+        ) : null}
+      </section>
+
+      {houseProject ? (
+        <ReelReviewDrawer
+          open={reviewOpen}
+          onClose={() => setReviewOpen(false)}
+          project={houseProject}
+          stubPipeline={reelStubPipeline}
+          transcribe={reelTranscribe}
         />
       ) : null}
-
-      <p className={styles.muted}>
-        {hasPreviewFootage
-          ? "Preview your clip with timed captions. Export when you are happy with timing."
-          : "Preview timed captions. Export renders your full reel with clips and audio."}
-      </p>
-
-      {exportBlocked ? (
-        <p className={styles.error} role="alert">
-          {reelAnalyzeBlockedMessage ??
-            buildStubPipelineNotice({
-              stubPipeline: reelStubPipeline,
-              transcribe: reelTranscribe,
-            }) ??
-            "Could not transcribe your voice. Try re-recording or upload again."}
-        </p>
-      ) : null}
-
-      <div className={styles.actions}>
-        <button
-          type="button"
-          className={styles.exportBtn}
-          disabled={
-            exporting ||
-            analyzingReel ||
-            !recipe.houseProject ||
-            exportBlocked
-          }
-          onClick={() =>
-            void startExport(recipe, { exportTier: DEFAULT_EXPORT_TIER })
-          }
-          aria-busy={exporting}
-        >
-          {exporting ? (statusLabel ?? "Exporting…") : "Export"}
-        </button>
-        {exporting && statusLabel ? (
-          <p className={styles.muted} aria-live="polite">
-            {statusLabel}
-          </p>
-        ) : null}
-        {job?.outputMp4Url ? (
-          <a className={styles.download} href={job.outputMp4Url}>
-            Download your video
-          </a>
-        ) : null}
-      </div>
-
-      {reelTrimNotice && recipe.houseProject ? (
-        <p className={styles.trimNotice} role="status" aria-live="polite">
-          {reelTrimNotice}
-        </p>
-      ) : null}
-
-      {(error || job?.error) && (
-        <p className={styles.error} role="alert">
-          {error ?? job?.error ?? "Export failed. Try again."}
-        </p>
-      )}
-    </section>
+    </>
   );
+}
+
+/** Lightweight enter wrapper for motion without pulling a motion library. */
+function DoneBody({
+  className,
+  children,
+}: {
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return <div className={className}>{children}</div>;
 }

@@ -15,9 +15,6 @@ import {
   validateStudioFileAdd,
 } from "../lib/studioSourceFiles";
 import { useVoiceoverRecorder } from "../hooks/useVoiceoverRecorder";
-import { StudioStepChip } from "./StudioStepChip";
-import type { ReelStepState, StudioStep } from "./StudioProgress";
-import { getStepChipStatus } from "./studioStepUtils";
 import chrome from "./studioChrome.module.css";
 import styles from "./StudioComposerCard.module.css";
 import { VoiceoverRecorderPanel } from "./VoiceoverRecorderPanel";
@@ -31,13 +28,11 @@ interface StudioComposerCardProps {
   onAnalyzeReel?: () => void;
   busy: boolean;
   preparingReel?: boolean;
-  reelUploadPercent?: number | null;
+  hidePrepareStatus?: boolean;
   alertMessage?: string | null;
   placeholder?: string;
   onDraftsAction?: () => void;
   hasDraft?: boolean;
-  activeStep: StudioStep;
-  reelState: ReelStepState;
   /** Mobile drafting wizard: show one compose section at a time */
   mobileDraftStep?: 1 | 2;
 }
@@ -184,12 +179,6 @@ function MediaThumbnail({
   );
 }
 
-function previewBadgeLabel(phase: VisualPreviewPhase): string {
-  if (phase === "loading") return "Loading";
-  if (phase === "fallback") return "Attached";
-  return "Ready";
-}
-
 function MediaPreviewCard({
   file,
   busy,
@@ -203,22 +192,16 @@ function MediaPreviewCard({
   const [thumbPhase, setThumbPhase] = useState<VisualPreviewPhase>(
     isImageSource(file) || isVideoSource(file) ? "loading" : "ready",
   );
-  const badge = previewBadgeLabel(thumbPhase);
+  const showBadge = thumbPhase === "loading";
   return (
     <li className={styles.mediaCard} aria-label={`${kind}: ${file.name}`}>
       <div className={styles.mediaCardVisual}>
         <MediaThumbnail file={file} onPhaseChange={setThumbPhase} />
-        <span
-          className={[
-            styles.mediaCardBadge,
-            thumbPhase === "loading" ? styles.mediaCardBadgeLoading : "",
-          ]
-            .filter(Boolean)
-            .join(" ")}
-          title={thumbPhase === "loading" ? "Generating preview" : "Attached for this reel"}
-        >
-          {badge}
-        </span>
+        {showBadge ? (
+          <span className={styles.mediaCardBadge} aria-hidden>
+            <span className={styles.mediaPreviewSpinner} />
+          </span>
+        ) : null}
         <button
           type="button"
           className={styles.mediaCardRemove}
@@ -248,13 +231,11 @@ export function StudioComposerCard({
   onAnalyzeReel,
   busy,
   preparingReel = false,
-  reelUploadPercent = null,
+  hidePrepareStatus = false,
   alertMessage = null,
   placeholder = "Describe the angle, audience, or what to make from your sources.",
   onDraftsAction,
   hasDraft,
-  activeStep,
-  reelState,
   mobileDraftStep,
 }: StudioComposerCardProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -316,33 +297,6 @@ export function StudioComposerCard({
     voiceover.discardTake();
   }
 
-  function onMicClick() {
-    if (busy) return;
-    if (voiceover.phase === "recording") {
-      voiceover.stopRecording();
-      return;
-    }
-    if (
-      voiceover.phase === "idle" ||
-      voiceover.phase === "denied" ||
-      voiceover.phase === "unsupported"
-    ) {
-      void voiceover.startRecording();
-    }
-  }
-
-  const micDisabled =
-    busy ||
-    !voiceover.isSupported ||
-    voiceover.phase === "arming" ||
-    voiceover.phase === "review";
-
-  const micPressed = voiceover.phase === "recording";
-  const micLabel =
-    voiceover.phase === "recording"
-      ? "Stop voiceover recording"
-      : "Record voiceover";
-
   function removeFile(target: File) {
     onFilesChange(files.filter((f) => f !== target));
   }
@@ -357,7 +311,7 @@ export function StudioComposerCard({
     }
     if (files.length > 0 && !docsReady) {
       setStatusHint(
-        "Caption generation needs a text document (.txt, .md, .pdf, or .docx), or add video or audio and use Make reel.",
+        "Caption generation needs a brief document (PDF, Word, or plain text), or add video or audio and use Make reel.",
       );
       return;
     }
@@ -377,17 +331,11 @@ export function StudioComposerCard({
   const submitDisabled = busy || (!docsReady && !canSubmitReel);
   const primaryActionIsReel =
     outputMode === "video" && reelMediaReady && !docsReady && canSubmitReel;
-  const submitCtaLabel = preparingReel
-    ? typeof reelUploadPercent === "number"
-      ? `Uploading ${Math.round(reelUploadPercent)}%…`
-      : "Analyzing…"
+  const submitCtaLabel = preparingReel && !hidePrepareStatus
+    ? "Working…"
     : primaryActionIsReel
       ? "Make reel"
       : "Generate";
-  const reelProgressLabel =
-    typeof reelUploadPercent === "number"
-      ? `Uploading clips… ${Math.round(reelUploadPercent)}%`
-      : "Analyzing your clips…";
 
   function clearAllMedia() {
     onFilesChange([]);
@@ -420,12 +368,7 @@ export function StudioComposerCard({
       >
         <div className={styles.sectionHead}>
           <h2 className={styles.sectionTitle} id={mediaSectionId}>
-            <StudioStepChip
-              step={1}
-              label="Media"
-              status={getStepChipStatus(1, activeStep, reelState)}
-              mono
-            />
+            Media
           </h2>
           {files.length > 0 ? (
             <button
@@ -450,10 +393,7 @@ export function StudioComposerCard({
         ) : null}
 
         {files.length > 0 ? (
-          <div className={styles.mediaAttached} role="status" aria-live="polite">
-            <p className={styles.mediaCount}>
-              {files.length} {files.length === 1 ? "file" : "files"} attached
-            </p>
+          <MediaAttached className={styles.mediaAttached}>
             <ul className={styles.mediaGrid} aria-label="Selected media previews">
               {files.map((file) => (
                 <MediaPreviewCard
@@ -464,7 +404,7 @@ export function StudioComposerCard({
                 />
               ))}
             </ul>
-          </div>
+          </MediaAttached>
         ) : null}
 
         <ComposerDropZone
@@ -494,12 +434,7 @@ export function StudioComposerCard({
         aria-labelledby={briefLabelId}
       >
         <label className={styles.sectionTitle} id={briefLabelId} htmlFor={briefFieldId}>
-          <StudioStepChip
-            step={2}
-            label="Brief"
-            status={getStepChipStatus(2, activeStep, reelState)}
-            mono
-          />
+          Brief
         </label>
         <textarea
           id={briefFieldId}
@@ -524,7 +459,7 @@ export function StudioComposerCard({
           <p className={styles.inlineHint} role="status">
             {outputMode === "video"
               ? "Add a text document to generate a caption, or use Make reel for uploads only."
-              : "Add a text document (.txt, .md, .pdf, or .docx) to generate a caption."}
+              : "Add a brief document (PDF, Word, or plain text) to generate a caption."}
           </p>
         ) : null}
 
@@ -543,22 +478,7 @@ export function StudioComposerCard({
           .filter(Boolean)
           .join(" ")}
       >
-        <div className={styles.toolbarRight}>
-          <button
-            type="button"
-            className={
-              micPressed
-                ? `${styles.micBtn} ${styles.micBtnActive}`
-                : styles.micBtn
-            }
-            disabled={micDisabled}
-            aria-label={micLabel}
-            aria-pressed={micPressed}
-            title={voiceover.isSupported ? micLabel : voiceover.unsupportedReason ?? undefined}
-            onClick={onMicClick}
-          >
-            <MicIcon />
-          </button>
+        <section className={styles.toolbarRight}>
           <button
             type="button"
             className={`${styles.submitBtn} ${styles.submitBtnPrimary}`}
@@ -569,23 +489,10 @@ export function StudioComposerCard({
           >
             <span className={styles.submitLabel}>{submitCtaLabel}</span>
           </button>
-        </div>
+        </section>
         {alertMessage ? (
           <p className={styles.mediaAlert} role="alert" aria-live="assertive">
             {alertMessage}
-          </p>
-        ) : null}
-        {preparingReel ? (
-          <p className={styles.reelProgress} role="status" aria-live="polite">
-            {reelProgressLabel}
-            {typeof reelUploadPercent === "number" ? (
-              <progress
-                className={styles.reelProgressBar}
-                max={100}
-                value={Math.round(reelUploadPercent)}
-                aria-label="Upload progress"
-              />
-            ) : null}
           </p>
         ) : null}
       </div>
@@ -838,20 +745,12 @@ function DocumentTypeIcon() {
   );
 }
 
-function MicIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path
-        d="M12 14a3 3 0 003-3V6a3 3 0 10-6 0v5a3 3 0 003 3z"
-        stroke="currentColor"
-        strokeWidth="1.5"
-      />
-      <path
-        d="M19 11a7 7 0 01-14 0M12 18v3"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
+function MediaAttached({
+  className,
+  children,
+}: {
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return <div className={className}>{children}</div>;
 }

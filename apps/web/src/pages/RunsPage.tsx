@@ -240,33 +240,24 @@ export function RunsPage() {
           <li>
             <Link className={styles.startCard} to="/generate">
               <span className={styles.startIcon} data-tone="ink" aria-hidden>
-                +
+                <StartStudioIcon />
               </span>
               <span className={styles.startCopy}>
-                <span className={styles.startLabel}>Social video</span>
-                <span className={styles.startHint}>Brief, sources, and export</span>
+                <span className={styles.startLabel}>Studio</span>
+                <span className={styles.startHint}>
+                  Reels, captions, and export in one flow
+                </span>
               </span>
             </Link>
           </li>
           <li>
             <Link className={styles.startCard} to="/studio/video">
               <span className={styles.startIcon} data-tone="coral" aria-hidden>
-                ▶
+                <StartLabIcon />
               </span>
               <span className={styles.startCopy}>
-                <span className={styles.startLabel}>Video studio</span>
-                <span className={styles.startHint}>Preview and tweak a reel</span>
-              </span>
-            </Link>
-          </li>
-          <li>
-            <Link className={styles.startCard} to="/generate">
-              <span className={styles.startIcon} data-tone="violet" aria-hidden>
-                ✎
-              </span>
-              <span className={styles.startCopy}>
-                <span className={styles.startLabel}>Caption only</span>
-                <span className={styles.startHint}>Fast copy from your docs</span>
+                <span className={styles.startLabel}>Template lab</span>
+                <span className={styles.startHint}>Advanced layout experiments</span>
               </span>
             </Link>
           </li>
@@ -350,9 +341,9 @@ export function RunsPage() {
         </ul>
       </section>
 
-      {keysPanelReady ? (
+      {import.meta.env.DEV || keysPanelReady ? (
         <details className={styles.keys}>
-          <summary className={styles.keysSummary}>Agent API keys</summary>
+          <summary className={styles.keysSummary}>Developer: agent API keys</summary>
           <p className={styles.muted}>
             Bearer keys for POST /api/generate. Platform holds model keys; your{" "}
             {PRODUCT_DISPLAY_NAME} keys begin with soshl_ or cntnt_.
@@ -390,5 +381,47 @@ export function RunsPage() {
         </details>
       ) : null}
     </section>
+  );
+}
+
+function StartStudioIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <rect
+        x="4"
+        y="5"
+        width="16"
+        height="14"
+        rx="2"
+        stroke="currentColor"
+        strokeWidth="1.5"
+      />
+      <path
+        d="M9 14l2.5 2.5L16 11"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function StartLabIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path
+        d="M9 4h6l1 4H8l1-4Z"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M8 8h8l-2 13H10L8 8Z"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
