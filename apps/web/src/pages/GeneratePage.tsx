@@ -15,7 +15,6 @@ import { ResultsSourcesSummary } from "../components/ResultsSourcesSummary";
 import { StudioExportLocked } from "../components/StudioExportLocked";
 import {
   StudioProgress,
-  type ReelStepState,
   type StudioStep,
 } from "../components/StudioProgress";
 import { StudioCanvas } from "../components/StudioCanvas";
@@ -52,18 +51,6 @@ const BRIEF_EXAMPLES = [
 const MAX_CAPTION_VARIANTS = 3;
 
 type StudioPhase = "drafting" | "results";
-
-function computeActiveStep(
-  files: File[],
-  brief: string,
-  busy: boolean,
-  result: GenerateResult | null,
-): StudioStep {
-  if (result?.recipe) return 4;
-  if (busy || result) return 3;
-  if (brief.trim() || files.length > 0) return 2;
-  return 1;
-}
 
 export function GeneratePage() {
   const { coachVisible, dismiss: dismissCoach } = useStudioCoach();
@@ -116,8 +103,6 @@ export function GeneratePage() {
     return pack;
   }, [stylePack]);
 
-  const activeStep = computeActiveStep(files, brief, busy, result);
-  const reelState: ReelStepState = result?.recipe ? "available" : "locked";
   const outputMode = useMemo(() => inferComposerOutputMode(files), [files]);
   const reelMediaReady = outputMode === "video" && hasReelMediaSources(files);
 

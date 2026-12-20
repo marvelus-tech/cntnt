@@ -25,7 +25,6 @@ interface StudioReelPreviewProps {
   mediaFiles: File[];
   blobUrlsByFileName?: Record<string, string>;
   preparingReel?: boolean;
-  reelUploadPercent?: number | null;
   /** Hide inline aurora when the page-level generating backdrop is active. */
   suppressPrepareOverlay?: boolean;
   /** Fade and scale the player when the reel is ready. */
@@ -38,7 +37,6 @@ export function StudioReelPreview({
   mediaFiles,
   blobUrlsByFileName,
   preparingReel = false,
-  reelUploadPercent = null,
   suppressPrepareOverlay = false,
   reelReady = false,
   className,

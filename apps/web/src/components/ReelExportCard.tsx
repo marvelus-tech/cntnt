@@ -120,7 +120,6 @@ export function ReelExportCard({
             mediaFiles={mediaFiles}
             blobUrlsByFileName={previewBlobUrlsByFileName}
             preparingReel={analyzingReel}
-            reelUploadPercent={null}
             suppressPrepareOverlay={pageGenerating}
             className={styles.previewFrame}
           />
@@ -235,7 +234,6 @@ export function ReelExportCard({
                 mediaFiles={mediaFiles}
                 blobUrlsByFileName={previewBlobUrlsByFileName}
                 preparingReel={analyzingReel}
-                reelUploadPercent={null}
                 suppressPrepareOverlay={pageGenerating}
                 reelReady={Boolean(houseProject) && !analyzingReel}
                 className={styles.previewFrame}
