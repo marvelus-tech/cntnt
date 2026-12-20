@@ -13,6 +13,8 @@ modal deploy modal_app.py
 
 After deploy, set `MODAL_RENDER_WEB_URL` on Vercel to the `render_web` endpoint URL from Modal.
 
+The same deploy exposes `preview_clip_web` (H.264 browser preview proxy for HEVC `.mov` sources). Redeploy this app after any `modal_app.py` change.
+
 On the Modal app, create secrets matching Vercel Blob:
 
 - `BLOB_READ_WRITE_TOKEN` (same token as Vercel)
