@@ -883,7 +883,7 @@ def extract_audio_48k_impl(
     timeout=60 * 10,
     cpu=2,
     memory=4096,
-    min_containers=1,
+    min_containers=0,
 )
 def extract_audio_48k(
     job_id: str,
@@ -1032,7 +1032,7 @@ def render_web(payload: dict) -> dict:
     timeout=60 * 10,
     cpu=2,
     memory=4096,
-    min_containers=1,
+    min_containers=0,
 )
 @modal.fastapi_endpoint(method="POST")
 def extract_audio_web(payload: dict) -> dict:
@@ -1041,7 +1041,7 @@ def extract_audio_web(payload: dict) -> dict:
     input_url = payload.get("inputUrl") or ""
     filename = payload.get("filename") or "voice.m4a"
     take_id = payload.get("takeId") or "main"
-    # Run ffmpeg in this container (warm min_containers=1) — avoid a second cold .remote() hop.
+    # Run ffmpeg in this container (min_containers=0; scale to zero when idle).
     return extract_audio_48k_impl(
         job_id,
         input_b64,
@@ -1057,7 +1057,7 @@ def extract_audio_web(payload: dict) -> dict:
     timeout=60 * 5,
     cpu=2,
     memory=2048,
-    min_containers=1,
+    min_containers=0,
 )
 @modal.fastapi_endpoint(method="POST")
 def probe_media_web(payload: dict) -> dict:
