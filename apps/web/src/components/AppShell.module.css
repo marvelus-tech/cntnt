@@ -154,7 +154,6 @@ button.linkHome {
   font-size: clamp(1.15rem, 2.5vw, 1.35rem);
   font-weight: 800;
   letter-spacing: -0.03em;
-  text-transform: lowercase;
   text-decoration: none;
   color: var(--ink);
 }
