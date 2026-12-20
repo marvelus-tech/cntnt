@@ -191,6 +191,97 @@ export function HomePage() {
     });
   }, [location.pathname, location.hash]);
 
+  const phoneMock = (
+    <div className={styles.heroPhoneScene}>
+      <div className={styles.phoneFrame}>
+        <div className={styles.phoneScreen} aria-hidden="true">
+          {heroSrc ? (
+            <img
+              className={styles.heroPhoneScreenPhoto}
+              src={heroSrc}
+              alt=""
+              width={1280}
+              height={720}
+              decoding="async"
+            />
+          ) : (
+            <div className={styles.heroPhoneScreenPlaceholder} />
+          )}
+        </div>
+        <div className={styles.phoneInner}>
+          <div className={styles.phoneTopBar}>
+            {phoneBeat.liveRecording ? (
+              <>
+                <span
+                  className={`${styles.recordingDot} ${
+                    prefersReducedMotion ? "" : styles.recordingDotLive
+                  }`}
+                />
+                <span
+                  className={`${styles.recordingLabel} ${
+                    prefersReducedMotion ? "" : styles.recordingLabelShimmer
+                  }`}
+                >
+                  {phoneBeat.topLabel}
+                </span>
+                <span className={styles.recordingTime}>
+                  {formatRecordingTime(recordingSeconds)}
+                </span>
+              </>
+            ) : (
+              <>
+                <span className={styles.statusDot} />
+                <span className={styles.statusLabel}>{phoneBeat.topLabel}</span>
+              </>
+            )}
+          </div>
+          <p key={`center-${phoneBeat.id}`} className={styles.phoneCreatorName}>
+            {phoneBeat.centerLabel}
+          </p>
+          <div className={styles.phoneTimeline}>
+            {PHONE_BEATS.map((beat, segmentIndex) => {
+              let segmentClass = styles.timelineClipMuted;
+              if (segmentIndex < phoneBeatIndex) {
+                segmentClass = styles.timelineClip;
+              } else if (segmentIndex === phoneBeatIndex) {
+                segmentClass = prefersReducedMotion
+                  ? styles.timelineClip
+                  : styles.timelineClipActive;
+              }
+              return (
+                <span
+                  key={beat.id}
+                  className={segmentClass}
+                  style={
+                    segmentIndex === phoneBeatIndex && !prefersReducedMotion
+                      ? ({ "--beat-ms": `${PHONE_BEAT_MS}ms` } as CSSProperties)
+                      : undefined
+                  }
+                />
+              );
+            })}
+          </div>
+          <div
+            key={`glass-${phoneBeat.id}`}
+            className={`${styles.phoneGlass} ${
+              prefersReducedMotion ? "" : styles.phoneGlassEnter
+            }`}
+          >
+            <p className={styles.glassKicker}>{phoneBeat.kicker}</p>
+            <p className={styles.glassTitle}>{phoneBeat.title}</p>
+            <p className={styles.glassMeta}>{phoneBeat.meta}</p>
+          </div>
+        </div>
+      </div>
+      <p className={styles.heroMicroPill} aria-hidden="true">
+        <span className={styles.heroMicroDot} />
+        Preview
+        <span className={styles.heroMicroSep} />
+        Export reel
+      </p>
+    </div>
+  );
+
   return (
     <>
       <section
@@ -198,31 +289,37 @@ export function HomePage() {
         data-hero={heroVariant ?? undefined}
         aria-labelledby="home-headline"
       >
-        <div className={styles.heroBackdrop}>
-          {heroSrc ? (
-            <img
-              className={styles.heroPhoto}
-              src={heroSrc}
-              alt="Creator filming a short video on her phone against a vivid blue sky"
-              width={1280}
-              height={720}
-              fetchPriority="high"
-              decoding="async"
-            />
-          ) : (
-            <div className={styles.heroPhotoPlaceholder} />
-          )}
-          <div className={styles.heroScrim} aria-hidden="true" />
-        </div>
+        <div className={styles.heroCanvas}>
+          <p className={styles.heroBadge}>Auto captions for short-form reels</p>
 
-        <div className={styles.heroInner}>
-          <div className={styles.heroCopy}>
-            <h1 id="home-headline" className={styles.heroTitle}>
-              Drop your media. Get a postable social video.
+          <div className={styles.heroHeadlineRow}>
+            <h1 id="home-headline" className={styles.heroSplitTitle}>
+              <span className={styles.heroSplitLeft}>Clips in.</span>
+              <span className={styles.heroSplitRight}>Reel out.</span>
             </h1>
+
+            <div className={styles.heroPhonePortal} aria-hidden="true">
+              {phoneMock}
+            </div>
+
+            <aside className={styles.heroFloatLeft} aria-label="Caption workflow">
+              <p className={styles.heroFloatText}>
+                Captions on your timeline, matched to your voice and brief.
+              </p>
+            </aside>
+
+            <aside className={styles.heroFloatRight} aria-label="Reel export">
+              <p className={styles.heroFloatText}>
+                Preview in place, then export MP4 for Instagram Reels.
+              </p>
+            </aside>
+          </div>
+
+          <div className={styles.heroLower}>
             <p className={styles.heroLead}>
-              Bring clips, stills, voiceover, or soundtrack, plus a short brief.
-              {PRODUCT_DISPLAY_NAME} edits and captions a reel you can preview and export.
+              Bring clips, stills, voiceover, or soundtrack with a short brief.
+              {` ${PRODUCT_DISPLAY_NAME} `}
+              edits, captions, and exports a reel you can post.
             </p>
             <div className={styles.heroActions}>
               <Link className={styles.heroCta} to="/generate">
@@ -230,115 +327,7 @@ export function HomePage() {
               </Link>
             </div>
           </div>
-
-          <div className={styles.heroStage} aria-hidden="true">
-            <div className={styles.heroPhoneScene}>
-              <div className={styles.phoneFrame}>
-                <div className={styles.phoneScreen} aria-hidden="true">
-                  {heroSrc ? (
-                    <img
-                      className={styles.heroPhoneScreenPhoto}
-                      src={heroSrc}
-                      alt=""
-                      width={1280}
-                      height={720}
-                      decoding="async"
-                    />
-                  ) : (
-                    <div className={styles.heroPhoneScreenPlaceholder} />
-                  )}
-                </div>
-                <div className={styles.phoneInner}>
-                  <div className={styles.phoneTopBar}>
-                  {phoneBeat.liveRecording ? (
-                    <>
-                      <span
-                        className={`${styles.recordingDot} ${
-                          prefersReducedMotion ? "" : styles.recordingDotLive
-                        }`}
-                      />
-                      <span
-                        className={`${styles.recordingLabel} ${
-                          prefersReducedMotion ? "" : styles.recordingLabelShimmer
-                        }`}
-                      >
-                        {phoneBeat.topLabel}
-                      </span>
-                      <span className={styles.recordingTime}>
-                        {formatRecordingTime(recordingSeconds)}
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <span className={styles.statusDot} />
-                      <span className={styles.statusLabel}>{phoneBeat.topLabel}</span>
-                    </>
-                  )}
-                </div>
-                <p
-                  key={`center-${phoneBeat.id}`}
-                  className={styles.phoneCreatorName}
-                >
-                  {phoneBeat.centerLabel}
-                </p>
-                <div className={styles.phoneTimeline}>
-                  {PHONE_BEATS.map((beat, segmentIndex) => {
-                    let segmentClass = styles.timelineClipMuted;
-                    if (segmentIndex < phoneBeatIndex) {
-                      segmentClass = styles.timelineClip;
-                    } else if (segmentIndex === phoneBeatIndex) {
-                      segmentClass = prefersReducedMotion
-                        ? styles.timelineClip
-                        : styles.timelineClipActive;
-                    }
-                    return (
-                      <span
-                        key={beat.id}
-                        className={segmentClass}
-                        style={
-                          segmentIndex === phoneBeatIndex && !prefersReducedMotion
-                            ? ({ "--beat-ms": `${PHONE_BEAT_MS}ms` } as CSSProperties)
-                            : undefined
-                        }
-                      />
-                    );
-                  })}
-                </div>
-                <div
-                  key={`glass-${phoneBeat.id}`}
-                  className={`${styles.phoneGlass} ${
-                    prefersReducedMotion ? "" : styles.phoneGlassEnter
-                  }`}
-                >
-                  <p className={styles.glassKicker}>{phoneBeat.kicker}</p>
-                  <p className={styles.glassTitle}>{phoneBeat.title}</p>
-                  <p className={styles.glassMeta}>{phoneBeat.meta}</p>
-                </div>
-                </div>
-              </div>
-            </div>
-          </div>
         </div>
-
-        <footer className={styles.heroFoot}>
-          <div className={styles.heroProof}>
-            <div className={styles.proofRow}>
-              <span className={styles.stars} aria-hidden="true">
-                ★★★★★
-              </span>
-              <span className={styles.proofLine}>5.0 · Product Hunt</span>
-            </div>
-            <div className={styles.proofRow}>
-              <span className={styles.stars} aria-hidden="true">
-                ★★★★★
-              </span>
-              <span className={styles.proofLine}>4.9 · Early access</span>
-            </div>
-          </div>
-          <p className={styles.heroSocial}>
-            10k+ creators ship Reels weekly with {PRODUCT_DISPLAY_NAME}
-          </p>
-        </footer>
       </section>
 
       <section

@@ -23,14 +23,14 @@
 }
 
 .rootHome .trigger {
-  border-color: rgb(255 255 255 / 35%);
-  background: rgb(255 255 255 / 12%);
-  box-shadow: 0 1px 10px rgb(0 20 80 / 20%);
+  border-color: var(--border);
+  background: var(--bg-elevated);
+  box-shadow: none;
 }
 
 .rootHome .trigger:hover {
-  border-color: rgb(255 255 255 / 55%);
-  background: rgb(255 255 255 / 18%);
+  border-color: rgb(18 17 16 / 22%);
+  background: var(--bg-elevated);
 }
 
 .avatar {
@@ -61,13 +61,11 @@
 }
 
 .rootHome .identityLabel {
-  color: #fff;
-  text-shadow: 0 1px 8px rgb(0 20 80 / 25%);
+  color: var(--ink);
 }
 
 .rootHome .avatar {
-  color: #fff;
-  text-shadow: 0 1px 6px rgb(0 20 80 / 35%);
+  color: var(--ink);
 }
 
 .menu {
