@@ -42,8 +42,8 @@ function housePrepareFailureMessage(
   const timedOut = status === 502 || status === 504;
   if (timedOut) {
     return persistOnly
-      ? "Save timed out — try again."
-      : "Analysis timed out — try again.";
+      ? "Save timed out. Try again."
+      : "Analysis timed out. Try again.";
   }
   if (status >= 500) {
     return persistOnly ? "Save failed. Try again." : "Analysis failed. Try again.";
