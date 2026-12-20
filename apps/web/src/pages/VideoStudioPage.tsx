@@ -115,20 +115,24 @@ export function VideoStudioPage() {
           )}
         </div>
 
-        {job && (
+        {job ? (
           <div className={styles.jobCard}>
-            <p>
-              Job <code>{job.id}</code> · {job.status}
-            </p>
             {job.outputMp4Url ? (
-              <a className={styles.download} href={job.outputMp4Url}>
-                Download your video
-              </a>
+              <>
+                <p>Your export is ready.</p>
+                <a className={styles.download} href={job.outputMp4Url}>
+                  Download MP4
+                </a>
+              </>
+            ) : job.status === "failed" ? (
+              <p className={styles.error} role="alert">
+                Export did not finish. Try again from the controls above.
+              </p>
             ) : (
               <p className={styles.sub}>Usually 1 to 3 min while exporting.</p>
             )}
           </div>
-        )}
+        ) : null}
       </div>
     </StudioCanvas>
   );

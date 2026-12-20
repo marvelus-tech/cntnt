@@ -46,9 +46,7 @@ function housePrepareFailureMessage(
       : "Analysis timed out — try again.";
   }
   if (status >= 500) {
-    return persistOnly
-      ? `Save failed (${status}). Try again.`
-      : `Analysis failed (${status}). Try again.`;
+    return persistOnly ? "Save failed. Try again." : "Analysis failed. Try again.";
   }
   return persistOnly
     ? "Could not save reel edits"

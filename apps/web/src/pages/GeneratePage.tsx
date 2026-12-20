@@ -9,14 +9,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { CaptionStack } from "../components/CaptionStack";
 import { DropboxConnect } from "../components/DropboxConnect";
+import { GeneratingBackdrop } from "../components/GeneratingBackdrop";
 import { ReelExportCard } from "../components/ReelExportCard";
+import { ResultsSourcesSummary } from "../components/ResultsSourcesSummary";
 import { StudioExportLocked } from "../components/StudioExportLocked";
 import {
   StudioProgress,
   type ReelStepState,
   type StudioStep,
 } from "../components/StudioProgress";
-import { getStepChipStatus } from "../components/studioStepUtils";
 import { StudioCanvas } from "../components/StudioCanvas";
 import { StudioCoachMark } from "../components/StudioCoachMark";
 import { useStudioCoach } from "../hooks/useStudioCoach";
@@ -38,6 +39,8 @@ import {
   loadStudioDraft,
   saveStudioDraft,
 } from "../lib/studioDraft";
+import { useMediaJob } from "../hooks/useMediaJob";
+import { resolveGeneratingStatus } from "../lib/generatingStatus";
 import styles from "./GeneratePage.module.css";
 
 const BRIEF_EXAMPLES = [
@@ -78,6 +81,7 @@ export function GeneratePage() {
   const [stylePack, setStylePack] = useState<StylePack | null>(null);
   const [studioPhase, setStudioPhase] = useState<StudioPhase>("drafting");
   const [mobileStep, setMobileStep] = useState<StudioStep>(1);
+  const [draftMobileStep, setDraftMobileStep] = useState<1 | 2>(1);
   const [exampleIdx, setExampleIdx] = useState(0);
   const [draftBanner, setDraftBanner] = useState<{
     savedAt: string;
@@ -102,6 +106,7 @@ export function GeneratePage() {
   const copyFocusRef = useRef<(() => void) | null>(null);
   const runLoadedRef = useRef(false);
   const reelAnalyzeKickoffRef = useRef<string | null>(null);
+  const mediaJob = useMediaJob();
 
   const loadStylePack = useCallback(async () => {
     if (stylePack) return stylePack;
@@ -290,7 +295,9 @@ export function GeneratePage() {
       try {
         const pack = await loadStylePack();
         if (!hasDocumentSources(files)) {
-          throw new Error("Add at least one text document (.txt, .md, .pdf, or .docx)");
+          throw new Error(
+            "Add at least one brief document (PDF, Word, or plain text).",
+          );
         }
         const out = await generateViaApi(files, brief, pack);
         setResult(out);
@@ -339,6 +346,7 @@ export function GeneratePage() {
   function backToEdit() {
     setStudioPhase("drafting");
     setMobileStep(1);
+    setDraftMobileStep(1);
     const next = new URLSearchParams(searchParams);
     next.delete("step");
     setSearchParams(next, { replace: true });
@@ -432,6 +440,37 @@ export function GeneratePage() {
     showReelExportCard && !previewInCaptionStack,
   );
 
+  const generating = resolveGeneratingStatus({
+    busy,
+    regenerating,
+    preparingReel,
+    exporting: mediaJob.exporting,
+    reelUploadPercent,
+    exportStatusLabel: mediaJob.statusLabel,
+  });
+
+  const pageGenerating = generating.active && inResults;
+
+  function makeAnother() {
+    mediaJob.reset();
+    setResult(null);
+    setCaptionVariants([]);
+    setVariantIndex(0);
+    setReelPreviewBlobUrls({});
+    setReelStubPipeline(undefined);
+    setReelTranscribe(undefined);
+    setReelTrimNotice(null);
+    setReelAnalyzeBlockedMessage(null);
+    setStudioPhase("drafting");
+    setDraftMobileStep(1);
+    setMobileStep(1);
+    reelAnalyzeKickoffRef.current = null;
+    const next = new URLSearchParams(searchParams);
+    next.delete("step");
+    next.delete("jobId");
+    setSearchParams(next, { replace: true });
+  }
+
   const reelAnalyzeFilesKey = useMemo(
     () =>
       files
@@ -473,11 +512,8 @@ export function GeneratePage() {
               role="status"
               aria-live="polite"
             >
-              <span className={styles.draftIcon} aria-hidden>
-                ↺
-              </span>
               <p className={styles.draftText}>
-                Saved draft ·{" "}
+                Draft saved ·{" "}
                 {new Date(draftBanner.savedAt).toLocaleString("en-AU", {
                   dateStyle: "medium",
                   timeStyle: "short",
@@ -513,6 +549,20 @@ export function GeneratePage() {
           )}
         </header>
 
+        {!inResults ? (
+          <div className={styles.mobileWorkflowNav}>
+            <StudioProgress
+              mode="drafting"
+              mobileStep={draftMobileStep as StudioStep}
+              onMobileStepChange={(step) => {
+                if (step === 1 || step === 2) setDraftMobileStep(step);
+              }}
+              canAdvanceFromStep1={files.length > 0}
+              canAdvanceFromPreview={false}
+            />
+          </div>
+        ) : null}
+
         {inResults ? (
           <div className={styles.mobileWorkflowNav}>
             <StudioProgress
@@ -538,33 +588,55 @@ export function GeneratePage() {
             .join(" ")}
         >
           <section
-            className={`${styles.panelCompose} ${styles.columnSources} ${inResults ? styles.composeHidden : ""}`}
-            aria-hidden={inResults}
+            className={`${styles.panelCompose} ${styles.columnSources}`}
+            aria-labelledby="sources-heading"
           >
             <h2 id="sources-heading" className="sr-only">
               Sources
             </h2>
-            <StudioComposerCard
-              files={files}
-              onFilesChange={setFiles}
-              brief={brief}
-              onBriefChange={setBrief}
-              onSubmit={() => void onGenerate()}
-              onAnalyzeReel={() => void runAnalyzeReel()}
-              busy={busy || regenerating || preparingReel}
-              preparingReel={preparingReel}
-              reelUploadPercent={reelUploadPercent}
-              alertMessage={studioPhase === "drafting" ? error : null}
-              placeholder={`e.g. ${BRIEF_EXAMPLES[exampleIdx]}`}
-              hasDraft={Boolean(draftBanner)}
-              onDraftsAction={resumeDraft}
-              activeStep={activeStep}
-              reelState={reelState}
-            />
-            <DropboxConnect
-              onImport={mergeFiles}
-              disabled={busy || regenerating}
-            />
+            <div className={styles.sourcesSwap}>
+              <div
+                className={[
+                  styles.sourcesLayer,
+                  inResults ? styles.sourcesLayerHidden : styles.sourcesLayerVisible,
+                ].join(" ")}
+                aria-hidden={inResults}
+              >
+                <StudioComposerCard
+                  files={files}
+                  onFilesChange={setFiles}
+                  brief={brief}
+                  onBriefChange={setBrief}
+                  onSubmit={() => void onGenerate()}
+                  onAnalyzeReel={() => void runAnalyzeReel()}
+                  busy={busy || regenerating || preparingReel || mediaJob.exporting}
+                  preparingReel={preparingReel}
+                  hidePrepareStatus={pageGenerating}
+                  alertMessage={studioPhase === "drafting" ? error : null}
+                  placeholder={`e.g. ${BRIEF_EXAMPLES[exampleIdx]}`}
+                  hasDraft={Boolean(draftBanner)}
+                  onDraftsAction={resumeDraft}
+                  mobileDraftStep={draftMobileStep}
+                />
+                <DropboxConnect
+                  onImport={mergeFiles}
+                  disabled={busy || regenerating}
+                />
+              </div>
+              <div
+                className={[
+                  styles.sourcesLayer,
+                  inResults ? styles.sourcesLayerVisible : styles.sourcesLayerHidden,
+                ].join(" ")}
+                aria-hidden={!inResults}
+              >
+                <ResultsSourcesSummary
+                  brief={brief}
+                  fileCount={files.length}
+                  onEdit={backToEdit}
+                />
+              </div>
+            </div>
           </section>
 
           {inResults ? (
@@ -576,8 +648,13 @@ export function GeneratePage() {
                 Your reel
               </h2>
               <div
-                className={`${styles.previewBody} ${styles.previewBodyResults}`}
+                className={`${styles.previewBody} ${styles.previewBodyResults} ${styles.previewShell}`}
               >
+                <GeneratingBackdrop
+                  active={pageGenerating}
+                  statusLine={generating.statusLine}
+                  uploadPercent={generating.uploadPercent}
+                />
                 <div className={styles.previewMain}>
                   <CaptionStack
                     busy={busy}
@@ -593,7 +670,7 @@ export function GeneratePage() {
                     compact
                     hideRegenerate
                     preparingReel={preparingReel}
-                    reelUploadPercent={reelUploadPercent}
+                    pageGenerating={pageGenerating}
                     showReelPreview={previewInCaptionStack}
                     exportOwnsReelPreview={exportOwnsReelPreview}
                     recipe={recipeForExport}
@@ -621,19 +698,25 @@ export function GeneratePage() {
                       reelAnalyzeBlocked={Boolean(reelAnalyzeBlockedMessage)}
                       reelAnalyzeBlockedMessage={reelAnalyzeBlockedMessage}
                       onAnalyzeReel={() => void runAnalyzeReel()}
-                      exportStepStatus={getStepChipStatus(4, activeStep, reelState)}
                       mediaFiles={files}
                       previewBlobUrlsByFileName={reelPreviewBlobUrls}
-                      reelUploadPercent={reelUploadPercent}
                       showInlinePreview={!previewInCaptionStack}
+                      pageGenerating={pageGenerating}
                       onBackToEdit={backToEdit}
+                      onBackToPreview={() => goToStep(3)}
+                      onMakeAnother={makeAnother}
                       onRegenerate={() => void onRegenerate()}
                       regenerating={regenerating}
                       canRegenerate={Boolean(result && !busy)}
+                      runId={displayResult?.runId ?? result?.runId}
+                      job={mediaJob.job}
+                      exportError={mediaJob.error}
+                      exporting={mediaJob.exporting}
+                      startExport={mediaJob.startExport}
+                      resetExport={mediaJob.reset}
                     />
                   ) : (
                     <StudioExportLocked
-                      status={getStepChipStatus(4, activeStep, reelState)}
                       hint={
                         preparingReel
                           ? "Upload and analysis run in preview. Export unlocks when your reel is ready."

@@ -6,26 +6,6 @@
   box-shadow: var(--shadow-float);
 }
 
-.title {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.35rem;
-  margin: 0 0 0.35rem;
-  font-size: inherit;
-  font-weight: inherit;
-  letter-spacing: normal;
-  text-transform: none;
-  color: inherit;
-}
-
-.titleSub {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--ink);
-}
-
 .muted {
   margin: 0;
   font-size: 0.8125rem;
@@ -33,7 +13,7 @@
 }
 
 .trimNotice {
-  margin: 0 0 0.75rem;
+  margin: 0.75rem 0 0;
   padding: 0.55rem 0.65rem;
   font-size: 0.8125rem;
   line-height: 1.45;
@@ -55,36 +35,37 @@
   margin: 0;
   flex: 1;
   min-width: 0;
-  font-size: inherit;
-  font-weight: inherit;
+  font-family: var(--font-display);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 .toolbarActions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.35rem;
   margin-left: auto;
 }
 
-.iconBtn {
-  display: grid;
-  place-items: center;
-  width: 2.1rem;
-  height: 2.1rem;
-  padding: 0;
+.textBtn {
+  padding: 0.35rem 0.55rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--bg);
+  font-size: 0.8125rem;
+  font-weight: 600;
   color: var(--ink);
   cursor: pointer;
 }
 
-.iconBtn:hover:not(:disabled) {
+.textBtn:hover:not(:disabled) {
   border-color: var(--ink);
   background: var(--accent-soft);
 }
 
-.iconBtn:disabled {
+.textBtn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
@@ -95,14 +76,22 @@
   margin: 0 auto 0.75rem;
 }
 
-.advanced {
-  font-size: 0.75rem;
+.reviewLink {
+  display: inline-block;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: 0.8125rem;
   font-weight: 600;
-  color: var(--ink-muted);
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 
-.advanced:hover {
-  color: var(--ink);
+.reviewLink:hover {
+  color: var(--ink-muted);
 }
 
 .actions {
@@ -112,30 +101,18 @@
   gap: 0.75rem;
 }
 
-.analyzeBtn {
-  padding: 0.55rem 1.1rem;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.08);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: inherit;
-  cursor: pointer;
-}
-
-.analyzeBtn:disabled {
-  opacity: 0.65;
-  cursor: wait;
-}
-
 .exportBtn {
-  padding: 0.55rem 1.1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.6rem 1.15rem;
   border: none;
   border-radius: var(--radius-sm);
   background: var(--ink);
   font-size: 0.8125rem;
   font-weight: 600;
   color: var(--bg-elevated);
+  text-decoration: none;
   cursor: pointer;
 }
 
@@ -144,10 +121,20 @@
   cursor: wait;
 }
 
-.download {
+.secondaryBtn {
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
   font-size: 0.8125rem;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.secondaryBtn:hover {
+  border-color: var(--ink);
+  background: var(--accent-soft);
 }
 
 .error {
@@ -156,105 +143,77 @@
   color: var(--danger);
 }
 
-.jsonDisclosure {
+.doneCard {
+  display: grid;
+  gap: 0.85rem;
+  animation: doneIn var(--duration-slow) var(--ease-out-expo);
+}
+
+.donePoster {
+  display: grid;
+  place-items: center;
+  min-height: 7.5rem;
+  border-radius: var(--radius-md);
+}
+
+.donePosterLabel {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.doneBody {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.doneLead {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.doneActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.65rem;
+}
+
+.devTools {
   margin-top: 1rem;
   font-size: 0.75rem;
   color: var(--ink-muted);
 }
 
-.jsonDisclosure summary {
+.devTools summary {
   cursor: pointer;
-  font-weight: 500;
-}
-
-.json {
-  margin: 0.5rem 0 0;
-  padding: 0.75rem;
-  max-height: 180px;
-  overflow: auto;
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
-  border-radius: var(--radius-sm);
-  background: rgb(0 0 0 / 4%);
-  border: 1px solid var(--border);
-}
-
-.exportLadder {
-  margin-bottom: 1rem;
-  padding: 0.85rem 1rem;
-  border-radius: var(--radius-sm);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(0, 0, 0, 0.18);
-}
-
-.exportLadderTitle {
-  margin: 0 0 0.35rem;
-  font-size: 0.72rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
 }
 
-.exportTierGrid {
-  display: grid;
-  gap: 0.55rem;
-  margin-top: 0.65rem;
-}
-
-@media (min-width: 640px) {
-  .exportTierGrid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-.exportTierCard {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.25rem;
-  padding: 0.65rem 0.75rem;
-  text-align: left;
-  border-radius: var(--radius-sm);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.04);
-  cursor: pointer;
-  transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease,
-    transform 0.12s ease;
-}
-
-.exportTierCard:hover:not(:disabled) {
-  border-color: rgba(200, 245, 90, 0.4);
-  transform: translateY(-1px);
-}
-
-.exportTierCardActive {
-  border-color: #c8f55a;
-  box-shadow: 0 0 0 1px rgba(200, 245, 90, 0.35);
-  background: rgba(200, 245, 90, 0.08);
-}
-
-.exportTierCard:disabled {
-  opacity: 0.65;
-  cursor: default;
-}
-
-.exportTierName {
-  font-weight: 700;
-  font-size: 0.88rem;
+.advanced {
+  display: inline-block;
+  margin-top: 0.35rem;
+  font-weight: 600;
   color: var(--ink);
 }
 
-.exportTierDesc {
-  font-size: 0.72rem;
-  line-height: 1.35;
-  color: var(--ink-muted);
+@keyframes doneIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-.exportTierMeta {
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
-  color: rgba(239, 234, 216, 0.75);
+@media (prefers-reduced-motion: reduce) {
+  .doneCard {
+    animation: none;
+  }
 }

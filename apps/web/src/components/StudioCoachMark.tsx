@@ -17,11 +17,10 @@ export function StudioCoachMark({ onDismiss }: StudioCoachMarkProps) {
       </span>
       <div className={styles.copy}>
         <p id="coach-heading" className={styles.title}>
-          Quick tip
+          Studio flow
         </p>
         <p className={styles.body}>
-          Start with <strong>Media</strong>, then your <strong>Brief</strong>. Preview and
-          export when the edit looks right.
+          Add media, write a brief, then preview and export when it looks right.
         </p>
       </div>
       <button type="button" className={styles.gotIt} onClick={onDismiss}>

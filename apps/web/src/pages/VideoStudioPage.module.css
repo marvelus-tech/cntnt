@@ -18,26 +18,30 @@
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--muted, #8a8680);
+  color: var(--ink-muted);
   margin: 0 0 0.25rem;
 }
 
 .title {
   margin: 0;
+  font-family: var(--font-display);
   font-size: 1.75rem;
   font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--ink);
 }
 
 .sub {
   margin: 0.35rem 0 0;
-  color: var(--muted, #8a8680);
+  color: var(--ink-muted);
   max-width: 42rem;
   line-height: 1.45;
 }
 
 .back {
-  color: var(--accent, #c4a574);
-  text-decoration: none;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -53,25 +57,26 @@
   font-size: 0.85rem;
   display: block;
   width: 100%;
+  color: var(--ink);
 }
 
 .select {
   min-width: 220px;
   padding: 0.5rem 0.75rem;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(0, 0, 0, 0.25);
-  color: inherit;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--ink);
 }
 
 .renderBtn {
   padding: 0.55rem 1rem;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: none;
   font-weight: 600;
   cursor: pointer;
-  background: var(--accent, #c4a574);
-  color: #121212;
+  background: var(--ink);
+  color: var(--bg-elevated);
 }
 
 .renderBtn:disabled {
@@ -79,29 +84,34 @@
   cursor: not-allowed;
 }
 
+.error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.875rem;
+}
+
 .stage {
-  display: flex;
-  justify-content: center;
   padding: 1rem;
-  border-radius: 20px;
-  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-float);
 }
 
 .jobCard {
-  padding: 1rem;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  font-size: 0.9rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+}
+
+.jobCard p {
+  margin: 0 0 0.5rem;
+  font-size: 0.875rem;
+  color: var(--ink-muted);
 }
 
 .download {
-  display: inline-block;
-  margin-top: 0.5rem;
-  color: var(--accent, #c4a574);
   font-weight: 600;
-}
-
-.error {
-  color: #f07178;
-  margin: 0;
+  color: var(--ink);
 }

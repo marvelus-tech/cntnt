@@ -15,7 +15,7 @@ describe("prepareHouseReelViaApi HTTP errors", () => {
     });
 
     await expect(prepareHouseReelViaApi([file])).rejects.toMatchObject({
-      message: "Analysis timed out — try again.",
+      message: "Analysis timed out. Try again.",
     });
 
     globalThis.fetch = original;

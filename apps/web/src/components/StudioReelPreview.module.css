@@ -7,7 +7,10 @@
   position: absolute;
   inset: 0;
   opacity: 0;
-  transition: opacity 0.45s ease;
+  transform: scale(0.97);
+  transition:
+    opacity var(--duration-slow) var(--ease-out-expo),
+    transform var(--duration-slow) var(--ease-out-expo);
   pointer-events: none;
 }
 
@@ -17,12 +20,31 @@
   z-index: 2;
 }
 
+.playerReveal {
+  transform: scale(1);
+  animation: playerReveal var(--duration-slow) var(--ease-out-expo);
+}
+
+@keyframes playerReveal {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 .playerLayer :global(video) {
   border-radius: calc(var(--radius-md) - 1px);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .playerLayer {
+  .playerLayer,
+  .playerReveal {
     transition: none;
+    animation: none;
   }
 }

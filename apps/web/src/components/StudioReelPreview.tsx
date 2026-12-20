@@ -26,6 +26,10 @@ interface StudioReelPreviewProps {
   blobUrlsByFileName?: Record<string, string>;
   preparingReel?: boolean;
   reelUploadPercent?: number | null;
+  /** Hide inline aurora when the page-level generating backdrop is active. */
+  suppressPrepareOverlay?: boolean;
+  /** Fade and scale the player when the reel is ready. */
+  reelReady?: boolean;
   className?: string;
 }
 
@@ -35,6 +39,8 @@ export function StudioReelPreview({
   blobUrlsByFileName,
   preparingReel = false,
   reelUploadPercent = null,
+  suppressPrepareOverlay = false,
+  reelReady = false,
   className,
 }: StudioReelPreviewProps) {
   const { previewVideoUrl } = useStudioPreviewVideo({
@@ -80,7 +86,8 @@ export function StudioReelPreview({
   }, [previewVideoUrl]);
 
   const showAurora =
-    preparingReel || (Boolean(previewVideoUrl || recipe) && !frameReady);
+    !suppressPrepareOverlay &&
+    (preparingReel || (Boolean(previewVideoUrl || recipe) && !frameReady));
 
   const durationInFrames = useMemo(
     () => (recipe ? recipeDurationInFrames(recipe) : 30),
@@ -88,13 +95,6 @@ export function StudioReelPreview({
   );
 
   const canPlay = Boolean(recipe && previewVideoUrl && frameReady && !preparingReel);
-
-  const statusLabel =
-    typeof reelUploadPercent === "number"
-      ? `Uploading clips… ${Math.round(reelUploadPercent)}%`
-      : preparingReel
-        ? "Analyzing your clips. This usually takes a few seconds."
-        : null;
 
   return (
     <div
@@ -112,19 +112,9 @@ export function StudioReelPreview({
         <>
           <ReelPrepareAurora />
           <div className={reelStyles.reelAuroraScrim} aria-hidden />
-          {statusLabel ? (
-            <div className={reelStyles.reelPrepare}>
-              <p className={reelStyles.status}>{statusLabel}</p>
-              {typeof reelUploadPercent === "number" ? (
-                <progress
-                  className={reelStyles.uploadProgress}
-                  max={100}
-                  value={Math.round(reelUploadPercent)}
-                  aria-label="Upload progress"
-                />
-              ) : null}
-            </div>
-          ) : null}
+          <div className={reelStyles.reelPrepare}>
+            <span className={reelStyles.status}>Loading preview…</span>
+          </div>
         </>
       ) : null}
 
@@ -133,6 +123,7 @@ export function StudioReelPreview({
           className={[
             styles.playerLayer,
             canPlay ? styles.playerVisible : "",
+            reelReady && canPlay ? styles.playerReveal : "",
           ]
             .filter(Boolean)
             .join(" ")}

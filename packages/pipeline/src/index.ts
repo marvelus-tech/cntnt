@@ -45,6 +45,7 @@ export {
 } from "./reel/transcribe.js";
 export {
   buildStubPipelineNotice,
+  stubPipelineTechnicalDetail,
   type HouseTranscribeStubRow,
 } from "./reel/stubPipelineNotice.js";
 export {

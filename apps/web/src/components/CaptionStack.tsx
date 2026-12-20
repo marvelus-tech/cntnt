@@ -19,7 +19,7 @@ interface CaptionStackProps {
   hideRegenerate?: boolean;
   /** House reel upload / analysis while preview is still empty or captions are shown. */
   preparingReel?: boolean;
-  reelUploadPercent?: number | null;
+  pageGenerating?: boolean;
   /** Mobile step 3: show 9:16 preview here when export pane is hidden. */
   showReelPreview?: boolean;
   /** Step 4 / export column owns upload+analyze preview; skip duplicate prepare UI here. */
@@ -84,7 +84,7 @@ export function CaptionStack({
   compact,
   hideRegenerate,
   preparingReel = false,
-  reelUploadPercent = null,
+  pageGenerating = false,
   showReelPreview = false,
   exportOwnsReelPreview = false,
   recipe,
@@ -95,7 +95,7 @@ export function CaptionStack({
     .filter(Boolean)
     .join(" ");
 
-  if (busy && !result) {
+  if (busy && !result && !pageGenerating) {
     return (
       <section
         className={[rootClass, styles.stackFill].filter(Boolean).join(" ")}
@@ -109,6 +109,15 @@ export function CaptionStack({
           <p className={styles.status}>Building your edit…</p>
         </div>
       </section>
+    );
+  }
+
+  if (busy && !result && pageGenerating) {
+    return (
+      <section
+        className={[rootClass, styles.stackFill, styles.stackGhost].filter(Boolean).join(" ")}
+        aria-hidden
+      />
     );
   }
 
@@ -126,7 +135,8 @@ export function CaptionStack({
             mediaFiles={mediaFiles}
             blobUrlsByFileName={previewBlobUrlsByFileName}
             preparingReel={preparingReel}
-            reelUploadPercent={reelUploadPercent}
+            suppressPrepareOverlay={pageGenerating}
+            reelReady={Boolean(recipe?.houseProject) && !preparingReel}
           />
         ) : (
           <div className={styles.reelFrame}>
@@ -159,10 +169,11 @@ export function CaptionStack({
           mediaFiles={mediaFiles}
           blobUrlsByFileName={previewBlobUrlsByFileName}
           preparingReel={preparingReel}
-          reelUploadPercent={reelUploadPercent}
+          suppressPrepareOverlay={pageGenerating}
+          reelReady={Boolean((recipe ?? result.recipe)?.houseProject) && !preparingReel}
         />
-      ) : preparingReel && !exportOwnsReelPreview ? (
-        <ReelPreparePreview reelUploadPercent={reelUploadPercent} />
+      ) : preparingReel && !exportOwnsReelPreview && !pageGenerating ? (
+        <ReelPreparePreview reelUploadPercent={null} />
       ) : null}
       {(busy || regenerating) && (
         <p className={styles.regenStatus} aria-live="polite">
