@@ -17,30 +17,6 @@
   margin: 0 auto;
 }
 
-.heroBadge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  align-self: center;
-  margin: 0;
-  padding: 0.4rem 0.85rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  font-family: var(--font-sans);
-  font-size: 0.75rem;
-  font-weight: 600;
-  line-height: 1.3;
-  color: var(--ink-muted);
-  background: var(--bg-elevated);
-  box-shadow: var(--shadow-float);
-}
-
-.heroBadgeIcon {
-  flex-shrink: 0;
-  color: var(--accent);
-}
-
 .heroMain {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -287,7 +263,19 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 18%;
+  object-position: center;
+}
+
+.hero[data-hero="coral"] .heroPreviewPoster {
+  object-position: 57% 13%;
+}
+
+.hero[data-hero="b"] .heroPreviewPoster {
+  object-position: 56% 14%;
+}
+
+.hero[data-hero="emerald"] .heroPreviewPoster {
+  object-position: 55% 15%;
 }
 
 .heroPreviewChrome {
@@ -533,7 +521,7 @@ button.heroPreviewCircle {
 
 .workflowFrame {
   width: min(100%, 12.5rem);
-  aspect-ratio: 88 / 120;
+  aspect-ratio: 9 / 16;
   border: 2px solid var(--border);
   border-radius: 1rem;
   overflow: hidden;
@@ -553,7 +541,19 @@ button.heroPreviewCircle {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 22%;
+  object-position: center;
+}
+
+.workflowSection[data-hero="coral"] .workflowImage {
+  object-position: 57% 13%;
+}
+
+.workflowSection[data-hero="b"] .workflowImage {
+  object-position: 56% 14%;
+}
+
+.workflowSection[data-hero="emerald"] .workflowImage {
+  object-position: 55% 15%;
 }
 
 .workflowCaption {

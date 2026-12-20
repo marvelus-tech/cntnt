@@ -1,9 +1,12 @@
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
+import { moduleDirname } from "../node/moduleDir.js";
 
-const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
+function resolveRepoRoot(): string | undefined {
+  const dir = moduleDirname();
+  return dir ? join(dir, "../../../..") : undefined;
+}
 
 export interface ToolVersionLock {
   schemaVersion: string;
@@ -19,6 +22,8 @@ export interface ToolVersionLock {
 
 export function loadVersionLock(): ToolVersionLock | undefined {
   try {
+    const repoRoot = resolveRepoRoot();
+    if (!repoRoot) return undefined;
     const path = join(repoRoot, "tests/golden/versions.lock.json");
     return JSON.parse(readFileSync(path, "utf8")) as ToolVersionLock;
   } catch {
