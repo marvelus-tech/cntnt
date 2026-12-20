@@ -137,10 +137,15 @@
   background: var(--accent-soft);
 }
 
-.error {
+.errorBanner {
   margin: 0.75rem 0 0;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid rgb(180 50 40 / 22%);
+  border-radius: var(--radius-sm);
+  background: rgb(255 248 247 / 92%);
   font-size: 0.8125rem;
-  color: var(--danger);
+  line-height: 1.45;
+  color: var(--ink);
 }
 
 .doneCard {
