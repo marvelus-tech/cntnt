@@ -1,6 +1,8 @@
 import type { GenerateResult, RetrievalSnippet, StylePack } from "@cntnt/pipeline";
 import { runClientPipeline } from "../runPipeline";
+import { insufficientCreditsFromResponse } from "./parseInsufficientCredits";
 import { InsufficientCreditsError } from "./insufficientCredits";
+import { CREDITS_PER_STUDIO_GENERATE } from "../creditsConfig";
 
 interface GenerateApiResponse {
   runId: string;
@@ -82,19 +84,12 @@ export async function generateViaApi(
     });
     const data = (await res.json()) as GenerateApiResponse;
     if (!res.ok) {
-      if (res.status === 402 && data.code === "insufficient_credits") {
-        const balance = typeof data.balance === "number" ? data.balance : 0;
-        const required = typeof data.required === "number" ? data.required : 0;
-        const apiMessage =
-          data.error ??
-          `You need ${required} credits for this run; your balance is ${balance}.`;
-        throw new InsufficientCreditsError(
-          balance,
-          required,
-          data.buyUrl,
-          apiMessage,
-        );
-      }
+      const insufficient = insufficientCreditsFromResponse(
+        res.status,
+        data,
+        CREDITS_PER_STUDIO_GENERATE,
+      );
+      if (insufficient) throw insufficient;
       throw new Error(data.error ?? "Generation failed. Check connection.");
     }
     return mapApiToResult(data);

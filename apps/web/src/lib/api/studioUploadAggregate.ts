@@ -1,5 +1,15 @@
 import type { StudioUploadProgress } from "./studioBlobUpload";
 
+export type StudioUploadPhase = "upload" | "processing";
+
+export type StudioUploadUiUpdate = {
+  phase: StudioUploadPhase;
+  percent: number;
+  statusLine: string;
+  loaded: number;
+  total: number;
+};
+
 export const STUDIO_BLOB_UPLOAD_CONCURRENCY = 3;
 
 export function studioFileKey(file: File): string {

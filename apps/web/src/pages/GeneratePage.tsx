@@ -42,7 +42,12 @@ import {
   saveStudioDraft,
 } from "../lib/studioDraft";
 import { useMediaJob } from "../hooks/useMediaJob";
-import { resolveGeneratingStatus } from "../lib/generatingStatus";
+import {
+  resolveGeneratingStatus,
+  type ReelPrepareProgress,
+} from "../lib/generatingStatus";
+import { useAppSession } from "../hooks/useAppSession";
+import { useCreditBalance } from "../hooks/useCreditBalance";
 import styles from "./GeneratePage.module.css";
 
 const BRIEF_EXAMPLES = [
@@ -88,9 +93,8 @@ export function GeneratePage() {
     savedAt: string;
   } | null>(null);
   const [preparingReel, setPreparingReel] = useState(false);
-  const [reelUploadPercent, setReelUploadPercent] = useState<number | null>(
-    null,
-  );
+  const [reelPrepareProgress, setReelPrepareProgress] =
+    useState<ReelPrepareProgress | null>(null);
   const [reelTrimNotice, setReelTrimNotice] = useState<string | null>(null);
   const [reelStubPipeline, setReelStubPipeline] = useState<boolean | undefined>(
     undefined,
@@ -108,6 +112,11 @@ export function GeneratePage() {
   const runLoadedRef = useRef(false);
   const reelAnalyzeKickoffRef = useRef<string | null>(null);
   const mediaJob = useMediaJob();
+  const { session } = useAppSession();
+  const { balance: creditBalance, reloadBalance } = useCreditBalance(
+    session.authenticated,
+    session.loading,
+  );
 
   const loadStylePack = useCallback(async () => {
     if (stylePack) return stylePack;
@@ -233,7 +242,7 @@ export function GeneratePage() {
       setStudioPhase("results");
       setMobileStep(4);
       setPreparingReel(true);
-      setReelUploadPercent(0);
+      setReelPrepareProgress(null);
       setReelTrimNotice(null);
       setReelStubPipeline(undefined);
       setReelTranscribe(undefined);
@@ -244,8 +253,12 @@ export function GeneratePage() {
           runId: opts?.runId ?? result?.runId,
           recipe: opts?.recipe ?? result?.recipe,
           brief,
-          onUploadProgress: (p) => setReelUploadPercent(p.percentage),
-          onUploadsComplete: () => setReelUploadPercent(null),
+          onUploadUi: (info) => {
+            setReelPrepareProgress({
+              percent: info.percent,
+              statusLine: info.statusLine,
+            });
+          },
         });
         mergeRecipe(prepared.recipe);
         setReelPreviewBlobUrls(prepared.previewBlobUrlsByFileName ?? {});
@@ -275,7 +288,7 @@ export function GeneratePage() {
         }
       } finally {
         setPreparingReel(false);
-        setReelUploadPercent(null);
+        setReelPrepareProgress(null);
       }
     },
     [brief, clearPageError, files, mergeRecipe, reportPageError, result?.recipe, result?.runId],
@@ -450,7 +463,7 @@ export function GeneratePage() {
     regenerating,
     preparingReel,
     exporting: mediaJob.exporting,
-    reelUploadPercent,
+    reelPrepareProgress,
     exportStatusLabel: mediaJob.statusLabel,
   });
 
@@ -759,8 +772,13 @@ export function GeneratePage() {
                       runId={displayResult?.runId ?? result?.runId}
                       job={mediaJob.job}
                       exportError={mediaJob.error}
+                      exportInsufficientCredits={mediaJob.insufficientCredits}
+                      creditBalance={creditBalance}
                       exporting={mediaJob.exporting}
-                      startExport={mediaJob.startExport}
+                      startExport={async (...args) => {
+                        await mediaJob.startExport(...args);
+                        void reloadBalance();
+                      }}
                       resetExport={mediaJob.reset}
                     />
                   ) : (

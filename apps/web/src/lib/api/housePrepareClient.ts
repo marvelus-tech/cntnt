@@ -28,10 +28,11 @@ import {
 } from "./studioBlobUpload";
 import {
   mapWithConcurrency,
-  reportAggregateBlobUploadProgress,
   STUDIO_BLOB_UPLOAD_CONCURRENCY,
   studioFileKey,
+  type StudioUploadUiUpdate,
 } from "./studioUploadAggregate";
+import { StudioUploadProgressTracker } from "../studioUploadProgress";
 import { ApiResponseError, fetchJson } from "../fetchJson";
 
 export type PrepareError = Error & {
@@ -180,6 +181,7 @@ function uint8ToBase64(bytes: Uint8Array): string {
 async function attachClientSttWav(
   file: File,
   signedIn: boolean,
+  onSttUpload?: StudioUploadProgress,
 ): Promise<{ sttWavBase64?: string; sttWavBlobUrl?: string }> {
   if (!isAudioSource(file)) return {};
   const wav = await encodeClientSttWavFromFile(file);
@@ -194,7 +196,9 @@ async function attachClientSttWav(
   const sttFile = new File([sttCopy], `stt-${file.name}.wav`, {
     type: "audio/wav",
   });
-  const uploaded = await uploadStudioMediaToBlob(sttFile);
+  const uploaded = await uploadStudioMediaToBlob(sttFile, (info) => {
+    onSttUpload?.(info);
+  });
   return { sttWavBlobUrl: uploaded.blobUrl };
 }
 
@@ -247,6 +251,7 @@ export async function prepareHouseReelViaApi(
     brief?: string;
     brand?: { name: string; handle: string };
     onUploadProgress?: StudioUploadProgress;
+    onUploadUi?: (info: StudioUploadUiUpdate) => void;
     /** Fires after all client uploads/base64 prep, before POST /api/media/house/prepare */
     onUploadsComplete?: () => void;
   } = {},
@@ -277,7 +282,7 @@ export async function prepareHouseReelViaApi(
   const blobFiles = orderedMedia.filter((file) =>
     shouldBlobUploadMedia(file, signedIn),
   );
-  const loadedByKey = new Map<string, number>();
+  const extraBytesByKey = new Map<string, number>();
   const blobAssetByKey = new Map<
     string,
     {
@@ -290,35 +295,45 @@ export async function prepareHouseReelViaApi(
     }
   >();
 
+  const uploadTracker = new StudioUploadProgressTracker(
+    blobFiles,
+    extraBytesByKey,
+    options.onUploadUi,
+    options.onUploadProgress,
+  );
+
   if (blobFiles.length > 0) {
-    reportAggregateBlobUploadProgress(
-      blobFiles,
-      loadedByKey,
-      options.onUploadProgress,
-    );
+    for (const file of blobFiles) {
+      if (!isAudioSource(file)) continue;
+      const wav = await encodeClientSttWavFromFile(file);
+      if (wav?.length && wav.length > MAX_STUDIO_STT_WAV_INLINE_BYTES) {
+        extraBytesByKey.set(studioFileKey(file), wav.length);
+      }
+    }
+
+    uploadTracker.reportFileBytes(blobFiles[0]!, 0, blobFiles[0]!.size);
+
     await mapWithConcurrency(
       blobFiles,
       STUDIO_BLOB_UPLOAD_CONCURRENCY,
       async (file) => {
         const key = studioFileKey(file);
         const mime = file.type || "application/octet-stream";
+        const extra = extraBytesByKey.get(key) ?? 0;
         const uploaded = await uploadStudioMediaToBlob(file, (info) => {
-          loadedByKey.set(key, info.loaded);
-          reportAggregateBlobUploadProgress(
-            blobFiles,
-            loadedByKey,
-            options.onUploadProgress,
-          );
+          uploadTracker.reportFileBytes(file, info.loaded, file.size + extra);
         });
-        loadedByKey.set(key, file.size);
-        reportAggregateBlobUploadProgress(
-          blobFiles,
-          loadedByKey,
-          options.onUploadProgress,
-        );
+        uploadTracker.reportFileBytes(file, file.size, file.size + extra);
         const stt = isAudioSource(file)
-          ? await attachClientSttWav(file, true)
+          ? await attachClientSttWav(file, true, (info) => {
+              uploadTracker.reportFileBytes(
+                file,
+                file.size + info.loaded,
+                file.size + extra,
+              );
+            })
           : {};
+        uploadTracker.markFileBytesComplete(file);
         blobAssetByKey.set(key, {
           name: file.name,
           mime,
@@ -329,6 +344,9 @@ export async function prepareHouseReelViaApi(
       },
     );
   }
+
+  uploadTracker.startServerProcessing();
+  options.onUploadsComplete?.();
 
   const assets = [];
   for (const file of orderedMedia) {
@@ -341,9 +359,9 @@ export async function prepareHouseReelViaApi(
     }
   }
 
-  options.onUploadsComplete?.();
-
-  const data = await postHousePrepareJson(
+  let data: HousePrepareResponse & { error?: string };
+  try {
+    data = await postHousePrepareJson(
     {
       assets,
       runId: options.runId,
@@ -354,8 +372,11 @@ export async function prepareHouseReelViaApi(
         handle: DEFAULT_BRAND_HANDLE,
       },
     },
-    false,
-  );
+      false,
+    );
+  } finally {
+    uploadTracker.stop();
+  }
   const previewBlobUrlsByFileName: Record<string, string> = {};
   for (const asset of blobAssetByKey.values()) {
     previewBlobUrlsByFileName[asset.name] = asset.blobUrl;
