@@ -81,9 +81,10 @@ function MediaThumbnail({
     setPhase("loading");
     const objectUrl = URL.createObjectURL(file);
     setUrl(objectUrl);
+    const watchdogMs = isVideo ? 4_500 : 15_000;
     const watchdog = window.setTimeout(() => {
       setPhase((p) => (p === "loading" ? "fallback" : p));
-    }, 15_000);
+    }, watchdogMs);
     return () => {
       window.clearTimeout(watchdog);
       URL.revokeObjectURL(objectUrl);
@@ -100,6 +101,10 @@ function MediaThumbnail({
 
   function onVideoLoadedMetadata(e: React.SyntheticEvent<HTMLVideoElement>) {
     const el = e.currentTarget;
+    if (el.videoWidth === 0 || el.videoHeight === 0) {
+      markFallback();
+      return;
+    }
     let settled = false;
     const finish = () => {
       if (settled) return;

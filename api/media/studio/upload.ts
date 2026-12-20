@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
-import { MAX_STUDIO_MEDIA_BYTES } from "@cntnt/pipeline";
+import { MAX_STUDIO_MEDIA_BYTES } from "@cntnt/pipeline/studioLimits";
 import { blobAccess } from "../../_lib/blobAccess.js";
 import { hasBlobToken } from "../../_lib/mediaJobs.js";
 import { resolvePrincipal } from "../../_lib/resolvePrincipal.js";

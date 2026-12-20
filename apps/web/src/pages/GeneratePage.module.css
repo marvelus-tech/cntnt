@@ -497,16 +497,54 @@
 
 .error {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.5rem 1rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.65rem;
   margin: 0;
+  padding: 0.85rem 1rem;
+  border: 1px solid rgb(180 50 40 / 22%);
+  border-radius: var(--radius-md);
+  background: rgb(255 248 247 / 92%);
   font-size: 0.875rem;
   color: var(--danger);
 }
 
 .errorText {
   margin: 0;
+  color: var(--ink);
+  line-height: 1.45;
+}
+
+.errorActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.errorPrimary,
+.errorSecondary {
+  padding: 0.45rem 0.85rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.errorPrimary {
+  border: none;
+  background: var(--ink);
+  color: var(--bg-elevated);
+}
+
+.errorPrimary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.errorSecondary {
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--ink);
 }
 
 .errorLink {
