@@ -75,4 +75,35 @@ describe("prepareHouseReelViaApi blob prepare body", () => {
     expect(parsed.assets[0]?.blobUrl).toMatch(/blob\.vercel-storage\.com/);
     expect(parsed.assets[0]?.base64).toBeUndefined();
   });
+
+  it("throws analyzeBlocked with API error text on HTTP 422", async () => {
+    const file = new File([new Uint8Array(128)], "voice.wav", {
+      type: "audio/wav",
+    });
+    const apiError =
+      "Could not transcribe your voice. Try re-recording or upload again.";
+
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/api/auth/session")) {
+        return new Response(JSON.stringify({ authenticated: false }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      if (url.endsWith("/api/media/house/prepare")) {
+        return new Response(
+          JSON.stringify({ error: apiError, analyzeBlocked: true }),
+          { status: 422, headers: { "content-type": "application/json" } },
+        );
+      }
+      return new Response("not found", { status: 404 });
+    }) as typeof fetch;
+
+    await expect(prepareHouseReelViaApi([file])).rejects.toMatchObject({
+      message: apiError,
+      analyzeBlocked: true,
+      status: 422,
+    });
+  });
 });

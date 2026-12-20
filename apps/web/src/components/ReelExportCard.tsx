@@ -128,6 +128,12 @@ export function ReelExportCard({
           />
         ) : null}
 
+        {reelAnalyzeBlockedMessage ? (
+          <p className={styles.errorBanner} role="alert">
+            {reelAnalyzeBlockedMessage}
+          </p>
+        ) : null}
+
         {onAnalyzeReel && !analyzingReel && !hideRetry ? (
           <div className={styles.actions}>
             <button
@@ -260,7 +266,7 @@ export function ReelExportCard({
             ) : null}
 
             {exportBlocked ? (
-              <p className={styles.error} role="alert">
+              <p className={styles.errorBanner} role="alert">
                 {reelAnalyzeBlockedMessage ??
                   buildStubPipelineNotice({
                     stubPipeline: reelStubPipeline,
@@ -296,7 +302,7 @@ export function ReelExportCard({
             ) : null}
 
             {(exportError || job?.error) && (
-              <p className={styles.error} role="alert">
+              <p className={styles.errorBanner} role="alert">
                 {exportError ?? job?.error ?? "Export failed. Try again."}
               </p>
             )}
