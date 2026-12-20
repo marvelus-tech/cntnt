@@ -62,7 +62,7 @@
 }
 
 .headerHome .workLink:hover {
-  color: #ffffff;
+  color: var(--ink);
 }
 
 .signedIn {
@@ -156,12 +156,11 @@ button.linkHome {
   letter-spacing: -0.03em;
   text-transform: lowercase;
   text-decoration: none;
-  color: #ffffff;
-  text-shadow: 0 1px 12px rgb(0 20 80 / 35%);
+  color: var(--ink);
 }
 
 .wordmarkHome:hover {
-  color: rgb(255 255 255 / 78%);
+  color: var(--ink-muted);
 }
 
 .linkHome {
@@ -170,16 +169,14 @@ button.linkHome {
   font-weight: 600;
   letter-spacing: -0.01em;
   text-decoration: none;
-  color: rgb(255 255 255 / 82%);
-  text-shadow: 0 1px 8px rgb(0 20 80 / 25%);
+  color: var(--ink-muted);
 }
 
 .linkHome:hover {
-  color: #ffffff;
+  color: var(--ink);
 }
 
 .signedInHome {
   font-weight: 600;
-  color: #ffffff;
-  text-shadow: 0 1px 8px rgb(0 20 80 / 25%);
+  color: var(--ink);
 }
