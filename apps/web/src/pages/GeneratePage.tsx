@@ -6,7 +6,7 @@ import {
   type StylePack,
 } from "@cntnt/pipeline";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { CaptionStack } from "../components/CaptionStack";
 import { DropboxConnect } from "../components/DropboxConnect";
 import { GeneratingBackdrop } from "../components/GeneratingBackdrop";
@@ -32,7 +32,10 @@ import {
 } from "../lib/api/generateClient";
 import { InsufficientCreditsPanel } from "../components/InsufficientCreditsPanel";
 import type { InsufficientCreditsError } from "../lib/api/insufficientCredits";
-import { prepareHouseReelViaApi } from "../lib/api/housePrepareClient";
+import {
+  prepareHouseReelViaApi,
+  type PrepareError,
+} from "../lib/api/housePrepareClient";
 import {
   clearStudioDraft,
   loadStudioDraft,
@@ -61,6 +64,17 @@ export function GeneratePage() {
   const [captionVariants, setCaptionVariants] = useState<PlatformOutput[]>([]);
   const [variantIndex, setVariantIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [errorStatus, setErrorStatus] = useState<number | undefined>(undefined);
+
+  const clearPageError = useCallback(() => {
+    setError(null);
+    setErrorStatus(undefined);
+  }, []);
+
+  const reportPageError = useCallback((message: string, status?: number) => {
+    setError(message);
+    setErrorStatus(status);
+  }, []);
   const [insufficientCredits, setInsufficientCredits] =
     useState<InsufficientCreditsError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -209,7 +223,7 @@ export function GeneratePage() {
   const runAnalyzeReel = useCallback(
     async (opts?: { runId?: string; recipe?: EditRecipe }) => {
       if (!hasReelMediaSources(files)) {
-        setError("Upload video or audio to analyze the reel");
+        reportPageError("Upload video or audio to analyze the reel");
         return;
       }
       reelAnalyzeKickoffRef.current = files
@@ -224,7 +238,7 @@ export function GeneratePage() {
       setReelStubPipeline(undefined);
       setReelTranscribe(undefined);
       setReelAnalyzeBlockedMessage(null);
-      setError(null);
+      clearPageError();
       try {
         const prepared = await prepareHouseReelViaApi(files, {
           runId: opts?.runId ?? result?.runId,
@@ -251,24 +265,25 @@ export function GeneratePage() {
         const blocked = Boolean(
           e && typeof e === "object" && "analyzeBlocked" in e && e.analyzeBlocked,
         );
+        const status = (e as PrepareError).status;
         if (blocked) {
           setReelAnalyzeBlockedMessage(message);
-          setError(null);
+          clearPageError();
         } else {
           setReelAnalyzeBlockedMessage(null);
-          setError(message);
+          reportPageError(message, status);
         }
       } finally {
         setPreparingReel(false);
         setReelUploadPercent(null);
       }
     },
-    [brief, files, mergeRecipe, result?.recipe, result?.runId],
+    [brief, clearPageError, files, mergeRecipe, reportPageError, result?.recipe, result?.runId],
   );
 
   const runGenerate = useCallback(
     async (isRegenerate: boolean) => {
-      setError(null);
+      clearPageError();
       setInsufficientCredits(null);
       if (isRegenerate) {
         setRegenerating(true);
@@ -305,10 +320,10 @@ export function GeneratePage() {
       } catch (e) {
         if (isInsufficientCreditsError(e)) {
           setInsufficientCredits(e);
-          setError(null);
+          clearPageError();
         } else {
           setInsufficientCredits(null);
-          setError(
+          reportPageError(
             e instanceof Error ? e.message : "Generation failed. Check connection.",
           );
         }
@@ -317,7 +332,7 @@ export function GeneratePage() {
         setRegenerating(false);
       }
     },
-    [brief, files, loadStylePack, reelMediaReady, runAnalyzeReel],
+    [brief, clearPageError, files, loadStylePack, reelMediaReady, reportPageError, runAnalyzeReel],
   );
 
   async function onGenerate() {
@@ -415,8 +430,13 @@ export function GeneratePage() {
 
   const recipeForExport = displayResult?.recipe ?? result?.recipe;
   const houseProjectReady = Boolean(recipeForExport?.houseProject);
+  const blockEmptyResultsUi = Boolean(inResults && error && !recipeForExport);
+  const needsSignInForError =
+    errorStatus === 401 ||
+    Boolean(error && /sign in/i.test(error));
   const showReelExportCard =
     inResults &&
+    !blockEmptyResultsUi &&
     (preparingReel ||
       houseProjectReady ||
       reelMediaReady ||
@@ -641,6 +661,45 @@ export function GeneratePage() {
               <div
                 className={`${styles.previewBody} ${styles.previewBodyResults} ${styles.previewShell}`}
               >
+                {error && !insufficientCredits ? (
+                  <div
+                    className={styles.error}
+                    role="alert"
+                    aria-live="assertive"
+                    data-studio-error
+                  >
+                    <p className={styles.errorText}>{error}</p>
+                    {reelMediaReady ? (
+                      <div className={styles.errorActions}>
+                        {needsSignInForError ? (
+                          <Link
+                            className={styles.errorPrimary}
+                            to="/sign-in?next=/generate"
+                          >
+                            Sign in
+                          </Link>
+                        ) : (
+                          <button
+                            type="button"
+                            className={styles.errorPrimary}
+                            onClick={() => void runAnalyzeReel()}
+                            disabled={preparingReel || busy || regenerating}
+                          >
+                            Try again
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className={styles.errorSecondary}
+                          onClick={backToEdit}
+                        >
+                          Edit brief
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+                {!blockEmptyResultsUi ? (
                 <div className={styles.previewMain}>
                   <CaptionStack
                     busy={busy}
@@ -664,7 +723,9 @@ export function GeneratePage() {
                     previewBlobUrlsByFileName={reelPreviewBlobUrls}
                   />
                 </div>
+                ) : null}
 
+                {!blockEmptyResultsUi ? (
                 <div
                   id="reel"
                   className={[styles.exportDock, exportMobileHidden]
@@ -688,6 +749,7 @@ export function GeneratePage() {
                       previewBlobUrlsByFileName={reelPreviewBlobUrls}
                       showInlinePreview={!previewInCaptionStack}
                       pageGenerating={pageGenerating}
+                      hideRetry={Boolean(error)}
                       onBackToEdit={backToEdit}
                       onBackToPreview={() => goToStep(3)}
                       onMakeAnother={makeAnother}
@@ -711,6 +773,7 @@ export function GeneratePage() {
                     />
                   )}
                 </div>
+                ) : null}
               </div>
             </section>
           ) : null}
@@ -719,7 +782,7 @@ export function GeneratePage() {
         {insufficientCredits ? (
           <InsufficientCreditsPanel error={insufficientCredits} />
         ) : null}
-        {error && !insufficientCredits ? (
+        {error && !insufficientCredits && !inResults ? (
           <div
             className={styles.error}
             role="alert"
@@ -727,25 +790,6 @@ export function GeneratePage() {
             data-studio-error
           >
             <p className={styles.errorText}>{error}</p>
-            {inResults && reelMediaReady ? (
-              <div className={styles.errorActions}>
-                <button
-                  type="button"
-                  className={styles.errorPrimary}
-                  onClick={() => void runAnalyzeReel()}
-                  disabled={preparingReel || busy || regenerating}
-                >
-                  Try again
-                </button>
-                <button
-                  type="button"
-                  className={styles.errorSecondary}
-                  onClick={backToEdit}
-                >
-                  Edit brief
-                </button>
-              </div>
-            ) : null}
           </div>
         ) : null}
 

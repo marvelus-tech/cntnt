@@ -9,7 +9,7 @@ import type { HousePrepareAsset } from "@cntnt/pipeline/reel/prepare";
 import { HouseAnalyzeBlockedError } from "@cntnt/pipeline/reel/analyzeBlocked";
 import { prepareHouseReel } from "@cntnt/pipeline/reel/prepare";
 import { persistHouseProjectEdits } from "@cntnt/pipeline/reel/patch";
-import { MAX_STUDIO_INLINE_BYTES } from "@cntnt/pipeline";
+import { MAX_STUDIO_SERVER_INLINE_BASE64_BYTES } from "@cntnt/pipeline/studioLimits";
 import { blobAccess } from "../../_lib/blobAccess.js";
 import { hasBlobToken } from "../../_lib/mediaJobs.js";
 import { ensureVoiceBlobUrlsForStt } from "../../_lib/ensureVoiceSttBlob.js";
@@ -119,7 +119,7 @@ export default async function handler(
   for (const asset of body.assets) {
     if (!asset.base64) continue;
     const bytes = Buffer.byteLength(asset.base64, "base64");
-    if (bytes > MAX_STUDIO_INLINE_BYTES) {
+    if (bytes > MAX_STUDIO_SERVER_INLINE_BASE64_BYTES) {
       res.status(400).json({
         error: `Asset ${asset.name} is too large for inline upload. Upload the file in Studio and try again.`,
       });

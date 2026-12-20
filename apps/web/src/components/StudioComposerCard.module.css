@@ -158,6 +158,15 @@
   display: block;
 }
 
+.mediaPreviewVisualHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
 .mediaPreviewIcon {
   display: flex;
   flex-direction: column;

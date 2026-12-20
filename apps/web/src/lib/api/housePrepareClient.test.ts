@@ -20,4 +20,25 @@ describe("prepareHouseReelViaApi HTTP errors", () => {
 
     globalThis.fetch = original;
   });
+
+  it("maps HTTP 413 to a friendly payload message", async () => {
+    const original = globalThis.fetch;
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify({}), {
+        status: 413,
+        headers: { "content-type": "application/json" },
+      });
+
+    const file = new File([new Uint8Array([1, 2, 3])], "clip.mp4", {
+      type: "video/mp4",
+    });
+
+    await expect(prepareHouseReelViaApi([file])).rejects.toMatchObject({
+      message:
+        "That upload is too large to send in one request. Sign in so Studio can stream your clip, or use a smaller file.",
+      status: 413,
+    });
+
+    globalThis.fetch = original;
+  });
 });

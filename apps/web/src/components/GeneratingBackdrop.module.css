@@ -21,16 +21,24 @@
 .orbs {
   position: absolute;
   inset: -40%;
+  background:
+    radial-gradient(ellipse 72% 58% at 12% 18%, rgb(74 168 255 / 42%) 0%, transparent 58%),
+    radial-gradient(ellipse 68% 52% at 88% 22%, rgb(167 123 243 / 38%) 0%, transparent 55%),
+    radial-gradient(ellipse 70% 60% at 48% 88%, rgb(63 209 160 / 36%) 0%, transparent 54%),
+    radial-gradient(ellipse 58% 48% at 72% 68%, rgb(255 154 92 / 34%) 0%, transparent 50%),
+    radial-gradient(ellipse 62% 50% at 28% 62%, rgb(185 224 58 / 32%) 0%, transparent 52%),
+    radial-gradient(ellipse 55% 45% at 54% 42%, rgb(255 193 77 / 30%) 0%, transparent 48%),
+    #f2f0eb;
 }
 
 .orb {
   position: absolute;
-  width: clamp(10rem, 44vw, 18rem);
-  height: clamp(10rem, 44vw, 18rem);
+  width: clamp(22rem, 60vw, 44rem);
+  height: clamp(22rem, 60vw, 44rem);
   border-radius: 50%;
-  filter: blur(82px);
-  opacity: 0.56;
-  mix-blend-mode: multiply;
+  filter: blur(60px);
+  opacity: 0.85;
+  mix-blend-mode: normal;
   animation: orbDrift 24s var(--ease-out-expo) infinite alternate;
   will-change: transform;
 }
@@ -38,14 +46,14 @@
 .orb:nth-child(1) {
   top: 6%;
   left: 4%;
-  background: radial-gradient(circle at 35% 35%, #b8e4ff 0%, #7ec8f0 55%, #5ab0e8 100%);
+  background: #4aa8ff;
   animation-duration: 30s;
 }
 
 .orb:nth-child(2) {
   top: 38%;
   right: -2%;
-  background: radial-gradient(circle at 40% 30%, #e4d4ff 0%, #c9b5f5 50%, #b39be8 100%);
+  background: #a77bf3;
   animation-duration: 26s;
   animation-delay: -5s;
 }
@@ -53,7 +61,7 @@
 .orb:nth-child(3) {
   bottom: 2%;
   left: 22%;
-  background: radial-gradient(circle at 30% 40%, #c8f7e8 0%, #9ce8c8 55%, #6fd4a8 100%);
+  background: #3fd1a0;
   animation-duration: 34s;
   animation-delay: -11s;
 }
@@ -61,7 +69,7 @@
 .orb:nth-child(4) {
   top: 14%;
   right: 20%;
-  background: radial-gradient(circle at 50% 50%, #ffe0cc 0%, #ffc9a8 55%, #f5b08a 100%);
+  background: #ff9a5c;
   animation-duration: 22s;
   animation-delay: -3s;
 }
@@ -69,7 +77,7 @@
 .orb:nth-child(5) {
   bottom: 18%;
   right: 34%;
-  background: radial-gradient(circle at 40% 40%, #e8f5b0 0%, #d4ec7a 50%, #c4e050 100%);
+  background: #b9e03a;
   animation-duration: 28s;
   animation-delay: -8s;
 }
@@ -77,11 +85,10 @@
 .orb:nth-child(6) {
   top: 52%;
   left: 8%;
-  background: radial-gradient(circle at 45% 35%, #ffe9b8 0%, #ffd07a 55%, #f5b84a 100%);
+  background: #ffc14d;
   animation-duration: 32s;
   animation-delay: -14s;
-  opacity: 0.5;
-  filter: blur(70px);
+  opacity: 0.8;
 }
 
 .scrim {
@@ -89,9 +96,9 @@
   inset: 0;
   background: linear-gradient(
     165deg,
-    rgb(242 240 235 / 72%) 0%,
-    rgb(242 240 235 / 82%) 50%,
-    rgb(242 240 235 / 88%) 100%
+    rgb(242 240 235 / 12%) 0%,
+    rgb(242 240 235 / 14%) 50%,
+    rgb(242 240 235 / 15%) 100%
   );
 }
 
@@ -107,7 +114,7 @@
   padding: 1rem 1.15rem;
   border: 1px solid rgb(18 17 16 / 12%);
   border-radius: var(--radius-md);
-  background: rgb(250 249 247 / 55%);
+  background: rgb(250 249 247 / 78%);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   box-shadow: var(--shadow-float);
@@ -191,17 +198,19 @@
 @media (prefers-reduced-motion: reduce) {
   .orb {
     animation: none;
-    filter: blur(72px);
-    opacity: 0.42;
+    filter: blur(60px);
+    opacity: 0.75;
     mix-blend-mode: normal;
   }
 
   .orbs {
     background:
-      radial-gradient(ellipse 80% 60% at 15% 20%, rgb(184 228 255 / 65%) 0%, transparent 55%),
-      radial-gradient(ellipse 70% 55% at 85% 25%, rgb(228 212 255 / 60%) 0%, transparent 50%),
-      radial-gradient(ellipse 75% 65% at 50% 85%, rgb(200 247 232 / 55%) 0%, transparent 52%),
-      radial-gradient(ellipse 60% 50% at 70% 70%, rgb(255 224 204 / 50%) 0%, transparent 48%),
+      radial-gradient(ellipse 80% 60% at 15% 20%, rgb(74 168 255 / 55%) 0%, transparent 55%),
+      radial-gradient(ellipse 70% 55% at 85% 25%, rgb(167 123 243 / 50%) 0%, transparent 50%),
+      radial-gradient(ellipse 75% 65% at 50% 85%, rgb(63 209 160 / 48%) 0%, transparent 52%),
+      radial-gradient(ellipse 60% 50% at 70% 70%, rgb(255 154 92 / 45%) 0%, transparent 48%),
+      radial-gradient(ellipse 58% 48% at 22% 58%, rgb(185 224 58 / 42%) 0%, transparent 50%),
+      radial-gradient(ellipse 55% 45% at 55% 40%, rgb(255 193 77 / 40%) 0%, transparent 48%),
       #f2f0eb;
   }
 
