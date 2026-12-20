@@ -39,6 +39,8 @@ interface ReelExportCardProps {
   runId?: string;
   /** Parent page owns the generating overlay; skip duplicate prepare UI in preview. */
   pageGenerating?: boolean;
+  /** Results-page error card owns retry; hide duplicate Try again here. */
+  hideRetry?: boolean;
   job: MediaJob | null;
   exportError: string | null;
   exporting: boolean;
@@ -72,6 +74,7 @@ export function ReelExportCard({
   canRegenerate = false,
   runId,
   pageGenerating = false,
+  hideRetry = false,
   job,
   exportError,
   exporting,
@@ -125,7 +128,7 @@ export function ReelExportCard({
           />
         ) : null}
 
-        {onAnalyzeReel && !analyzingReel ? (
+        {onAnalyzeReel && !analyzingReel && !hideRetry ? (
           <div className={styles.actions}>
             <button
               type="button"

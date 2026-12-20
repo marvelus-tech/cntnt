@@ -1,4 +1,8 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type SyntheticEvent } from "react";
+import {
+  videoFrameHasVisiblePixels,
+  videoMimeUnsupported,
+} from "../lib/mediaThumbnailVideo";
 import { Link } from "react-router-dom";
 import {
   hasDocumentSources,
@@ -53,7 +57,7 @@ function mediaKindLabel(file: File): string {
 
 type VisualPreviewPhase = "loading" | "ready" | "fallback";
 
-function MediaThumbnail({
+export function MediaThumbnail({
   file,
   onPhaseChange,
 }: {
@@ -72,6 +76,8 @@ function MediaThumbnail({
     onPhaseChange?.(phase);
   }, [onPhaseChange, phase]);
 
+  const videoProbeRef = useRef<HTMLVideoElement | null>(null);
+
   useEffect(() => {
     if (!visual) {
       setUrl(null);
@@ -79,9 +85,14 @@ function MediaThumbnail({
       return;
     }
     setPhase("loading");
+    if (isVideo && videoMimeUnsupported(file.type)) {
+      setUrl(null);
+      setPhase("fallback");
+      return;
+    }
     const objectUrl = URL.createObjectURL(file);
     setUrl(objectUrl);
-    const watchdogMs = isVideo ? 4_500 : 15_000;
+    const watchdogMs = isVideo ? 3_000 : 15_000;
     const watchdog = window.setTimeout(() => {
       setPhase((p) => (p === "loading" ? "fallback" : p));
     }, watchdogMs);
@@ -89,7 +100,7 @@ function MediaThumbnail({
       window.clearTimeout(watchdog);
       URL.revokeObjectURL(objectUrl);
     };
-  }, [file, visual]);
+  }, [file, isVideo, visual]);
 
   function markReady() {
     setPhase("ready");
@@ -99,45 +110,51 @@ function MediaThumbnail({
     setPhase("fallback");
   }
 
-  function onVideoLoadedMetadata(e: React.SyntheticEvent<HTMLVideoElement>) {
-    const el = e.currentTarget;
+  function verifyVideoFrame(el: HTMLVideoElement) {
     if (el.videoWidth === 0 || el.videoHeight === 0) {
       markFallback();
       return;
     }
-    let settled = false;
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      markReady();
+    const runPixelCheck = () => {
+      if (videoFrameHasVisiblePixels(el)) {
+        markReady();
+      } else {
+        markFallback();
+      }
     };
-    const failSafe = window.setTimeout(finish, 2_500);
-    el.addEventListener(
-      "seeked",
-      () => {
-        window.clearTimeout(failSafe);
-        finish();
-      },
-      { once: true },
-    );
+
+    if ("requestVideoFrameCallback" in el) {
+      (
+        el as HTMLVideoElement & {
+          requestVideoFrameCallback: (cb: () => void) => number;
+        }
+      ).requestVideoFrameCallback(() => runPixelCheck());
+      return;
+    }
+    runPixelCheck();
+  }
+
+  function onVideoLoadedMetadata(e: SyntheticEvent<HTMLVideoElement>) {
+    const el = e.currentTarget;
+    videoProbeRef.current = el;
+    if (el.videoWidth === 0 || el.videoHeight === 0) {
+      markFallback();
+      return;
+    }
+    el.addEventListener("seeked", () => verifyVideoFrame(el), { once: true });
     try {
       const t =
         Number.isFinite(el.duration) && el.duration > 0
           ? Math.min(0.08, el.duration / 20)
-          : 0;
-      if (t > 0) {
-        el.currentTime = t;
-      } else {
-        window.clearTimeout(failSafe);
-        finish();
-      }
+          : 0.05;
+      el.currentTime = t;
     } catch {
-      window.clearTimeout(failSafe);
-      finish();
+      markFallback();
     }
   }
 
-  const showSpinner = visual && phase === "loading";
+  const showSpinner = visual && phase === "loading" && !isVideo;
+  const showVideoTile = isVideo && phase !== "ready";
   const Icon = isAudioSource(file)
     ? AudioTypeIcon
     : isVideo
@@ -160,19 +177,28 @@ function MediaThumbnail({
           onError={markFallback}
         />
       ) : null}
-      {isVideo && url && phase !== "fallback" ? (
+      {isVideo && url && phase === "loading" ? (
+        <video
+          className={styles.mediaPreviewVisualHidden}
+          src={url}
+          muted
+          playsInline
+          preload="metadata"
+          onLoadedMetadata={onVideoLoadedMetadata}
+          onError={markFallback}
+        />
+      ) : null}
+      {isVideo && phase === "ready" && url ? (
         <video
           className={styles.mediaPreviewVisual}
           src={url}
           muted
           playsInline
           preload="metadata"
-          onLoadedMetadata={onVideoLoadedMetadata}
-          onLoadedData={markReady}
-          onError={markFallback}
+          aria-hidden
         />
       ) : null}
-      {!visual || phase === "fallback" ? (
+      {!visual || phase === "fallback" || showVideoTile ? (
         <span className={styles.mediaPreviewIcon} aria-hidden>
           <Icon />
           <span className={styles.mediaPreviewIconLabel}>

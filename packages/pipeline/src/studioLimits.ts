@@ -10,6 +10,21 @@ export const MAX_STUDIO_MEDIA_TOTAL_BYTES = 250 * 1024 * 1024;
 /** Inline base64 on `/api/media/house/prepare` (short voice notes). */
 export const MAX_STUDIO_INLINE_BYTES = 15 * 1024 * 1024;
 
+/** Server rejects inline base64 above this per asset on `/api/media/house/prepare`. */
+export const MAX_STUDIO_SERVER_INLINE_BASE64_BYTES = 3 * 1024 * 1024;
+
+/** Signed-in Studio: avoid large inline base64 in prepare JSON. */
+export const MAX_STUDIO_SIGNED_INLINE_BASE64_BYTES = 2 * 1024 * 1024;
+
+/** Guest (unsigned) reel media sent inline must stay under this total. */
+export const MAX_STUDIO_GUEST_INLINE_TOTAL_BYTES = 3 * 1024 * 1024;
+
+/** Client STT WAV inline only below this; larger WAV uses blob. */
+export const MAX_STUDIO_STT_WAV_INLINE_BYTES = 512 * 1024;
+
+/** Client preflight: `JSON.stringify(prepare body).length` must stay below this. */
+export const MAX_STUDIO_PREPARE_JSON_CHARS = 1_000_000;
+
 export const MAX_SOURCE_FILES = 6;
 
 /** Default house reel length on the output timeline (free tier). */

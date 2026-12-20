@@ -4,8 +4,13 @@ import {
   type CutListRow,
   type HouseTranscribeStubRow,
 } from "@cntnt/pipeline";
+import {
+  MAX_STUDIO_GUEST_INLINE_TOTAL_BYTES,
+  MAX_STUDIO_PREPARE_JSON_CHARS,
+  MAX_STUDIO_SIGNED_INLINE_BASE64_BYTES,
+  MAX_STUDIO_STT_WAV_INLINE_BYTES,
+} from "@cntnt/pipeline";
 import { encodeClientSttWavFromFile } from "../audio/clientSttWav";
-import { MAX_STUDIO_INLINE_BYTES } from "@cntnt/pipeline";
 import {
   DEFAULT_BRAND_HANDLE,
   PRODUCT_DISPLAY_NAME,
@@ -16,6 +21,7 @@ import {
   isVideoSource,
 } from "../studioSourceFiles";
 import {
+  isStudioBlobUploadAvailable,
   shouldBlobUploadMedia,
   uploadStudioMediaToBlob,
   type StudioUploadProgress,
@@ -28,6 +34,11 @@ import {
 } from "./studioUploadAggregate";
 import { ApiResponseError, fetchJson } from "../fetchJson";
 
+export type PrepareError = Error & {
+  status?: number;
+  analyzeBlocked?: boolean;
+};
+
 function housePrepareFailureMessage(
   status: number,
   apiError: string | undefined,
@@ -39,6 +50,11 @@ function housePrepareFailureMessage(
   }
   const trimmed = apiError?.trim();
   if (trimmed) return trimmed;
+  if (status === 413) {
+    return persistOnly
+      ? "Save payload is too large. Try again with a smaller edit."
+      : "That upload is too large to send in one request. Sign in so Studio can stream your clip, or use a smaller file.";
+  }
   const timedOut = status === 502 || status === 504;
   if (timedOut) {
     return persistOnly
@@ -47,6 +63,9 @@ function housePrepareFailureMessage(
   }
   if (status >= 500) {
     return persistOnly ? "Save failed. Try again." : "Analysis failed. Try again.";
+  }
+  if (status === 401) {
+    return "Sign in required";
   }
   return persistOnly
     ? "Could not save reel edits"
@@ -59,14 +78,16 @@ function rethrowPrepareFetchError(
   analyzeBlocked?: boolean,
 ): never {
   if (e instanceof ApiResponseError) {
-    throw new Error(
+    const err = new Error(
       housePrepareFailureMessage(
         e.status,
         undefined,
         persistOnly,
         analyzeBlocked,
       ),
-    );
+    ) as PrepareError;
+    err.status = e.status;
+    throw err;
   }
   throw e;
 }
@@ -75,6 +96,15 @@ async function postHousePrepareJson(
   body: Record<string, unknown>,
   persistOnly: boolean,
 ): Promise<HousePrepareResponse & { error?: string }> {
+  const serialized = JSON.stringify(body);
+  if (serialized.length >= MAX_STUDIO_PREPARE_JSON_CHARS) {
+    const err = new Error(
+      "That reel is too large to prepare in one request. Sign in so Studio can stream your clips, or remove a file and try again.",
+    ) as PrepareError;
+    err.status = 413;
+    throw err;
+  }
+
   try {
     const { response, data } = await fetchJson<
       HousePrepareResponse & { error?: string; analyzeBlocked?: boolean }
@@ -82,7 +112,7 @@ async function postHousePrepareJson(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
-      body: JSON.stringify(body),
+      body: serialized,
     });
     if (!response.ok) {
       const err = new Error(
@@ -92,7 +122,8 @@ async function postHousePrepareJson(
           persistOnly,
           data.analyzeBlocked,
         ),
-      ) as Error & { analyzeBlocked?: boolean };
+      ) as PrepareError;
+      err.status = response.status;
       if (data.analyzeBlocked) err.analyzeBlocked = true;
       throw err;
     }
@@ -118,8 +149,11 @@ export interface HousePrepareResponse {
   previewBlobUrlsByFileName?: Record<string, string>;
 }
 
-async function fileToBase64(file: File): Promise<string | undefined> {
-  if (file.size > MAX_STUDIO_INLINE_BYTES) return undefined;
+async function fileToBase64(
+  file: File,
+  maxBytes: number,
+): Promise<string | undefined> {
+  if (file.size > maxBytes) return undefined;
   const buf = await file.arrayBuffer();
   const bytes = new Uint8Array(buf);
   let binary = "";
@@ -145,11 +179,15 @@ function uint8ToBase64(bytes: Uint8Array): string {
 
 async function attachClientSttWav(
   file: File,
+  signedIn: boolean,
 ): Promise<{ sttWavBase64?: string; sttWavBlobUrl?: string }> {
   if (!isAudioSource(file)) return {};
   const wav = await encodeClientSttWavFromFile(file);
   if (!wav?.length) return {};
-  if (wav.length <= MAX_STUDIO_INLINE_BYTES) {
+  if (!signedIn && wav.length > MAX_STUDIO_STT_WAV_INLINE_BYTES) {
+    throw new Error("Sign in to upload clips over 3 MB");
+  }
+  if (wav.length <= MAX_STUDIO_STT_WAV_INLINE_BYTES) {
     return { sttWavBase64: uint8ToBase64(wav) };
   }
   const sttCopy = new Uint8Array(wav);
@@ -160,16 +198,26 @@ async function attachClientSttWav(
   return { sttWavBlobUrl: uploaded.blobUrl };
 }
 
-async function assetForInlineFile(file: File) {
+async function assetForInlineFile(
+  file: File,
+  opts: { signedIn: boolean; inlineMaxBytes: number },
+) {
   const mime = file.type || "application/octet-stream";
   const needsBytes = needsMediaBytes(file);
-  const base64 = needsBytes ? await fileToBase64(file) : undefined;
-  if (needsBytes && !base64 && file.size > MAX_STUDIO_INLINE_BYTES) {
+  const base64 = needsBytes
+    ? await fileToBase64(file, opts.inlineMaxBytes)
+    : undefined;
+  if (needsBytes && !base64 && file.size > opts.inlineMaxBytes) {
     throw new Error(
-      `${file.name} is too large to upload inline. Sign in so Studio can stream it to storage.`,
+      opts.signedIn
+        ? `${file.name} is too large to upload inline. Sign in so Studio can stream it to storage.`
+        : "Sign in to upload clips over 3 MB",
     );
   }
-  const stt = needsBytes && isAudioSource(file) ? await attachClientSttWav(file) : {};
+  const stt =
+    needsBytes && isAudioSource(file)
+      ? await attachClientSttWav(file, opts.signedIn)
+      : {};
   return {
     name: file.name,
     mime,
@@ -177,6 +225,18 @@ async function assetForInlineFile(file: File) {
     ...(needsBytes && !base64 ? { contentLength: file.size } : {}),
     ...stt,
   };
+}
+
+function assertGuestInlineBudget(files: File[]): void {
+  let total = 0;
+  for (const file of files) {
+    if (isVideoSource(file) || isAudioSource(file) || isImageSource(file)) {
+      total += file.size;
+    }
+  }
+  if (total > MAX_STUDIO_GUEST_INLINE_TOTAL_BYTES) {
+    throw new Error("Sign in to upload clips over 3 MB");
+  }
 }
 
 export async function prepareHouseReelViaApi(
@@ -198,14 +258,24 @@ export async function prepareHouseReelViaApi(
     throw new Error("Upload video, audio, or stills to analyze the reel");
   }
 
+  const signedIn = await isStudioBlobUploadAvailable();
+  if (!signedIn) {
+    assertGuestInlineBudget(media);
+  }
+
+  const inlineMaxBytes = signedIn
+    ? MAX_STUDIO_SIGNED_INLINE_BASE64_BYTES
+    : MAX_STUDIO_GUEST_INLINE_TOTAL_BYTES;
+
   const orderedMedia = [...media].sort(
     (a, b) =>
-      Number(shouldBlobUploadMedia(b)) - Number(shouldBlobUploadMedia(a)) ||
+      Number(shouldBlobUploadMedia(b, signedIn)) -
+        Number(shouldBlobUploadMedia(a, signedIn)) ||
       b.size - a.size,
   );
 
-  const blobFiles = orderedMedia.filter(
-    (file) => needsMediaBytes(file) && shouldBlobUploadMedia(file),
+  const blobFiles = orderedMedia.filter((file) =>
+    shouldBlobUploadMedia(file, signedIn),
   );
   const loadedByKey = new Map<string, number>();
   const blobAssetByKey = new Map<
@@ -215,6 +285,8 @@ export async function prepareHouseReelViaApi(
       mime: string;
       blobUrl: string;
       contentLength: number;
+      sttWavBase64?: string;
+      sttWavBlobUrl?: string;
     }
   >();
 
@@ -244,8 +316,9 @@ export async function prepareHouseReelViaApi(
           loadedByKey,
           options.onUploadProgress,
         );
-        const stt =
-          isAudioSource(file) ? await attachClientSttWav(file) : {};
+        const stt = isAudioSource(file)
+          ? await attachClientSttWav(file, true)
+          : {};
         blobAssetByKey.set(key, {
           name: file.name,
           mime,
@@ -264,7 +337,7 @@ export async function prepareHouseReelViaApi(
     if (blobAsset) {
       assets.push(blobAsset);
     } else {
-      assets.push(await assetForInlineFile(file));
+      assets.push(await assetForInlineFile(file, { signedIn, inlineMaxBytes }));
     }
   }
 

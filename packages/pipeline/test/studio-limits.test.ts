@@ -4,6 +4,8 @@ import {
   MAX_EXPORT_SECONDS,
   MAX_STUDIO_DOCUMENT_BYTES,
   MAX_STUDIO_INLINE_BYTES,
+  MAX_STUDIO_PREPARE_JSON_CHARS,
+  MAX_STUDIO_SERVER_INLINE_BASE64_BYTES,
   MAX_STUDIO_MEDIA_BYTES,
   MAX_STUDIO_MEDIA_TOTAL_BYTES,
   TARGET_REEL_SECONDS,
@@ -20,6 +22,8 @@ describe("studio limits", () => {
     assert.equal(MAX_STUDIO_MEDIA_BYTES, 100 * 1024 * 1024);
     assert.equal(MAX_STUDIO_MEDIA_TOTAL_BYTES, 250 * 1024 * 1024);
     assert.equal(MAX_STUDIO_INLINE_BYTES, 15 * 1024 * 1024);
+    assert.equal(MAX_STUDIO_SERVER_INLINE_BASE64_BYTES, 3 * 1024 * 1024);
+    assert.equal(MAX_STUDIO_PREPARE_JSON_CHARS, 1_000_000);
   });
 
   it("sets default export target to 60 seconds", () => {

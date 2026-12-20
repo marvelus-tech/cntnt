@@ -1,7 +1,5 @@
-import {
-  MAX_STUDIO_INLINE_BYTES,
-  MAX_STUDIO_MEDIA_BYTES,
-} from "@cntnt/pipeline";
+import { MAX_STUDIO_MEDIA_BYTES } from "@cntnt/pipeline";
+import { MAX_STUDIO_SERVER_INLINE_BASE64_BYTES } from "@cntnt/pipeline/studioLimits";
 import type { HousePrepareAsset } from "@cntnt/pipeline/reel/prepare";
 
 const BLOB_HOST_SUFFIX = ".public.blob.vercel-storage.com";
@@ -69,7 +67,7 @@ export async function resolvePrepareAssetsFromBlob(
   for (const asset of assets) {
     if (asset.base64) {
       const bytes = Buffer.byteLength(asset.base64, "base64");
-      if (bytes > MAX_STUDIO_INLINE_BYTES) {
+      if (bytes > MAX_STUDIO_SERVER_INLINE_BASE64_BYTES) {
         throw new Error(
           `Asset ${asset.name} is too large for inline upload. Use Studio direct upload.`,
         );
