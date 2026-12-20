@@ -29,10 +29,10 @@ describe("StudioUploadProgressTracker", () => {
         seen.push(info.percent);
       },
     );
-    tracker.reportFileBytes(a, 50, 100);
-    tracker.reportFileBytes(a, 100, 100);
+    tracker.reportFileBytes(a, 50);
+    tracker.reportFileBytes(a, 100);
     tracker.markFileBytesComplete(a);
-    tracker.reportFileBytes(b, 150, 300);
+    tracker.reportFileBytes(b, 150);
     for (let i = 1; i < seen.length; i += 1) {
       expect(seen[i]).toBeGreaterThanOrEqual(seen[i - 1]!);
     }

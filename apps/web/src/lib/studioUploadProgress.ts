@@ -42,7 +42,7 @@ export class StudioUploadProgressTracker {
     }
   }
 
-  reportFileBytes(file: File, loaded: number, total: number): void {
+  reportFileBytes(file: File, loaded: number): void {
     const key = studioFileKey(file);
     const extra = this.extraBytesByKey.get(key) ?? 0;
     const cap = file.size + extra;

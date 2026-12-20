@@ -311,7 +311,7 @@ export async function prepareHouseReelViaApi(
       }
     }
 
-    uploadTracker.reportFileBytes(blobFiles[0]!, 0, blobFiles[0]!.size);
+    uploadTracker.reportFileBytes(blobFiles[0]!, 0);
 
     await mapWithConcurrency(
       blobFiles,
@@ -319,18 +319,13 @@ export async function prepareHouseReelViaApi(
       async (file) => {
         const key = studioFileKey(file);
         const mime = file.type || "application/octet-stream";
-        const extra = extraBytesByKey.get(key) ?? 0;
         const uploaded = await uploadStudioMediaToBlob(file, (info) => {
-          uploadTracker.reportFileBytes(file, info.loaded, file.size + extra);
+          uploadTracker.reportFileBytes(file, info.loaded);
         });
-        uploadTracker.reportFileBytes(file, file.size, file.size + extra);
+        uploadTracker.reportFileBytes(file, file.size);
         const stt = isAudioSource(file)
           ? await attachClientSttWav(file, true, (info) => {
-              uploadTracker.reportFileBytes(
-                file,
-                file.size + info.loaded,
-                file.size + extra,
-              );
+              uploadTracker.reportFileBytes(file, file.size + info.loaded);
             })
           : {};
         uploadTracker.markFileBytesComplete(file);
