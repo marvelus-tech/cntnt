@@ -245,7 +245,7 @@ export function GeneratePage() {
         setMobileStep(4);
         document.getElementById("reel")?.scrollIntoView({ behavior: "smooth" });
       } catch (e) {
-        reelAnalyzeKickoffRef.current = null;
+        // Keep kickoff set so the auto-analyze effect does not retry in a tight loop.
         const message =
           e instanceof Error ? e.message : "Reel analysis failed. Try again.";
         const blocked = Boolean(
@@ -489,6 +489,12 @@ export function GeneratePage() {
 
   return (
     <StudioCanvas>
+      <GeneratingBackdrop
+        active={pageGenerating}
+        statusLine={generating.statusLine}
+        uploadPercent={generating.uploadPercent}
+        coverViewport
+      />
       <div className={styles.studio}>
         <div className={styles.ephemeralStack}>
           {draftBanner ? (
@@ -635,11 +641,6 @@ export function GeneratePage() {
               <div
                 className={`${styles.previewBody} ${styles.previewBodyResults} ${styles.previewShell}`}
               >
-                <GeneratingBackdrop
-                  active={pageGenerating}
-                  statusLine={generating.statusLine}
-                  uploadPercent={generating.uploadPercent}
-                />
                 <div className={styles.previewMain}>
                   <CaptionStack
                     busy={busy}
@@ -726,6 +727,25 @@ export function GeneratePage() {
             data-studio-error
           >
             <p className={styles.errorText}>{error}</p>
+            {inResults && reelMediaReady ? (
+              <div className={styles.errorActions}>
+                <button
+                  type="button"
+                  className={styles.errorPrimary}
+                  onClick={() => void runAnalyzeReel()}
+                  disabled={preparingReel || busy || regenerating}
+                >
+                  Try again
+                </button>
+                <button
+                  type="button"
+                  className={styles.errorSecondary}
+                  onClick={backToEdit}
+                >
+                  Edit brief
+                </button>
+              </div>
+            ) : null}
           </div>
         ) : null}
 

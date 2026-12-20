@@ -11,22 +11,51 @@ export type StudioUploadProgress = (info: {
 
 let cachedPrefix: string | null = null;
 
+const PREFIX_MAX_ATTEMPTS = 3;
+const PREFIX_BACKOFF_MS = [0, 600, 1400];
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, ms);
+  });
+}
+
+/** Clears cached upload prefix (tests and after hard failures). */
+export function resetStudioUploadPrefixCache(): void {
+  cachedPrefix = null;
+}
+
 async function studioUploadPrefix(): Promise<string> {
   if (cachedPrefix) return cachedPrefix;
-  const res = await fetch("/api/media/studio/upload", {
-    method: "GET",
-    credentials: "include",
-  });
-  if (!res.ok) {
-    const data = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new Error(
-      data.error ??
-        "Media upload is unavailable. Sign in and try again, or use a smaller clip.",
-    );
+
+  let lastError: Error | null = null;
+  for (let attempt = 0; attempt < PREFIX_MAX_ATTEMPTS; attempt += 1) {
+    const delay = PREFIX_BACKOFF_MS[attempt] ?? 1400;
+    if (delay > 0) await sleep(delay);
+    try {
+      const res = await fetch("/api/media/studio/upload", {
+        method: "GET",
+        credentials: "include",
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        const message =
+          data.error ??
+          (res.status === 401
+            ? "Sign in to upload large clips, or use a shorter voice note."
+            : "Media upload is unavailable right now. Try again in a moment.");
+        throw new Error(message);
+      }
+      const data = (await res.json()) as { prefix: string };
+      cachedPrefix = data.prefix;
+      return data.prefix;
+    } catch (e) {
+      lastError = e instanceof Error ? e : new Error("Upload unavailable");
+      if (attempt < PREFIX_MAX_ATTEMPTS - 1) continue;
+    }
   }
-  const data = (await res.json()) as { prefix: string };
-  cachedPrefix = data.prefix;
-  return data.prefix;
+  cachedPrefix = null;
+  throw lastError ?? new Error("Media upload is unavailable. Try again.");
 }
 
 export function shouldBlobUploadMedia(file: File): boolean {

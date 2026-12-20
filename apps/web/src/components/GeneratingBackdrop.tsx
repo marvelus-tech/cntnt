@@ -5,6 +5,8 @@ interface GeneratingBackdropProps {
   active: boolean;
   statusLine: string;
   uploadPercent: number | null;
+  /** Fixed full-viewport overlay (Studio results generating/upload/export). */
+  coverViewport?: boolean;
   className?: string;
 }
 
@@ -34,6 +36,7 @@ export function GeneratingBackdrop({
   active,
   statusLine,
   uploadPercent,
+  coverViewport = false,
   className,
 }: GeneratingBackdropProps) {
   const statusId = useId();
@@ -42,12 +45,19 @@ export function GeneratingBackdrop({
 
   return (
     <div
-      className={[styles.backdrop, className].filter(Boolean).join(" ")}
+      className={[
+        styles.backdrop,
+        coverViewport ? styles.backdropViewport : null,
+        className,
+      ]
+        .filter(Boolean)
+        .join(" ")}
       aria-busy="true"
       aria-live="polite"
       aria-labelledby={statusId}
     >
       <div className={styles.orbs} aria-hidden>
+        <span className={styles.orb} />
         <span className={styles.orb} />
         <span className={styles.orb} />
         <span className={styles.orb} />
