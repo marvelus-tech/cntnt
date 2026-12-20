@@ -1,13 +1,54 @@
 import { useEffect, useState } from "react";
-import { Download, Headphones, Play, Sparkles, Upload } from "lucide-react";
+import { Download, Headphones, Play, Upload } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { FaqAccordion } from "../components/FaqAccordion";
 import { FAQ_INTRO, FAQ_ITEMS } from "../content/faqItems";
 import { PRODUCT_DISPLAY_NAME } from "../lib/brand";
 import styles from "./HomePage.module.css";
 
-/** Single cohesive light-key warm neutral poster for frameless 9:16 preview. */
+/** Fallback poster when the rotating hero pool has not resolved yet. */
 export const HERO_POSTER_SRC = "/hero/hero-poster.webp";
+
+/** Random hero pool (client-picked on mount to avoid hydration mismatch). */
+const HERO_IMAGE_POOL = ["coral", "b", "emerald"] as const;
+
+type HeroPoolId = (typeof HERO_IMAGE_POOL)[number];
+
+const HERO_LAST_INDEX_KEY = "r33l-landing-hero-last-index";
+
+function heroSrcFor(id: HeroPoolId): string {
+  return `/hero/soshl-hero-${id}.webp`;
+}
+
+function pickHeroPoolIndex(): number {
+  const len = HERO_IMAGE_POOL.length;
+  if (len <= 1) return 0;
+
+  let last = -1;
+  try {
+    const raw = sessionStorage.getItem(HERO_LAST_INDEX_KEY);
+    if (raw != null) {
+      const parsed = Number.parseInt(raw, 10);
+      if (Number.isFinite(parsed) && parsed >= 0 && parsed < len) {
+        last = parsed;
+      }
+    }
+  } catch {
+    /* private mode / storage blocked */
+  }
+
+  const choices: number[] = [];
+  for (let i = 0; i < len; i++) {
+    if (i !== last) choices.push(i);
+  }
+  const next = choices[Math.floor(Math.random() * choices.length)] ?? 0;
+  try {
+    sessionStorage.setItem(HERO_LAST_INDEX_KEY, String(next));
+  } catch {
+    /* storage blocked */
+  }
+  return next;
+}
 
 const CAPTION_BEAT_MS = 4_500;
 
@@ -86,6 +127,8 @@ function ClipStrip({ activeIndex }: { activeIndex: number }) {
 
 export function HomePage() {
   const location = useLocation();
+  const [heroVariant, setHeroVariant] = useState<HeroPoolId | null>(null);
+  const [heroSrc, setHeroSrc] = useState<string | null>(null);
   const prefersReducedMotion = usePrefersReducedMotion();
   const captionBeatIndex = useCaptionBeatIndex(
     HERO_CAPTION_BEATS.length,
@@ -97,6 +140,15 @@ export function HomePage() {
 
   const captionText =
     HERO_CAPTION_BEATS[captionBeatIndex] ?? HERO_CAPTION_BEATS[0];
+
+  const heroDisplaySrc = heroSrc ?? HERO_POSTER_SRC;
+
+  useEffect(() => {
+    const index = pickHeroPoolIndex();
+    const variant = HERO_IMAGE_POOL[index] ?? HERO_IMAGE_POOL[0];
+    setHeroVariant(variant);
+    setHeroSrc(heroSrcFor(variant));
+  }, [location.pathname, location.key]);
 
   useEffect(() => {
     if (location.hash !== "#faq") return;
@@ -115,7 +167,7 @@ export function HomePage() {
     <figure className={styles.heroPreview} aria-label="Sample reel preview">
       <img
         className={styles.heroPreviewPoster}
-        src={HERO_POSTER_SRC}
+        src={heroDisplaySrc}
         alt=""
         width={720}
         height={1280}
@@ -158,13 +210,12 @@ export function HomePage() {
 
   return (
     <>
-      <section className={styles.hero} aria-labelledby="home-headline">
+      <section
+        className={styles.hero}
+        data-hero={heroVariant ?? undefined}
+        aria-labelledby="home-headline"
+      >
         <div className={styles.heroCanvas}>
-          <p className={styles.heroBadge}>
-            <Sparkles className={styles.heroBadgeIcon} size={14} strokeWidth={2} aria-hidden />
-            Auto captions for short-form reels
-          </p>
-
           <h1 id="home-headline" className={styles.visuallyHidden}>
             Clips in. Reel out.
           </h1>
@@ -239,6 +290,7 @@ export function HomePage() {
 
       <section
         className={styles.workflowSection}
+        data-hero={heroVariant ?? undefined}
         aria-labelledby="workflow-heading"
       >
         <div className={styles.workflowInner}>
@@ -260,7 +312,7 @@ export function HomePage() {
             <div className={styles.workflowFrame}>
               <img
                 className={styles.workflowImage}
-                src={HERO_POSTER_SRC}
+                src={heroDisplaySrc}
                 alt="Creator reviewing a styled reel preview on her phone"
                 width={320}
                 height={420}

@@ -21,6 +21,7 @@ if (process.env.VERCEL !== "1") {
 
 const EXTERNAL = [
   "@vercel/blob",
+  "@vercel/blob/client",
   "@neondatabase/serverless",
   "buffer",
   "crypto",
