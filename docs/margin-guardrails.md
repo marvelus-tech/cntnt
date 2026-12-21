@@ -37,4 +37,4 @@ cd apps/render-worker && modal deploy modal_app.py
 
 ## Database
 
-Applies `scripts/postgres/004_margin_guardrails.sql` (after `002`; `003` is PR1 reels trial).
+Applies `scripts/postgres/004_margin_guardrails.sql` after `003_reels_export_trial.sql` (PR1).
