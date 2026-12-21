@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -136,6 +137,14 @@ def render_caption_frame(
     return img
 
 
+def _ffmpeg_stderr_tail(stderr_file) -> str:
+    stderr_file.seek(0)
+    raw = stderr_file.read()
+    if not raw:
+        return ""
+    return raw.decode("utf-8", errors="replace")[-4000:]
+
+
 def pipe_overlay_video(
     base_mp4: Path,
     captions: list[dict[str, Any]],
@@ -148,53 +157,69 @@ def pipe_overlay_video(
 ) -> None:
     """Decode base, composite RGBA caption frames, re-encode H.264."""
     n_frames = max(1, int(math.ceil(duration_sec * FPS)))
-    enc = subprocess.Popen(
-        [
-            "ffmpeg",
-            "-y",
-            "-f",
-            "rawvideo",
-            "-pix_fmt",
-            "rgba",
-            "-s",
-            f"{WIDTH}x{HEIGHT}",
-            "-r",
-            str(FPS),
-            "-i",
-            "-",
-            "-i",
-            str(base_mp4),
-            "-filter_complex",
-            "[1:v][0:v]overlay=format=auto[v]",
-            "-map",
-            "[v]",
-            "-map",
-            "1:a?",
-            "-c:v",
-            "libx264",
-            "-preset",
-            preset,
-            "-crf",
-            str(crf),
-            "-profile:v",
-            "high",
-            "-pix_fmt",
-            "yuv420p",
-            "-c:a",
-            "copy",
-            "-movflags",
-            "+faststart",
-            "-shortest",
-            str(out_mp4),
-        ],
-        stdin=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
-    )
-    assert enc.stdin is not None
-    for i in range(n_frames):
-        t = i / FPS
-        frame = render_caption_frame(captions, end_card, brand, t)
-        enc.stdin.write(frame.tobytes())
-    enc.stdin.close()
-    if enc.wait() != 0:
-        raise RuntimeError("caption overlay ffmpeg failed")
+    stderr_f = tempfile.TemporaryFile(mode="w+b")
+    try:
+        enc = subprocess.Popen(
+            [
+                "ffmpeg",
+                "-y",
+                "-f",
+                "rawvideo",
+                "-pix_fmt",
+                "rgba",
+                "-s",
+                f"{WIDTH}x{HEIGHT}",
+                "-r",
+                str(FPS),
+                "-i",
+                "-",
+                "-i",
+                str(base_mp4),
+                "-filter_complex",
+                "[1:v][0:v]overlay=format=auto[v]",
+                "-map",
+                "[v]",
+                "-map",
+                "1:a?",
+                "-c:v",
+                "libx264",
+                "-preset",
+                preset,
+                "-crf",
+                str(crf),
+                "-profile:v",
+                "high",
+                "-pix_fmt",
+                "yuv420p",
+                "-c:a",
+                "copy",
+                "-movflags",
+                "+faststart",
+                "-shortest",
+                str(out_mp4),
+            ],
+            stdin=subprocess.PIPE,
+            stderr=stderr_f,
+        )
+        assert enc.stdin is not None
+        for i in range(n_frames):
+            t = i / FPS
+            frame = render_caption_frame(captions, end_card, brand, t)
+            try:
+                enc.stdin.write(frame.tobytes())
+            except BrokenPipeError:
+                break
+        try:
+            enc.stdin.close()
+        except BrokenPipeError:
+            pass
+        rc = enc.wait()
+        err_tail = _ffmpeg_stderr_tail(stderr_f)
+        if rc != 0:
+            detail = err_tail or "(no ffmpeg stderr)"
+            raise RuntimeError(f"caption overlay ffmpeg failed (exit {rc}): {detail}")
+        if not out_mp4.is_file() or out_mp4.stat().st_size <= 0:
+            detail = err_tail or "(no ffmpeg stderr)"
+            raise RuntimeError(f"caption overlay produced no output: {detail}")
+    finally:
+        stderr_f.close()

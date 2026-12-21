@@ -24,6 +24,32 @@ export function fileMatchesHouseClip(file: File, housePath: string): boolean {
 }
 
 /** HTTPS from recipe, else blob upload map, else first local video file name match. */
+/** HEVC / .mov HTTPS sources need server preview-proxy for Studio playback. */
+export function studioClipNeedsPreviewProxy(input: {
+  recipe?: EditRecipe;
+  httpsSource?: string;
+  candidateUrl?: string;
+}): boolean {
+  if (!input.httpsSource) return false;
+  const clips = input.recipe?.houseProject?.sources.clips ?? [];
+  if (!clips.length) {
+    return (
+      input.httpsSource.toLowerCase().includes(".mov") ||
+      (input.candidateUrl?.toLowerCase().includes(".mov") ?? false)
+    );
+  }
+  const preferred = clips.find((c) => c.kind === "screen") ?? clips[0]!;
+  const codec = preferred.mediaProbe?.codec?.toLowerCase();
+  const housePath = preferred.file ?? "";
+  return (
+    codec?.includes("hevc") === true ||
+    codec?.includes("h265") === true ||
+    housePath.toLowerCase().endsWith(".mov") ||
+    input.httpsSource.toLowerCase().includes(".mov") ||
+    (input.candidateUrl?.toLowerCase().includes(".mov") ?? false)
+  );
+}
+
 export function resolveStudioPreviewVideoUrl(input: {
   recipe?: EditRecipe;
   mediaFiles: File[];

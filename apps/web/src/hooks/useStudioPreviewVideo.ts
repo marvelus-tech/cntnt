@@ -5,15 +5,9 @@ import {
   houseClipBasename,
   resolveStudioPreviewObjectUrl,
   resolveStudioPreviewVideoUrl,
+  studioClipNeedsPreviewProxy,
 } from "../lib/studioPreviewVideo";
 import { probeStudioPreviewVideoUrl } from "../lib/studioPreviewVideoProbe";
-
-function primaryClipCodec(recipe?: EditRecipe): string | undefined {
-  const clips = recipe?.houseProject?.sources.clips ?? [];
-  if (!clips.length) return undefined;
-  const preferred = clips.find((c) => c.kind === "screen") ?? clips[0];
-  return preferred?.mediaProbe?.codec?.toLowerCase();
-}
 
 export function useStudioPreviewVideo(input: {
   recipe?: EditRecipe;
@@ -70,29 +64,18 @@ export function useStudioPreviewVideo(input: {
       const crossOrigin =
         candidateUrl.startsWith("https://") ? ("anonymous" as const) : undefined;
 
-      if (await probeStudioPreviewVideoUrl(candidateUrl, { crossOrigin })) {
-        if (!cancelled) setPreviewVideoUrl(candidateUrl);
-        return;
-      }
-
-      if (objectUrl && objectUrl !== candidateUrl) {
-        if (await probeStudioPreviewVideoUrl(objectUrl)) {
-          if (!cancelled) setPreviewVideoUrl(objectUrl);
-          return;
-        }
-      }
-
       const httpsSource =
         httpsUrl ??
         (candidateUrl.startsWith("https://") ? candidateUrl : undefined);
-      const codec = primaryClipCodec(input.recipe);
-      const needsProxy =
-        Boolean(httpsSource) &&
-        (codec?.includes("hevc") ||
-          codec?.includes("h265") ||
-          candidateUrl.toLowerCase().includes(".mov"));
 
-      if (needsProxy && httpsSource) {
+      if (
+        studioClipNeedsPreviewProxy({
+          recipe: input.recipe,
+          httpsSource,
+          candidateUrl,
+        }) &&
+        httpsSource
+      ) {
         const housePath =
           input.recipe?.houseProject?.sources.clips?.[0]?.file ?? "clip.mov";
         const proxy = await fetchStudioPreviewProxy({
@@ -105,6 +88,18 @@ export function useStudioPreviewVideo(input: {
             setPreviewVideoUrl(proxy);
             return;
           }
+        }
+      }
+
+      if (await probeStudioPreviewVideoUrl(candidateUrl, { crossOrigin })) {
+        if (!cancelled) setPreviewVideoUrl(candidateUrl);
+        return;
+      }
+
+      if (objectUrl && objectUrl !== candidateUrl) {
+        if (await probeStudioPreviewVideoUrl(objectUrl)) {
+          if (!cancelled) setPreviewVideoUrl(objectUrl);
+          return;
         }
       }
 

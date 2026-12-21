@@ -4,6 +4,7 @@ import {
   fileMatchesHouseClip,
   houseClipBasename,
   resolveStudioPreviewVideoUrl,
+  studioClipNeedsPreviewProxy,
 } from "./studioPreviewVideo";
 
 describe("studioPreviewVideo", () => {
@@ -17,6 +18,76 @@ describe("studioPreviewVideo", () => {
     const file = new File([], "ScreenRecording.mov", { type: "video/quicktime" });
     expect(
       fileMatchesHouseClip(file, "broll/clip_0_ScreenRecording.mov"),
+    ).toBe(true);
+  });
+
+  it("flags prepared .mov house clips for preview-proxy", () => {
+    const recipe = parseEditRecipe({
+      schemaVersion: "1.0.0",
+      title: "t",
+      exportPreset: "instagram_reel_1080x1920",
+      fps: 30,
+      durationSec: 8,
+      width: 1080,
+      height: 1920,
+      textLayers: [
+        {
+          id: "a",
+          composition: "BottomCaption",
+          zIndex: 1,
+          startSec: 0,
+          endSec: 2,
+          behindSubject: false,
+          props: { text: "x" },
+        },
+      ],
+      audio: { preset: "reel_hook_v1" },
+      houseProject: {
+        schemaVersion: "1.0.0",
+        brand: {
+          name: "A",
+          handle: "@a",
+          textColor: "#EFEAD8",
+          accent: "#C8F55A",
+          ink: "#10110E",
+          fontMain: "Inter Black",
+          fontContrast: "Instrument Serif Italic",
+        },
+        sources: {
+          voice: [{ id: "main", file: "voice/main.m4a" }],
+          clips: [
+            {
+              id: "c1",
+              file: "broll/clip_0_screen.mov",
+              kind: "screen",
+              mediaProbe: { codec: "h264", width: 1080, height: 1920 },
+            },
+          ],
+          stills: [],
+        },
+        phrases: [
+          {
+            id: "p1",
+            src: "main",
+            s: 0,
+            e: 1,
+            gapAfter: 0,
+            text: "one",
+            kind: "hook",
+            approved: false,
+          },
+        ],
+        shots: [],
+        captions: [],
+        cutListApproved: false,
+      },
+    });
+    expect(
+      studioClipNeedsPreviewProxy({
+        recipe,
+        httpsSource: "https://blob.example/clip.mov",
+        candidateUrl: "https://blob.example/clip.mov",
+      }),
     ).toBe(true);
   });
 
