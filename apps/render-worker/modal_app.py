@@ -69,6 +69,7 @@ image = (
     .add_local_python_source("house_export_video")
     .add_local_python_source("house_export_watermark")
     .add_local_python_source("house_export_qa")
+    .add_local_python_source("house_export_watermark")
     .add_local_python_source("house_media_probe")
     .add_local_python_source("house_quiet_stretches")
 )

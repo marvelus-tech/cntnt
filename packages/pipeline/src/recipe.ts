@@ -13,6 +13,7 @@ import type {
   TokenUsage,
 } from "./types.js";
 import { retrieveTopK } from "./retrieve.js";
+import { resolveXaiChatModel } from "./xaiModels.js";
 
 export interface RecipeGenerateOptions {
   xaiApiKey?: string;
@@ -54,7 +55,7 @@ export async function recipeFromSources(
       );
       return {
         recipe: grok.recipe,
-        model: "grok-3-latest",
+        model: resolveXaiChatModel(),
         stub: false,
         retrievalIds: retrieved.map((c) => c.id),
         usage: grok.usage,
@@ -249,7 +250,7 @@ Prefer HouseKineticCaption + BottomCaption + EndCard for soshl-house; brand colo
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      model: "grok-3-latest",
+      model: resolveXaiChatModel(),
       temperature: 0.4,
       messages: [
         { role: "system", content: system },

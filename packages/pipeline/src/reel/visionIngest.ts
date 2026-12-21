@@ -1,3 +1,5 @@
+import { resolveXaiVisionModel } from "../xaiModels.js";
+
 /**
  * Template/reference still ingest → styleFlavor (reference §10 + plan vision-ingest).
  */
@@ -40,7 +42,7 @@ async function xaiVisionStyleFlavor(
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      model: "grok-2-vision-1212",
+      model: resolveXaiVisionModel(),
       temperature: 0.2,
       messages: [
         {

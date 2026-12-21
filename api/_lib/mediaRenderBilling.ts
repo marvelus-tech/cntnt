@@ -25,6 +25,12 @@ import {
   reelsRequiredForRecipe,
 } from "./reels.js";
 import {
+  allowsRepeatInputFreeExport,
+  emailAlreadyUsedFreeWatermarked,
+  releaseEmailGatedFreeWatermarked,
+  reserveEmailGatedFreeWatermarked,
+} from "./marginMediaRender.js";
+import {
   isApiKeyPrincipal,
   resolvePrincipal,
   type Principal,
@@ -137,7 +143,8 @@ export function respondInsufficientReels(
 export async function planMediaRenderBilling(
   principal: Principal,
   recipe: EditRecipe,
-  renderSections?: string[],
+  renderSections: string[] | undefined,
+  jobId: string,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<MediaRenderBillingPlan> {
   const inputHash = mediaRenderInputHash(recipe, renderSections);
@@ -175,7 +182,10 @@ export async function planMediaRenderBilling(
     inputIdempotencyKey,
     env,
   );
-  if (priorInputSpend) {
+  if (
+    priorInputSpend &&
+    (await allowsRepeatInputFreeExport(principal, jobId, recipe, env))
+  ) {
     return {
       mode: "repeat_input",
       reels: 0,
@@ -189,8 +199,13 @@ export async function planMediaRenderBilling(
   }
 
   const trialState = await getFreeWatermarkedTrialState(principal.userId, env);
+  const emailTrialOk = !(await emailAlreadyUsedFreeWatermarked(
+    principal.email,
+    env,
+  ));
   if (
     trialState.available &&
+    emailTrialOk &&
     freeWatermarkedTrialEligible(recipe, renderSections)
   ) {
     return {
@@ -255,12 +270,23 @@ export async function spendMediaRenderBilling(
   const { plan } = ctx;
 
   if (plan.mode === "free_trial_watermarked") {
+    const emailReserved = await reserveEmailGatedFreeWatermarked(
+      principal,
+      ctx.jobId,
+      env,
+    );
+    if (!emailReserved) {
+      const balanceReels = await getWalletReelBalance(principal.userId, env);
+      respondInsufficientReels(res, balanceReels, plan.reels || 1);
+      return false;
+    }
     const outcome = await consumeFreeWatermarkedTrial(
       principal.userId,
       ctx.jobId,
       env,
     );
     if (outcome === "already_used") {
+      await releaseEmailGatedFreeWatermarked(principal, ctx.jobId, env);
       const balanceReels = await getWalletReelBalance(principal.userId, env);
       respondInsufficientReels(res, balanceReels, plan.reels || 1);
       return false;
@@ -327,6 +353,7 @@ export async function refundMediaRenderBilling(
 
   if (plan.mode === "free_trial_watermarked" || plan.usedFreeTrial) {
     await restoreFreeWatermarkedTrial(principal.userId, ctx.jobId, env);
+    await releaseEmailGatedFreeWatermarked(principal, ctx.jobId, env);
     return;
   }
 

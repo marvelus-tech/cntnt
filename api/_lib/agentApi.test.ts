@@ -66,7 +66,7 @@ describe("usage event shape", () => {
     const row = usageEventToRow({
       userId: "u1",
       runId: "run_abc",
-      model: "grok-3-latest",
+      model: "grok-4-1-fast-non-reasoning",
       inputTokens: 10.7,
       outputTokens: 3.2,
       latencyMs: 99.1,

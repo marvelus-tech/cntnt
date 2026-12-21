@@ -9,6 +9,7 @@ import type {
 } from "./types.js";
 import { retrieveTopK } from "./retrieve.js";
 import { recipeFromSources, type RecipeGenerateOptions } from "./recipe.js";
+import { resolveXaiChatModel } from "./xaiModels.js";
 
 export type CaptionGenerateOptions = RecipeGenerateOptions;
 
@@ -39,7 +40,7 @@ export async function generateInstagramCaption(
       );
       caption = grok.caption;
       hashtagsBlock = grok.hashtagsBlock;
-      model = "grok-3-latest";
+      model = resolveXaiChatModel();
       stub = false;
       usage = grok.usage;
     } catch {
@@ -161,7 +162,7 @@ Hashtag policy: ${pack.platformRules.instagram.hashtagPolicy}. No markdown fence
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      model: "grok-3-latest",
+      model: resolveXaiChatModel(),
       temperature: 0.5,
       messages: [
         { role: "system", content: system },

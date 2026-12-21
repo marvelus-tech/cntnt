@@ -10,6 +10,7 @@ import {
   spendMediaRenderBilling,
   type MediaRenderSpendContext,
 } from "../../../_lib/mediaRenderBilling.js";
+import { recordMarginJobReexport } from "../../../_lib/marginMediaRender.js";
 import {
   getMediaJob,
   hasModalCredentials,
@@ -117,6 +118,7 @@ export default async function handler(
     principal,
     recipeForRender,
     renderSections,
+    id,
     process.env,
   );
 
@@ -227,6 +229,7 @@ export default async function handler(
         },
         process.env,
       );
+      await recordMarginJobReexport(principal, id, recipeForRender, process.env);
       res.status(200).json({
         job: done,
         billing: {
