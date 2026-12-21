@@ -54,6 +54,10 @@ export function useStudioPreviewVideo(input: {
     let cancelled = false;
 
     async function resolvePlayableUrl() {
+      if (!candidateUrl) {
+        if (!cancelled) setPreviewVideoUrl(undefined);
+        return;
+      }
       const url = await resolveStudioPreviewPlaybackUrl({
         candidateUrl,
         httpsSource:
