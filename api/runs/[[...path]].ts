@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { parseSessionCookie } from "../_lib/authSession.js";
 import { parseJsonBody } from "../_lib/requestBody.js";
+import { listStudioExports } from "../_lib/mediaJobHistory.js";
 import {
   deleteRun,
   getRun,
@@ -35,8 +36,11 @@ export default async function handler(
         res.status(405).json({ error: "Method not allowed" });
         return;
       }
-      const runs = await listRuns(session.userId, process.env);
-      res.status(200).json({ runs });
+      const [runs, studioExports] = await Promise.all([
+        listRuns(session.userId, process.env),
+        listStudioExports(session.userId, process.env),
+      ]);
+      res.status(200).json({ runs, studioExports });
       return;
     }
 

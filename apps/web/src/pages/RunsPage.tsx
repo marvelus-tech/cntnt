@@ -18,6 +18,13 @@ interface RunListItem {
   captionPreview: string;
 }
 
+interface StudioExportListItem {
+  jobId: string;
+  createdAt: string;
+  labelPreview: string;
+  outputMp4Url: string;
+}
+
 interface ApiKeyItem {
   id: string;
   name: string;
@@ -48,6 +55,9 @@ export function RunsPage() {
       ? "in"
       : "out";
   const [runs, setRuns] = useState<RunListItem[]>([]);
+  const [studioExports, setStudioExports] = useState<StudioExportListItem[]>(
+    [],
+  );
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [keys, setKeys] = useState<ApiKeyItem[]>([]);
@@ -63,17 +73,20 @@ export function RunsPage() {
     try {
       const { response, data } = await fetchJson<{
         runs?: RunListItem[];
+        studioExports?: StudioExportListItem[];
         error?: string;
       }>(RUNS_LIST_API, { credentials: "include" });
 
       if (response.status === 401) {
         setRuns([]);
+        setStudioExports([]);
         return;
       }
       if (!response.ok) {
         throw new Error(data.error ?? "Could not load your work");
       }
       setRuns(data.runs ?? []);
+      setStudioExports(data.studioExports ?? []);
     } catch (e) {
       let message = "Couldn't load past work. Try again.";
       if (e instanceof ApiResponseError) {
@@ -88,6 +101,7 @@ export function RunsPage() {
       }
       setError(message);
       setRuns([]);
+      setStudioExports([]);
     } finally {
       setLoading(false);
     }
@@ -277,7 +291,7 @@ export function RunsPage() {
             </button>
           </div>
         ) : null}
-        {!loading && !error && runs.length === 0 ? (
+        {!loading && !error && runs.length === 0 && studioExports.length === 0 ? (
           <div className={styles.empty}>
             <p className={styles.emptyLead}>No saved runs yet.</p>
             <p className={styles.muted}>
@@ -289,6 +303,56 @@ export function RunsPage() {
           </div>
         ) : null}
         <ul className={styles.grid}>
+          {studioExports.map((exp) => {
+            const title = runCardTitle(exp.labelPreview);
+            const poster = posterStyleFromRunId(exp.jobId);
+            return (
+              <li key={exp.jobId}>
+                <div className={styles.workCardWrap}>
+                  <div className={styles.workCard}>
+                    <Link
+                      className={styles.exportOpen}
+                      to={`/generate?jobId=${encodeURIComponent(exp.jobId)}&step=4`}
+                    >
+                      <div
+                        className={styles.poster}
+                        style={{
+                          background: poster.background,
+                          color: poster.foreground,
+                        }}
+                      >
+                        <span className={styles.posterTitle}>{title}</span>
+                      </div>
+                      <div className={styles.meta}>
+                        <h3 className={styles.cardTitle}>{title}</h3>
+                        <p className={styles.statusRow}>
+                          <span
+                            className={styles.statusDot}
+                            data-ready
+                            aria-hidden
+                          />
+                          <span className={styles.statusText}>Export ready</span>
+                          <span className={styles.when}>
+                            {formatWhen(exp.createdAt)}
+                          </span>
+                        </p>
+                        <p className={styles.blurb}>
+                          Open in Studio or download your MP4.
+                        </p>
+                      </div>
+                    </Link>
+                    <a
+                      className={styles.exportDownload}
+                      href={exp.outputMp4Url}
+                      download
+                    >
+                      Download MP4
+                    </a>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
           {runs.map((run) => {
             const title = runCardTitle(run.briefPreview);
             const blurb = runCardBlurb(run.captionPreview);
