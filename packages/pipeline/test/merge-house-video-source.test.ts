@@ -4,9 +4,56 @@ import { parseEditRecipe, parseHouseReelProject } from "@cntnt/edit-recipe";
 import {
   mergeHouseProjectIntoRecipe,
   videoSourceFromHouseClips,
+  videoSourceFromHouseProject,
 } from "../src/reel/mergeHouseRecipe.js";
 
 describe("house clip videoSource for preview/export recipe", () => {
+  it("uses promoted voice video URL when prepare ingests a lone clip (Make reel)", () => {
+    const houseProject = parseHouseReelProject({
+      schemaVersion: "1.0.0",
+      id: "house_voice_video",
+      styleFlavor: "soshl-house-default",
+      brand: {
+        name: "R33L",
+        handle: "@r33l",
+        textColor: "#EFEAD8",
+        accent: "#C8F55A",
+        ink: "#10110E",
+      },
+      sources: {
+        voice: [{ id: "main", file: "voice/voice_0_iphone.mov" }],
+        clips: [],
+        stills: [],
+      },
+      phrases: [
+        {
+          id: "p01",
+          src: "main",
+          s: 0,
+          e: 2,
+          text: "hi",
+          words: [0, 1],
+          kind: "hook",
+        },
+      ],
+      shots: [],
+      captions: [],
+    });
+
+    const urls = new Map([
+      [
+        "voice/voice_0_iphone.mov",
+        "https://abc.public.blob.vercel-storage.com/iphone.mov",
+      ],
+    ]);
+
+    const videoSource = videoSourceFromHouseProject(houseProject, urls);
+    assert.equal(
+      videoSource?.url,
+      "https://abc.public.blob.vercel-storage.com/iphone.mov",
+    );
+  });
+
   it("prefers screen clip blob URL", () => {
     const houseProject = parseHouseReelProject({
       schemaVersion: "1.0.0",

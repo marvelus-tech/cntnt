@@ -1,13 +1,11 @@
 import type { EditRecipe } from "@cntnt/edit-recipe";
 import { useEffect, useMemo, useState } from "react";
 import { fetchStudioPreviewProxy } from "../lib/api/previewProxyClient";
+import { resolveStudioPreviewPlaybackUrl } from "../lib/studioPreviewPlayback";
 import {
-  houseClipBasename,
+  resolveStudioPreviewHttpsSource,
   resolveStudioPreviewObjectUrl,
-  resolveStudioPreviewVideoUrl,
-  studioClipNeedsPreviewProxy,
 } from "../lib/studioPreviewVideo";
-import { probeStudioPreviewVideoUrl } from "../lib/studioPreviewVideoProbe";
 
 export function useStudioPreviewVideo(input: {
   recipe?: EditRecipe;
@@ -16,7 +14,7 @@ export function useStudioPreviewVideo(input: {
 }) {
   const httpsUrl = useMemo(
     () =>
-      resolveStudioPreviewVideoUrl({
+      resolveStudioPreviewHttpsSource({
         recipe: input.recipe,
         mediaFiles: input.mediaFiles,
         blobUrlsByFileName: input.blobUrlsByFileName,
@@ -55,61 +53,19 @@ export function useStudioPreviewVideo(input: {
 
     async function resolvePlayableUrl() {
       if (!candidateUrl) {
-        setPreviewVideoUrl(undefined);
+        if (!cancelled) setPreviewVideoUrl(undefined);
         return;
       }
-
-      const crossOrigin =
-        candidateUrl.startsWith("https://") ? ("anonymous" as const) : undefined;
-
-      const httpsSource =
-        httpsUrl ??
-        (candidateUrl.startsWith("https://") ? candidateUrl : undefined);
-
-      const needsProxy = studioClipNeedsPreviewProxy({
-        recipe: input.recipe,
-        httpsSource,
+      const url = await resolveStudioPreviewPlaybackUrl({
         candidateUrl,
+        httpsSource:
+          httpsUrl ??
+          (candidateUrl.startsWith("https://") ? candidateUrl : undefined),
+        objectUrl,
+        recipe: input.recipe,
+        fetchPreviewProxy: fetchStudioPreviewProxy,
       });
-
-      if (needsProxy && httpsSource) {
-        const housePath =
-          input.recipe?.houseProject?.sources.clips?.[0]?.file ?? "clip.mov";
-        const proxy = await fetchStudioPreviewProxy({
-          inputUrl: httpsSource,
-          filename: houseClipBasename(housePath),
-          maxSec: Math.min(60, (input.recipe?.durationSec ?? 12) + 8),
-        });
-        if (proxy && !cancelled) {
-          setPreviewVideoUrl(proxy);
-          return;
-        }
-      }
-
-      if (needsProxy && candidateUrl.startsWith("https://")) {
-        if (objectUrl && objectUrl !== candidateUrl) {
-          if (await probeStudioPreviewVideoUrl(objectUrl)) {
-            if (!cancelled) setPreviewVideoUrl(objectUrl);
-            return;
-          }
-        }
-        if (!cancelled) setPreviewVideoUrl(candidateUrl);
-        return;
-      }
-
-      if (await probeStudioPreviewVideoUrl(candidateUrl, { crossOrigin })) {
-        if (!cancelled) setPreviewVideoUrl(candidateUrl);
-        return;
-      }
-
-      if (objectUrl && objectUrl !== candidateUrl) {
-        if (await probeStudioPreviewVideoUrl(objectUrl)) {
-          if (!cancelled) setPreviewVideoUrl(objectUrl);
-          return;
-        }
-      }
-
-      if (!cancelled) setPreviewVideoUrl(candidateUrl);
+      if (!cancelled) setPreviewVideoUrl(url);
     }
 
     void resolvePlayableUrl();

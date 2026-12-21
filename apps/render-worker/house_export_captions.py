@@ -9,6 +9,8 @@ from typing import Any
 
 from PIL import Image, ImageDraw, ImageFont
 
+from house_export_video import H264_LIMITED_RANGE_ARGS, LIMITED_YUV420P_FILTER
+
 WIDTH = 1080
 HEIGHT = 1920
 FPS = 30
@@ -176,7 +178,7 @@ def pipe_overlay_video(
                 "-i",
                 str(base_mp4),
                 "-filter_complex",
-                "[1:v][0:v]overlay=format=auto[v]",
+                f"[1:v][0:v]overlay=format=auto,{LIMITED_YUV420P_FILTER}[v]",
                 "-map",
                 "[v]",
                 "-map",
@@ -189,8 +191,7 @@ def pipe_overlay_video(
                 str(crf),
                 "-profile:v",
                 "high",
-                "-pix_fmt",
-                "yuv420p",
+                *H264_LIMITED_RANGE_ARGS,
                 "-c:a",
                 "copy",
                 "-movflags",
