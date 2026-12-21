@@ -6,6 +6,11 @@ import {
   type EditRecipe,
 } from "./schema.js";
 import { HOUSE_VISUAL_PRESET } from "./houseDefaults.js";
+import {
+  isAccentColorId,
+  isColorGradeId,
+  isStylePackId,
+} from "./visualLook.js";
 
 export interface ParseLlmRecipeDefaults {
   stylePackId?: string;
@@ -236,6 +241,10 @@ export function coerceLlmEditRecipe(
   if (raw.visual && typeof raw.visual === "object") {
     const visual = { ...(raw.visual as Record<string, unknown>) };
     visual.preset = coerceVisualPreset(visual.preset);
+    // Drop unknown look ids so an old model response still validates.
+    if (!isStylePackId(visual.stylePack)) delete visual.stylePack;
+    if (!isColorGradeId(visual.colorGrade)) delete visual.colorGrade;
+    if (!isAccentColorId(visual.accentColor)) delete visual.accentColor;
     raw.visual = visual;
   }
 

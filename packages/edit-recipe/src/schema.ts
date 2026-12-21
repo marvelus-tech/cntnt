@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { HOUSE_VISUAL_PRESET } from "./houseDefaults.js";
 import {
+  ACCENT_COLOR_IDS,
+  COLOR_GRADE_IDS,
+  STYLE_PACK_IDS,
+} from "./visualLook.js";
+import {
   houseReelProjectSchema,
   RENDER_PRESETS,
   type HouseRenderSection,
@@ -92,6 +97,13 @@ export const gradeHintsSchema = z.object({
 export const visualStyleSchema = z.object({
   preset: z.enum(VISUAL_PRESETS).default(HOUSE_VISUAL_PRESET),
   grade: gradeHintsSchema.optional(),
+  /**
+   * Look fields are optional so recipes written before style packs still parse.
+   * resolveVisualLook() fills bold_clean / natural / lime when a field is omitted.
+   */
+  stylePack: z.enum(STYLE_PACK_IDS).optional(),
+  colorGrade: z.enum(COLOR_GRADE_IDS).optional(),
+  accentColor: z.enum(ACCENT_COLOR_IDS).optional(),
 });
 
 const textLayerBase = z.object({

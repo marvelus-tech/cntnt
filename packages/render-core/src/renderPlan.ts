@@ -1,6 +1,7 @@
 import type { EditRecipe } from "@cntnt/edit-recipe";
 import {
   HOUSE_VISUAL_PRESET,
+  colorGradeFfmpegFilter,
   houseFfmpegEqFilter,
   houseWorkerSectionKeys,
   resolveHouseExportEncode,
@@ -64,6 +65,10 @@ export function buildRenderPlan(jobId: string, recipe: EditRecipe): RenderPlan {
   const isHouse = isHouseRender(recipe);
   const brollGrade = recipe.visual?.grade ?? SOSHL_HOUSE_BROLL_GRADE;
   const hookGrade = recipe.houseProject?.hook?.grade ?? SOSHL_HOUSE_HOOK_GRADE;
+  // A chosen color grade replaces the legacy hook/body eq split.
+  const namedGrade = recipe.visual?.colorGrade
+    ? colorGradeFfmpegFilter(recipe.visual.colorGrade)
+    : undefined;
   const sectionRanges =
     isHouse && recipe.houseProject
       ? resolveHouseSectionRanges(recipe.houseProject, recipe.durationSec)
@@ -91,8 +96,10 @@ export function buildRenderPlan(jobId: string, recipe: EditRecipe): RenderPlan {
     audioFilter: getAudioFilterGraph(recipe),
     maskKeyframeTimes: listMaskKeyframeTimes(recipe),
     renderPreset: recipe.renderPreset ?? "default",
-    videoGradeFilter: isHouse ? houseFfmpegEqFilter(brollGrade) : undefined,
-    hookGradeFilter: isHouse ? houseFfmpegEqFilter(hookGrade) : undefined,
+    videoGradeFilter:
+      namedGrade ?? (isHouse ? houseFfmpegEqFilter(brollGrade) : undefined),
+    hookGradeFilter:
+      namedGrade ?? (isHouse ? houseFfmpegEqFilter(hookGrade) : undefined),
     renderSections: recipe.renderSections,
     sectionRanges,
     partialRenderNote:

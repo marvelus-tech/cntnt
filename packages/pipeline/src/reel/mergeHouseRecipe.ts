@@ -9,6 +9,19 @@ import {
 } from "@cntnt/edit-recipe";
 import { MAX_EXPORT_SECONDS } from "../studioLimits.js";
 
+function carryVisualLook(
+  visual: NonNullable<EditRecipe["visual"]>,
+  source: EditRecipe["visual"] | undefined,
+): NonNullable<EditRecipe["visual"]> {
+  if (!source) return visual;
+  return {
+    ...visual,
+    ...(source.stylePack ? { stylePack: source.stylePack } : {}),
+    ...(source.colorGrade ? { colorGrade: source.colorGrade } : {}),
+    ...(source.accentColor ? { accentColor: source.accentColor } : {}),
+  };
+}
+
 function durationFromPhrases(phrases: PhraseEdl[]): number {
   const spans = phraseOutputSpans(phrases);
   if (spans.length === 0) return 12;
@@ -216,9 +229,11 @@ export function mergeHouseProjectIntoRecipe(
     textLayers,
     ...(videoSource ? { videoSource } : {}),
     ...(houseSourceUrls ? { houseSourceUrls } : {}),
-    visual:
+    visual: carryVisualLook(
       recipe.visual?.preset === "soshl-house"
         ? recipe.visual
         : { preset: "soshl-house", grade: { ...houseGradeHints } },
+      recipe.visual,
+    ),
   });
 }

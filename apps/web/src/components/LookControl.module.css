@@ -1,0 +1,151 @@
+.look {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.85rem 0.9rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35rem 1rem;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+}
+
+.packGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.card,
+.cardOn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  min-height: 5.25rem;
+  padding: 0.7rem 0.75rem 0.6rem;
+  border-radius: 12px;
+  text-align: left;
+  cursor: pointer;
+  background: #fff;
+}
+
+.card {
+  border: 1px solid var(--border);
+  color: var(--ink);
+}
+
+.cardOn {
+  border: 1.5px solid var(--ink);
+  color: var(--ink);
+}
+
+.card:hover,
+.cardOn:hover {
+  background: var(--bg);
+}
+
+.specimen {
+  font-size: 1.35rem;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+
+.cardLabel {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.7rem;
+}
+
+.rowLabel {
+  flex: 0 0 auto;
+  min-width: 3.25rem;
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.chips,
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.chip,
+.chipOn {
+  padding: 0.28rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chip {
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--ink);
+}
+
+.chipOn {
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: #f7f3e9;
+}
+
+.swatch,
+.swatchOn {
+  width: 1.65rem;
+  height: 1.65rem;
+  padding: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.swatch {
+  border: 1px solid rgb(18 17 16 / 18%);
+}
+
+.swatchOn {
+  border: 1px solid var(--ink);
+  box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--ink);
+}
+
+@media (max-width: 520px) {
+  .specimen {
+    font-size: 1.15rem;
+  }
+}

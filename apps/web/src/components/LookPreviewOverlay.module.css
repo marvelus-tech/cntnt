@@ -1,0 +1,33 @@
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  container-type: size;
+}
+
+.line {
+  position: absolute;
+  margin: 0;
+  font-size: clamp(0.85rem, 3.4cqw, 1.35rem);
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
+.cursor {
+  display: inline-block;
+  margin-left: 0.12em;
+  animation: lookCursor 1s steps(1) infinite;
+}
+
+@keyframes lookCursor {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cursor {
+    animation: none;
+  }
+}
