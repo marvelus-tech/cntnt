@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { isExportDownloadReady } from "./mediaJobState";
 import {
   generateResultFromExportJob,
+  isExportJobRestoreActive,
   shouldEnterResultsForJobId,
 } from "./studioJobHydration";
 
@@ -24,6 +25,37 @@ describe("studioJobHydration", () => {
     expect(out.runId).toBe("export_mj_test");
     expect(out.recipe).toBe(recipe);
     expect(out.outputs).toHaveLength(0);
+  });
+
+  it("keeps restore active until recipe is in UI or export is ready", () => {
+    expect(
+      isExportJobRestoreActive("mj_1", {
+        resumePending: true,
+        job: null,
+        loadError: null,
+        hasRecipeInUi: false,
+      }),
+    ).toBe(true);
+    expect(
+      isExportJobRestoreActive("mj_1", {
+        resumePending: false,
+        job: {
+          id: "mj_1",
+          status: "succeeded",
+          outputMp4Url: "https://blob/out.mp4",
+        },
+        loadError: null,
+        hasRecipeInUi: false,
+      }),
+    ).toBe(false);
+    expect(
+      isExportJobRestoreActive("mj_1", {
+        resumePending: false,
+        job: null,
+        loadError: null,
+        hasRecipeInUi: false,
+      }),
+    ).toBe(true);
   });
 
   it("treats succeeded job with output as download-ready after reload", () => {

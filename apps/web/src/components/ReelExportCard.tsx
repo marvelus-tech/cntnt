@@ -15,7 +15,8 @@ import {
   EXPORT_MAX_SECONDS,
 } from "../lib/creditsConfig";
 import type { InsufficientCreditsError } from "../lib/api/insufficientCredits";
-import { posterStyleFromRunId } from "../lib/runPoster";
+import { mediaJobDownloadUrl } from "../lib/mediaJobDownload";
+import { exportReadyPosterStyle } from "../lib/runPoster";
 import { ReelExportInsufficientCredits } from "./ReelExportInsufficientCredits";
 import { ReelReviewDrawer } from "./ReelReviewDrawer";
 import { StudioReelPreview } from "./StudioReelPreview";
@@ -177,7 +178,8 @@ export function ReelExportCard({
     Boolean(reelTranscribe?.length && reelTranscribe.every((r) => r.stub));
 
   const exportReady = isExportDownloadReady(job);
-  const poster = posterStyleFromRunId(runId ?? recipe.houseProject?.id ?? "reel");
+  const poster = exportReadyPosterStyle();
+  const downloadUrl = job ? mediaJobDownloadUrl(job.id) : undefined;
   const exportCostLabel = exportButtonCostLabel({
     durationSec: recipe.durationSec,
     freeWatermarkedTrialAvailable,
@@ -238,7 +240,7 @@ export function ReelExportCard({
             <DoneBody className={styles.doneBody}>
               <p className={styles.doneLead}>Your reel is ready to download.</p>
               <div className={styles.doneActions}>
-                <a className={styles.exportBtn} href={job!.outputMp4Url}>
+                <a className={styles.exportBtn} href={downloadUrl}>
                   Download MP4
                 </a>
                 {onMakeAnother ? (

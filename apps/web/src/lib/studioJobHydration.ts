@@ -20,6 +20,25 @@ export function shouldShowExportDockForResumedJob(job: MediaJob | null): boolean
   );
 }
 
+/** True while a deep-linked jobId is still being fetched or merged into Studio state. */
+export function isExportJobRestoreActive(
+  jobId: string | null | undefined,
+  opts: {
+    resumePending: boolean;
+    job: MediaJob | null;
+    loadError: string | null;
+    hasRecipeInUi: boolean;
+  },
+): boolean {
+  if (!shouldEnterResultsForJobId(jobId)) return false;
+  if (opts.loadError) return false;
+  if (opts.resumePending) return true;
+  const id = jobId!.trim();
+  if (!opts.job || opts.job.id !== id) return true;
+  if (opts.hasRecipeInUi || isExportDownloadReady(opts.job)) return false;
+  return opts.job.status !== "failed";
+}
+
 export function generateResultFromExportJob(
   jobId: string,
   recipe: EditRecipe,
