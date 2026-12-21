@@ -114,7 +114,6 @@ export function GeneratePage() {
   const mediaJob = useMediaJob();
   const { session } = useAppSession();
   const {
-    balance: creditBalance,
     balanceReels,
     freeWatermarkedTrialAvailable,
     reloadBalance,
@@ -778,7 +777,6 @@ export function GeneratePage() {
                       job={mediaJob.job}
                       exportError={mediaJob.error}
                       exportInsufficientCredits={mediaJob.insufficientCredits}
-                      creditBalance={creditBalance}
                       reelBalance={balanceReels}
                       freeWatermarkedTrialAvailable={freeWatermarkedTrialAvailable}
                       exporting={mediaJob.exporting}

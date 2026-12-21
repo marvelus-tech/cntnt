@@ -52,7 +52,6 @@ interface ReelExportCardProps {
   job: MediaJob | null;
   exportError: string | null;
   exportInsufficientCredits?: InsufficientCreditsError | null;
-  creditBalance?: number | null;
   reelBalance?: number | null;
   freeWatermarkedTrialAvailable?: boolean;
   exporting: boolean;
@@ -90,7 +89,6 @@ export function ReelExportCard({
   job,
   exportError,
   exportInsufficientCredits = null,
-  creditBalance = null,
   reelBalance = null,
   freeWatermarkedTrialAvailable = false,
   exporting,
