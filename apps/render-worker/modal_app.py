@@ -33,6 +33,8 @@ def _rnnoise_image_commands() -> list[str]:
         cmds.append(f"curl -fsSL -o {dest} {entry['url']}")
         cmds.append(f"echo '{entry['sha256']}  {dest}' | sha256sum -c -")
     cmds.append("ffmpeg -hide_banner -filters | grep -q arnndn")
+    cmds.append(f"test -f {RNNOISE_MODELS_DIR}/bd.rnnn")
+    cmds.append(f"test -f {RNNOISE_MODELS_DIR}/sh.rnnn")
     return cmds
 
 
@@ -55,6 +57,8 @@ image = (
         _WORKER_DIR / "rnnoise_models.json",
         remote_path="/root/rnnoise_models.json",
     )
+    .add_local_python_source("house_ffmpeg")
+    .add_local_python_source("house_rnnoise")
     .add_local_python_source("house_audio_dsp")
     .add_local_python_source("house_audio_assembly")
     .add_local_python_source("house_audio_master")
@@ -118,9 +122,9 @@ def _house_stage1_filter(
 ) -> str | None:
     if _house_audio_preset_v1():
         return None
-    bd = Path(RNNOISE_MODELS_DIR) / "bd.rnnn"
-    sh = Path(RNNOISE_MODELS_DIR) / "sh.rnnn"
-    if not bd.is_file() or not sh.is_file():
+    from house_rnnoise import resolve_rnnoise_models_dir, rnnoise_weights_ready
+
+    if not rnnoise_weights_ready(resolve_rnnoise_models_dir()):
         return None
     base = _STAGE1_OUTRO if take_id == "outro" else _STAGE1_MAIN
     if not noise_window:
@@ -793,7 +797,9 @@ def extract_audio_48k_impl(
     timing_ms["input"] = int((time.perf_counter() - t_input) * 1000)
 
     plain_path = work / "plain_48k.wav"
-    subprocess.run(
+    from house_ffmpeg import run_ffmpeg
+
+    run_ffmpeg(
         [
             "ffmpeg",
             "-y",
@@ -807,7 +813,6 @@ def extract_audio_48k_impl(
             "pcm_s16le",
             str(plain_path),
         ],
-        check=True,
     )
     quiet_stretches: list[list[float]] = []
     noise_window: tuple[float, float] | None = None
@@ -830,27 +835,15 @@ def extract_audio_48k_impl(
 
     stage1 = _house_stage1_filter(take_id, noise_window)
     t_ffmpeg = time.perf_counter()
-    if stage1:
-        subprocess.run(
-            [
-                "ffmpeg",
-                "-y",
-                "-i",
-                str(plain_path),
-                "-af",
-                stage1,
-                "-ac",
-                "1",
-                "-ar",
-                "48000",
-                "-c:a",
-                "pcm_s16le",
-                str(output_path),
-            ],
-            check=True,
-        )
-    else:
-        output_path.write_bytes(plain_path.read_bytes())
+    from house_ffmpeg import run_stage1_extract_with_fallback
+
+    stage_meta = run_stage1_extract_with_fallback(
+        plain_path,
+        output_path,
+        take_id,
+        stage1,
+        pcm_s16le=True,
+    )
     timing_ms["ffmpeg"] = int((time.perf_counter() - t_ffmpeg) * 1000)
 
     t_enc = time.perf_counter()
@@ -860,7 +853,9 @@ def extract_audio_48k_impl(
     timing_ms["total"] = int((time.perf_counter() - t_total) * 1000)
 
     meta = {
-        "stage1": bool(stage1),
+        "stage1": stage_meta.get("stage1", bool(stage1)),
+        "stage1Fallback": stage_meta.get("stage1Fallback"),
+        "stage1Error": stage_meta.get("stage1Error"),
         "takeId": take_id,
         "quietStretches": quiet_stretches,
         "noiseProfileWindow": list(noise_window) if noise_window else None,
