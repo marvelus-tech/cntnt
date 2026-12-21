@@ -48,9 +48,7 @@ export function useStudioPreviewVideo(input: {
   }, [httpsUrl, localFile]);
 
   const candidateUrl = httpsUrl ?? objectUrl ?? undefined;
-  const [previewVideoUrl, setPreviewVideoUrl] = useState<string | undefined>(
-    candidateUrl,
-  );
+  const [previewVideoUrl, setPreviewVideoUrl] = useState<string | undefined>();
 
   useEffect(() => {
     let cancelled = false;
@@ -68,14 +66,13 @@ export function useStudioPreviewVideo(input: {
         httpsUrl ??
         (candidateUrl.startsWith("https://") ? candidateUrl : undefined);
 
-      if (
-        studioClipNeedsPreviewProxy({
-          recipe: input.recipe,
-          httpsSource,
-          candidateUrl,
-        }) &&
-        httpsSource
-      ) {
+      const needsProxy = studioClipNeedsPreviewProxy({
+        recipe: input.recipe,
+        httpsSource,
+        candidateUrl,
+      });
+
+      if (needsProxy && httpsSource) {
         const housePath =
           input.recipe?.houseProject?.sources.clips?.[0]?.file ?? "clip.mov";
         const proxy = await fetchStudioPreviewProxy({
@@ -84,11 +81,20 @@ export function useStudioPreviewVideo(input: {
           maxSec: Math.min(60, (input.recipe?.durationSec ?? 12) + 8),
         });
         if (proxy && !cancelled) {
-          if (await probeStudioPreviewVideoUrl(proxy, { crossOrigin: "anonymous" })) {
-            setPreviewVideoUrl(proxy);
+          setPreviewVideoUrl(proxy);
+          return;
+        }
+      }
+
+      if (needsProxy && candidateUrl.startsWith("https://")) {
+        if (objectUrl && objectUrl !== candidateUrl) {
+          if (await probeStudioPreviewVideoUrl(objectUrl)) {
+            if (!cancelled) setPreviewVideoUrl(objectUrl);
             return;
           }
         }
+        if (!cancelled) setPreviewVideoUrl(candidateUrl);
+        return;
       }
 
       if (await probeStudioPreviewVideoUrl(candidateUrl, { crossOrigin })) {
