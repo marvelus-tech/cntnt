@@ -67,6 +67,7 @@ image = (
     .add_local_python_source("house_export_captions")
     .add_local_python_source("house_export_media")
     .add_local_python_source("house_export_video")
+    .add_local_python_source("house_export_watermark")
     .add_local_python_source("house_export_qa")
     .add_local_python_source("house_export_watermark")
     .add_local_python_source("house_media_probe")
@@ -203,7 +204,7 @@ def render_recipe(job_id: str, recipe: dict) -> dict:
     export_tier = _house_export_tier(recipe)
     plan = {
         "jobId": job_id,
-        "durationSec": recipe.get("durationSec", 12),
+        "durationSec": recipe.get("durationSec", 60),
         "fps": recipe.get("fps", 30),
         "renderPreset": recipe.get("renderPreset", "default"),
         "renderSections": render_sections,
@@ -378,7 +379,7 @@ def _house_export_encode(tier: str) -> dict:
 def _house_section_ranges(recipe: dict) -> list[dict]:
     """Mirror packages/edit-recipe resolveHouseSectionRanges (hook / body / end)."""
     house = recipe.get("houseProject") or {}
-    duration = float(recipe.get("durationSec", 12))
+    duration = float(recipe.get("durationSec", 60))
     phrases = house.get("phrases") or []
 
     hook_end = None
@@ -613,7 +614,7 @@ def _concat_house_output(
         check=True,
     )
 
-    duration = float(recipe.get("durationSec", 12))
+    duration = float(recipe.get("durationSec", 60))
     subprocess.run(
         [
             "ffmpeg",
@@ -647,7 +648,7 @@ def _concat_house_output(
 
 def _stub_mux(recipe: dict, out_mp4: Path, section: str | None) -> None:
     """Minimal H.264 slate until render-core Remotion bundle is wired in CI."""
-    duration = float(recipe.get("durationSec", 12))
+    duration = float(recipe.get("durationSec", 60))
     encode = _house_export_encode(_house_export_tier(recipe))
     studio_section = section
     if section == "rest":
@@ -798,7 +799,7 @@ def extract_audio_48k_impl(
     timing_ms["input"] = int((time.perf_counter() - t_input) * 1000)
 
     plain_path = work / "plain_48k.wav"
-    from house_ffmpeg import run_ffmpeg
+    from house_ffmpeg import extract_48k_mono_output_args, run_ffmpeg
 
     run_ffmpeg(
         [
@@ -806,13 +807,7 @@ def extract_audio_48k_impl(
             "-y",
             "-i",
             str(input_path),
-            "-ac",
-            "1",
-            "-ar",
-            "48000",
-            "-c:a",
-            "pcm_s16le",
-            str(plain_path),
+            *extract_48k_mono_output_args(str(plain_path), pcm_s16le=True),
         ],
     )
     quiet_stretches: list[list[float]] = []

@@ -32,12 +32,12 @@ export function hasModalPreviewTranscode(env: NodeJS.ProcessEnv): boolean {
 }
 
 const MODAL_PREVIEW_DERIVE_RULES: ReadonlyArray<{ match: string; replace: string }> = [
-  { match: "-render-probe-media-web", replace: "-render-preview-clip-web" },
-  { match: "-render-extract-audio-web", replace: "-render-preview-clip-web" },
-  { match: "-render-web", replace: "-render-preview-clip-web" },
-  { match: "render_web", replace: "preview_clip_web" },
-  { match: "probe_media_web", replace: "preview_clip_web" },
+  { match: "-extract-audio-web", replace: "-preview-clip-web" },
+  { match: "-probe-media-web", replace: "-preview-clip-web" },
+  { match: "-render-web", replace: "-preview-clip-web" },
   { match: "extract_audio_web", replace: "preview_clip_web" },
+  { match: "probe_media_web", replace: "preview_clip_web" },
+  { match: "render_web", replace: "preview_clip_web" },
 ];
 
 /** Derive Modal `preview_clip_web` URL from another deployed web endpoint on the same app. */
@@ -268,6 +268,9 @@ export function resolveModalExtractWebUrl(env: NodeJS.ProcessEnv): string | unde
   const explicit = env.MODAL_EXTRACT_WEB_URL?.trim();
   if (explicit) return explicit;
   const render = env.MODAL_RENDER_WEB_URL?.trim();
+  if (render?.includes("-render-web")) {
+    return render.replace("-render-web", "-extract-audio-web");
+  }
   if (render?.includes("render_web")) {
     return render.replace("render_web", "extract_audio_web");
   }
@@ -289,6 +292,9 @@ export function resolveModalProbeWebUrl(env: NodeJS.ProcessEnv): string | undefi
     return extract.replace("extract_audio_web", "probe_media_web");
   }
   const render = env.MODAL_RENDER_WEB_URL?.trim();
+  if (render?.includes("-render-web")) {
+    return render.replace("-render-web", "-probe-media-web");
+  }
   if (render?.includes("render_web")) {
     return render.replace("render_web", "probe_media_web");
   }

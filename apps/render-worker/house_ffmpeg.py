@@ -35,8 +35,35 @@ def basic_voice_preprocess_af(take_id: str) -> str:
     return f"volume={gain},highpass=f=80:poles=2,aresample=48000"
 
 
-def extract_48k_mono_output_args(output_path: str, *, sample_fmt: str = "flt") -> list[str]:
-    return ["-ac", "1", "-ar", "48000", "-sample_fmt", sample_fmt, output_path]
+def extract_48k_mono_output_args(
+    output_path: str,
+    *,
+    pcm_s16le: bool = False,
+) -> list[str]:
+    """PCM codec + sample_fmt must match (WAV mux rejects flt into pcm_s16le)."""
+    if pcm_s16le:
+        return [
+            "-ac",
+            "1",
+            "-ar",
+            "48000",
+            "-c:a",
+            "pcm_s16le",
+            "-sample_fmt",
+            "s16",
+            output_path,
+        ]
+    return [
+        "-ac",
+        "1",
+        "-ar",
+        "48000",
+        "-c:a",
+        "pcm_f32le",
+        "-sample_fmt",
+        "flt",
+        output_path,
+    ]
 
 
 def run_stage1_extract_with_fallback(
@@ -50,14 +77,13 @@ def run_stage1_extract_with_fallback(
     """Apply optional stage-1 chain; on failure retry with basic highpass/volume."""
     inp = Path(input_path)
     out = Path(output_path)
-    fmt = "pcm_s16le" if pcm_s16le else "flt"
     meta: dict[str, Any] = {"stage1": bool(stage1_af)}
 
     def _run(af: str | None) -> None:
         cmd: list[str] = ["ffmpeg", "-y", "-i", str(inp)]
         if af:
             cmd += ["-af", af]
-        cmd += extract_48k_mono_output_args(str(out), sample_fmt=fmt)
+        cmd += extract_48k_mono_output_args(str(out), pcm_s16le=pcm_s16le)
         run_ffmpeg(cmd)
 
     if stage1_af:

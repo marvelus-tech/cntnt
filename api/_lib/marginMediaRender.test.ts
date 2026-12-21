@@ -1,11 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { EditRecipe } from "@cntnt/edit-recipe";
-import {
-  mediaRenderInputHash,
-  sourceClipFingerprint,
-  exportDurationSeconds,
-} from "./marginMediaRender.js";
+import { sourceClipFingerprint } from "./marginMediaRender.js";
 
 const baseRecipe = {
   schemaVersion: "1.0.0",
@@ -36,15 +32,5 @@ describe("marginMediaRender fingerprints", () => {
       houseSourceUrls: { "voice/main": "https://a.blob/other.webm" },
     });
     assert.notEqual(a, b);
-  });
-
-  it("input hash is stable for identical recipe", () => {
-    const one = mediaRenderInputHash(baseRecipe);
-    const two = mediaRenderInputHash({ ...baseRecipe });
-    assert.equal(one, two);
-  });
-
-  it("free watermark duration cap uses recipe duration", () => {
-    assert.equal(exportDurationSeconds({ ...baseRecipe, durationSec: 28 }), 28);
   });
 });

@@ -1,17 +1,16 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
+import { ensureLedgerMarker } from "../../../_lib/credits.js";
+import { EXPORT_MAX_SECONDS, exportDurationSeconds } from "../../../_lib/reels.js";
 import {
   ensureMediaRenderAffordable,
-  refundMediaRenderCredits,
+  planMediaRenderBilling,
+  refundMediaRenderBilling,
   rejectMediaRenderWithoutPostgres,
   resolveMediaRenderPrincipal,
-  spendMediaRenderCredits,
+  spendMediaRenderBilling,
+  type MediaRenderSpendContext,
 } from "../../../_lib/mediaRenderBilling.js";
-import {
-  finalizeMarginRenderSpend,
-  planMarginRenderSpend,
-  releaseFreeWatermarkedReservation,
-  type MarginRenderSpendPlan,
-} from "../../../_lib/marginMediaRender.js";
+import { recordMarginJobReexport } from "../../../_lib/marginMediaRender.js";
 import {
   getMediaJob,
   hasModalCredentials,
@@ -23,15 +22,15 @@ import type { Principal } from "../../../_lib/resolvePrincipal.js";
 
 async function refundBilledRender(
   principal: Principal,
-  billing: {
-    jobId: string;
-    jobUpdatedAt: string;
-    renderSections?: Array<"hook" | "body" | "end">;
-  },
+  billing: MediaRenderSpendContext,
   reason: string,
 ): Promise<void> {
   try {
-    await refundMediaRenderCredits(principal, { ...billing, reason }, process.env);
+    await refundMediaRenderBilling(
+      principal,
+      { ...billing, reason },
+      process.env,
+    );
   } catch (e) {
     console.error(
       JSON.stringify({
@@ -107,6 +106,29 @@ export default async function handler(
     );
   }
 
+  const durationSec = exportDurationSeconds(recipeForRender);
+  if (durationSec > EXPORT_MAX_SECONDS) {
+    res.status(400).json({
+      error: `Reel length ${durationSec.toFixed(1)}s exceeds the ${EXPORT_MAX_SECONDS}s export limit.`,
+    });
+    return;
+  }
+
+  const billingPlan = await planMediaRenderBilling(
+    principal,
+    recipeForRender,
+    renderSections,
+    id,
+    process.env,
+  );
+
+  if (billingPlan.watermarked) {
+    recipeForRender = {
+      ...recipeForRender,
+      exportWatermarked: true,
+    };
+  }
+
   const modalRecipe =
     renderSections?.length && job.outputMp4Url
       ? {
@@ -115,57 +137,36 @@ export default async function handler(
         }
       : recipeForRender;
 
+  if (!(await ensureMediaRenderAffordable(principal, billingPlan, res))) return;
+
   const jobForBilling = (await getMediaJob(id, process.env)) ?? job;
-  let marginPlan: MarginRenderSpendPlan = await planMarginRenderSpend(
-    principal,
-    { jobId: id, recipe: recipeForRender, renderSections },
-    process.env,
-  );
-
-  if (marginPlan.exportWatermarked) {
-    recipeForRender = { ...recipeForRender, exportWatermarked: true };
-    await updateMediaJob(id, { recipe: recipeForRender }, process.env);
-  }
-
-  if (!marginPlan.skipCreditSpend && !(await ensureMediaRenderAffordable(principal, res))) {
-    if (marginPlan.reservedFreeWatermarked) {
-      await releaseFreeWatermarkedReservation(principal, id, process.env);
-    }
-    return;
-  }
-
-  const billingSnapshot = {
+  const billingSnapshot: MediaRenderSpendContext = {
     jobId: id,
     jobUpdatedAt: jobForBilling.updatedAt,
     renderSections,
+    plan: billingPlan,
   };
   if (
-    !marginPlan.skipCreditSpend &&
-    !(await spendMediaRenderCredits(
-      principal,
-      res,
-      billingSnapshot,
-      process.env,
-    ))
+    !(await spendMediaRenderBilling(principal, res, billingSnapshot, process.env))
   ) {
-    if (marginPlan.reservedFreeWatermarked) {
-      await releaseFreeWatermarkedReservation(principal, id, process.env);
-    }
     return;
   }
 
-  await updateMediaJob(id, { status: "queued" }, process.env);
+  await updateMediaJob(
+    id,
+    {
+      status: "queued",
+      recipe: recipeForRender,
+    },
+    process.env,
+  );
 
   if (!hasModalCredentials(process.env)) {
-    if (!marginPlan.skipCreditSpend) {
-      await refundBilledRender(
-        principal,
-        billingSnapshot,
-        "modal_credentials_missing",
-      );
-    } else if (marginPlan.reservedFreeWatermarked) {
-      await releaseFreeWatermarkedReservation(principal, id, process.env);
-    }
+    await refundBilledRender(
+      principal,
+      billingSnapshot,
+      "modal_credentials_missing",
+    );
     const failed = await updateMediaJob(
       id,
       {
@@ -190,6 +191,19 @@ export default async function handler(
       process.env,
     );
     if (triggered.ok && triggered.outputMp4Url) {
+      await ensureLedgerMarker(
+        {
+          userId: principal.userId,
+          idempotencyKey: billingPlan.inputIdempotencyKey,
+          metadata: {
+            jobId: id,
+            inputHash: billingPlan.inputHash,
+            watermarked: billingPlan.watermarked,
+            marker: "render_input_hash",
+          },
+        },
+        process.env,
+      );
       const pipelineRunManifest = mergeRenderIntoManifest(
         jobForBilling.recipe.pipelineRunManifest,
         {
@@ -215,25 +229,23 @@ export default async function handler(
         },
         process.env,
       );
-      await finalizeMarginRenderSpend(
-        principal,
-        marginPlan,
-        { jobId: id },
-        process.env,
-      );
-      res.status(200).json({ job: done });
+      await recordMarginJobReexport(principal, id, recipeForRender, process.env);
+      res.status(200).json({
+        job: done,
+        billing: {
+          reels: billingPlan.reels,
+          watermarked: billingPlan.watermarked,
+          mode: billingPlan.mode,
+        },
+      });
       return;
     }
     if (!triggered.ok) {
-      if (!marginPlan.skipCreditSpend) {
-        await refundBilledRender(
-          principal,
-          billingSnapshot,
-          "modal_render_failed",
-        );
-      } else if (marginPlan.reservedFreeWatermarked) {
-        await releaseFreeWatermarkedReservation(principal, id, process.env);
-      }
+      await refundBilledRender(
+        principal,
+        billingSnapshot,
+        "modal_render_failed",
+      );
       const message =
         triggered.hint ??
         "Modal render is not available on this deployment.";
@@ -265,15 +277,11 @@ export default async function handler(
     }
 
     if (triggered.hint && triggered.status === "succeeded") {
-      if (!marginPlan.skipCreditSpend) {
-        await refundBilledRender(
-          principal,
-          billingSnapshot,
-          "modal_render_missing_output",
-        );
-      } else if (marginPlan.reservedFreeWatermarked) {
-        await releaseFreeWatermarkedReservation(principal, id, process.env);
-      }
+      await refundBilledRender(
+        principal,
+        billingSnapshot,
+        "modal_render_missing_output",
+      );
       const message =
         triggered.hint ??
         "Render finished without an output URL.";
@@ -300,11 +308,7 @@ export default async function handler(
     );
     res.status(202).json({ job: pending, hint: triggered.hint });
   } catch (e) {
-    if (!marginPlan.skipCreditSpend) {
-      await refundBilledRender(principal, billingSnapshot, "modal_render_exception");
-    } else if (marginPlan.reservedFreeWatermarked) {
-      await releaseFreeWatermarkedReservation(principal, id, process.env);
-    }
+    await refundBilledRender(principal, billingSnapshot, "modal_render_exception");
     const message = e instanceof Error ? e.message : "Render failed";
     await updateMediaJob(
       id,

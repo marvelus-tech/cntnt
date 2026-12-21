@@ -103,6 +103,16 @@ describe("modal render env helpers", () => {
         MODAL_RENDER_WEB_URL:
           "https://marvelus-tech--cntnt-render-web.us-east.modal.run",
       }),
+      "https://marvelus-tech--cntnt-preview-clip-web.us-east.modal.run",
+    );
+  });
+
+  it("resolves preview from Modal v17 render-web hostname (cntnt-render app)", () => {
+    assert.equal(
+      resolveModalPreviewWebUrl({
+        MODAL_RENDER_WEB_URL:
+          "https://marvelus-tech--cntnt-render-render-web.us-east.modal.run",
+      }),
       "https://marvelus-tech--cntnt-render-preview-clip-web.us-east.modal.run",
     );
   });
@@ -117,7 +127,7 @@ describe("modal render env helpers", () => {
     );
   });
 
-  it("derives preview from render-probe-media-web when render URL unset", () => {
+  it("derives preview from probe-media-web when render URL unset", () => {
     assert.equal(
       resolveModalPreviewWebUrl({
         MODAL_PROBE_WEB_URL:

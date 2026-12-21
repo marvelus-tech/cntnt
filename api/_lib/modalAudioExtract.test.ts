@@ -25,6 +25,13 @@ describe("extractAudioViaModal", () => {
       }),
       "https://host/extract_audio_web",
     );
+    assert.equal(
+      resolveModalExtractWebUrl({
+        MODAL_RENDER_WEB_URL:
+          "https://marvelus-tech--cntnt-render-render-web.us-east.modal.run",
+      }),
+      "https://marvelus-tech--cntnt-render-extract-audio-web.us-east.modal.run",
+    );
   });
 
   it("builds proxy auth headers when MODAL_TOKEN_ID is set", () => {

@@ -165,7 +165,7 @@ export default async function handler(
       },
       {
         xaiApiKey: process.env.XAI_API_KEY,
-        durationSec: body.stylePack.video?.maxDurationSec ?? 12,
+        durationSec: body.stylePack.video?.maxDurationSec ?? 60,
       },
     );
   } catch (e) {

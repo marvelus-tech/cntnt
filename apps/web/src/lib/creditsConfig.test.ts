@@ -1,33 +1,56 @@
 import { describe, expect, it } from "vitest";
 import {
   CREDITS_PER_STUDIO_GENERATE,
-  MEDIA_RENDER_CREDITS,
-  creditBalanceState,
-  creditShortfallMessage,
+  EXPORT_MAX_SECONDS,
+  exportButtonCostLabel,
+  formatExportMp4ButtonLabel,
+  reelBalanceState,
+  reelShortfallMessage,
+  reelsRequiredForDuration,
 } from "./creditsConfig";
 
-describe("creditBalanceState", () => {
+describe("reelBalanceState", () => {
   it("marks empty at zero or below", () => {
-    expect(creditBalanceState(0)).toBe("empty");
-    expect(creditBalanceState(-1)).toBe("empty");
+    expect(reelBalanceState(0)).toBe("empty");
+    expect(reelBalanceState(-1)).toBe("empty");
   });
 
-  it("marks low above zero but below one generate", () => {
-    expect(creditBalanceState(1)).toBe("low");
-    expect(creditBalanceState(CREDITS_PER_STUDIO_GENERATE - 1)).toBe("low");
-  });
-
-  it("marks ok at generate cost or more", () => {
-    expect(creditBalanceState(CREDITS_PER_STUDIO_GENERATE)).toBe("ok");
-    expect(creditBalanceState(100)).toBe("ok");
+  it("marks ok at one reel or more", () => {
+    expect(reelBalanceState(1)).toBe("ok");
+    expect(reelBalanceState(4)).toBe("ok");
   });
 });
 
-describe("creditShortfallMessage", () => {
-  it("matches export pricing constant", () => {
-    expect(MEDIA_RENDER_CREDITS).toBe(35);
-    expect(creditShortfallMessage(30, 35)).toBe(
-      "You have 30 credits; this export needs 35.",
+describe("reelsRequiredForDuration", () => {
+  it("uses 1 and 2 reel bands through 60s", () => {
+    expect(reelsRequiredForDuration(20)).toBe(1);
+    expect(reelsRequiredForDuration(30)).toBe(1);
+    expect(reelsRequiredForDuration(45)).toBe(2);
+    expect(EXPORT_MAX_SECONDS).toBe(60);
+  });
+});
+
+describe("export button labels", () => {
+  it("shows free trial when available on short reels", () => {
+    const cost = exportButtonCostLabel({
+      durationSec: 25,
+      freeWatermarkedTrialAvailable: true,
+    });
+    expect(formatExportMp4ButtonLabel(cost)).toBe("Export MP4 · Free trial");
+  });
+
+  it("shows reel count when trial is used", () => {
+    const cost = exportButtonCostLabel({
+      durationSec: 25,
+      freeWatermarkedTrialAvailable: false,
+    });
+    expect(formatExportMp4ButtonLabel(cost)).toBe("Export MP4 · 1 reel");
+  });
+
+  it("matches studio generate threshold for low balance copy", () => {
+    expect(CREDITS_PER_STUDIO_GENERATE).toBe(12);
+    expect(reelShortfallMessage(0, 2)).toBe(
+      "You have 0 reels; this export needs 2 reels.",
     );
   });
 });

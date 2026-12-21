@@ -1,21 +1,27 @@
-import { Coins } from "lucide-react";
+import { Film } from "lucide-react";
 import { Link } from "react-router-dom";
-import {
-  CREDITS_PER_STUDIO_GENERATE,
-  creditBalanceState,
-} from "../lib/creditsConfig";
+import { reelBalanceState } from "../lib/creditsConfig";
 import styles from "./CreditBalanceNav.module.css";
 
 type NavVariant = "home" | "default";
 
 interface CreditBalanceNavProps {
   balance: number;
+  balanceReels?: number | null;
   variant: NavVariant;
 }
 
-export function CreditBalanceNav({ balance, variant }: CreditBalanceNavProps) {
-  const state = creditBalanceState(balance);
-  const formatted = balance.toLocaleString("en-AU");
+export function CreditBalanceNav({
+  balance,
+  balanceReels,
+  variant,
+}: CreditBalanceNavProps) {
+  const reels =
+    typeof balanceReels === "number"
+      ? balanceReels
+      : Math.floor(balance / 35);
+  const state = reelBalanceState(reels);
+  const formatted = reels.toLocaleString("en-AU");
   const isHome = variant === "home";
 
   const linkClass = [
@@ -34,22 +40,20 @@ export function CreditBalanceNav({ balance, variant }: CreditBalanceNavProps) {
       to="/settings/billing"
       aria-label={
         state === "empty"
-          ? `No credits left. Add credits on Billing.`
+          ? `No reels left. Open Billing.`
           : state === "low"
-            ? `${formatted} credits, below ${CREDITS_PER_STUDIO_GENERATE} needed for Studio. Add credits.`
-            : `${formatted} credits. Open Billing.`
+            ? `${formatted} reels remaining. Open Billing.`
+            : `${formatted} reels. Open Billing.`
       }
     >
       <span className={styles.balance}>
         <span className={styles.amount}>{formatted}</span>
         <span className={styles.coinStack} aria-hidden="true">
-          <Coins className={styles.coinRear} size={14} strokeWidth={2} />
-          <Coins className={styles.coinFront} size={14} strokeWidth={2} />
+          <Film className={styles.coinRear} size={14} strokeWidth={2} />
+          <Film className={styles.coinFront} size={14} strokeWidth={2} />
         </span>
       </span>
-      {showCta ? (
-        <span className={styles.cta}> · Add credits</span>
-      ) : null}
+      {showCta ? <span className={styles.cta}> · Get reels</span> : null}
     </Link>
   );
 }

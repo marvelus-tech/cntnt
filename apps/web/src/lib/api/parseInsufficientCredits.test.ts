@@ -1,24 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { MEDIA_RENDER_CREDITS } from "../creditsConfig";
 import { insufficientCreditsFromResponse } from "./parseInsufficientCredits";
 
 describe("insufficientCreditsFromResponse", () => {
-  it("builds export shortfall copy from 402 payload", () => {
+  it("builds export shortfall copy from insufficient_reels 402 payload", () => {
     const err = insufficientCreditsFromResponse(
       402,
       {
-        error: "Insufficient credits",
-        code: "insufficient_credits",
-        balance: 30,
-        required: 35,
+        error: "Insufficient reels",
+        code: "insufficient_reels",
+        balanceReels: 0,
+        requiredReels: 2,
         buyUrl: "/settings/billing",
       },
-      MEDIA_RENDER_CREDITS,
+      1,
     );
     expect(err).not.toBeNull();
-    expect(err!.balance).toBe(30);
-    expect(err!.required).toBe(35);
-    expect(err!.apiMessage).toContain("30");
-    expect(err!.apiMessage).toContain("35");
+    expect(err!.balance).toBe(0);
+    expect(err!.required).toBe(2);
+    expect(err!.apiMessage).toContain("0 reels");
+    expect(err!.apiMessage).toContain("2 reels");
   });
 });

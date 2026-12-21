@@ -15,6 +15,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const MIGRATION_FILES = [
   "001_agent_api.sql",
   "002_credits_billing.sql",
+  "003_reels_export_trial.sql",
   "004_margin_guardrails.sql",
 ];
 

@@ -10,7 +10,9 @@ import {
 import { ApiResponseError } from "../lib/fetchJson";
 import {
   CREDITS_PER_STUDIO_GENERATE,
-  creditBalanceState,
+  EXPORT_MAX_SECONDS,
+  reelBalanceState,
+  walletReelsFromCredits,
 } from "../lib/creditsConfig";
 import styles from "./BillingPage.module.css";
 
@@ -20,9 +22,10 @@ const PACKS: { sku: BillingSku; name: string; price: string; credits: number }[]
 ];
 
 const MENU_ROWS = [
-  { action: "Caption + reel plan", credits: 12 },
-  { action: "Reel export (up to 12s)", credits: 35 },
-  { action: "Caption + export (same session)", credits: 40 },
+  { action: "Browser preview + caption edits", reels: "0" },
+  { action: `Reel export up to 30s`, reels: "1 reel" },
+  { action: `Reel export 31–${EXPORT_MAX_SECONDS}s`, reels: "2 reels" },
+  { action: "First export (watermarked, up to 30s)", reels: "Free trial" },
 ];
 
 function formatWhen(iso: string): string {
@@ -72,6 +75,8 @@ export function BillingPage() {
   const checkoutState = searchParams.get("checkout");
 
   const [balance, setBalance] = useState<number | null>(null);
+  const [balanceReels, setBalanceReels] = useState<number | null>(null);
+  const [freeTrialAvailable, setFreeTrialAvailable] = useState(false);
   const [ledger, setLedger] = useState<LedgerRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -89,6 +94,12 @@ export function BillingPage() {
     try {
       const data = await fetchBillingBalance();
       setBalance(data.balance);
+      setBalanceReels(
+        typeof data.balanceReels === "number"
+          ? data.balanceReels
+          : walletReelsFromCredits(data.balance),
+      );
+      setFreeTrialAvailable(Boolean(data.freeWatermarkedTrialAvailable));
       setLedger(data.ledger);
     } catch (e) {
       const message =
@@ -146,9 +157,13 @@ export function BillingPage() {
     );
   }
 
-  const balanceForUi = balance ?? 0;
+  const reelsForUi =
+    balanceReels ??
+    (balance !== null ? walletReelsFromCredits(balance) : 0);
   const balanceUiState =
-    balance !== null ? creditBalanceState(balanceForUi) : "ok";
+    balanceReels !== null || balance !== null
+      ? reelBalanceState(reelsForUi)
+      : "ok";
   const needsTopUp =
     balance !== null &&
     (balanceUiState === "empty" || balanceUiState === "low");
@@ -198,13 +213,13 @@ export function BillingPage() {
         <section className={styles.emptyState} aria-labelledby="topup-heading">
           <h2 id="topup-heading" className={styles.emptyTitle}>
             {balanceUiState === "empty"
-              ? "You are out of credits"
-              : "Balance is too low for Studio"}
+              ? "You are out of reels"
+              : "Balance is too low to export"}
           </h2>
           <p className={styles.emptyLead}>
             {balanceUiState === "empty"
-              ? "Add a credit pack to generate captions, reel plans, and exports in Studio."
-              : `You have ${balanceForUi.toLocaleString("en-AU")} credits. A full Studio run needs ${CREDITS_PER_STUDIO_GENERATE}.`}
+              ? "Add a reel pack to export clean MP4s from Studio. Browser previews stay free."
+              : `You have ${reelsForUi.toLocaleString("en-AU")} reels. Most exports need 1 or 2 reels.`}
           </p>
           <button
             type="button"
@@ -223,11 +238,24 @@ export function BillingPage() {
 
       <section className={styles.balanceCard} aria-labelledby="balance-heading">
         <p id="balance-heading" className={styles.balanceLabel}>
-          Credit balance
+          Reel balance
         </p>
         <p className={styles.balanceValue}>
-          {balance !== null ? balance.toLocaleString("en-AU") : "—"}
+          {balanceReels !== null || balance !== null
+            ? reelsForUi.toLocaleString("en-AU")
+            : "—"}
         </p>
+        {freeTrialAvailable ? (
+          <p className={styles.muted}>
+            Free trial: one watermarked export up to 30s (previews unlimited).
+          </p>
+        ) : null}
+        {balance !== null ? (
+          <p className={styles.muted}>
+            Studio captions still use {CREDITS_PER_STUDIO_GENERATE} credits per run until
+            hybrid packs land in PR2.
+          </p>
+        ) : null}
       </section>
 
       <section aria-labelledby="packs-heading">
@@ -256,20 +284,20 @@ export function BillingPage() {
 
       <section aria-labelledby="menu-heading">
         <h2 id="menu-heading" className={styles.sectionTitle}>
-          Credit menu (Studio)
+          Export metering (Studio)
         </h2>
         <table className={styles.menuTable}>
           <thead>
             <tr>
               <th scope="col">Action</th>
-              <th scope="col">Credits</th>
+              <th scope="col">Reels</th>
             </tr>
           </thead>
           <tbody>
             {MENU_ROWS.map((row) => (
               <tr key={row.action}>
                 <td>{row.action}</td>
-                <td>{row.credits}</td>
+                <td>{row.reels}</td>
               </tr>
             ))}
           </tbody>

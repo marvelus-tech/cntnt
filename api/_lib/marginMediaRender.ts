@@ -1,14 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { EditRecipe } from "@cntnt/edit-recipe";
-import type { VercelResponse } from "@vercel/node";
 import {
-  ensureLedgerMarker,
-  getLedgerByIdempotencyKey,
-  isBillingAdmin,
-  MEDIA_RENDER_CREDITS,
-} from "./credits.js";
-import {
-  MARGIN_FREE_WATERMARK_MAX_SECONDS,
   MARGIN_JOB_FREE_REEXPORTS_PER_24H,
   MARGIN_JOB_REEXPORT_WINDOW_MS,
   marginFreeWatermarkedDailyGlobalCap,
@@ -17,35 +9,7 @@ import {
 import { hasPostgres, sql } from "./postgres.js";
 import type { Principal } from "./resolvePrincipal.js";
 
-export type MarginRenderSpendMode =
-  | "admin_skip"
-  | "no_postgres"
-  | "job_reexport_free"
-  | "free_watermarked"
-  | "paid";
-
-export interface MarginRenderSpendPlan {
-  mode: MarginRenderSpendMode;
-  skipCreditSpend: boolean;
-  exportWatermarked: boolean;
-  sourceFingerprint: string;
-  inputHash: string;
-  inputIdempotencyKey: string;
-  recordReexportOnSuccess: boolean;
-  reservedFreeWatermarked: boolean;
-  freeWatermarkedEmail: string | null;
-}
-
 const FREE_WATERMARK_GLOBAL_KEY = "free_watermarked_render";
-
-export function exportDurationSeconds(recipe: EditRecipe): number {
-  if (typeof recipe.durationSec === "number" && recipe.durationSec > 0) {
-    return recipe.durationSec;
-  }
-  const preview = recipe.houseProject?.draftPreview?.durationSec;
-  if (typeof preview === "number" && preview > 0) return preview;
-  return 60;
-}
 
 export function sourceClipFingerprint(recipe: EditRecipe): string {
   const urls = recipe.houseSourceUrls ?? {};
@@ -53,41 +17,6 @@ export function sourceClipFingerprint(recipe: EditRecipe): string {
   const payload = keys.map((k) => `${k}:${urls[k]}`).join("|");
   if (!payload) return "no_sources";
   return createHash("sha256").update(payload).digest("hex").slice(0, 32);
-}
-
-export function mediaRenderInputHash(
-  recipe: EditRecipe,
-  renderSections?: string[],
-): string {
-  const payload = {
-    durationSec: exportDurationSeconds(recipe),
-    houseExportTier:
-      recipe.houseExportTier ??
-      recipe.houseProject?.exportProfile?.tier ??
-      "master",
-    houseProject: recipe.houseProject,
-    houseSourceUrls: recipe.houseSourceUrls ?? null,
-    renderSections:
-      renderSections?.length ? [...renderSections].sort() : null,
-    visual: recipe.visual ?? null,
-    videoSource: recipe.videoSource ?? null,
-  };
-  return createHash("sha256")
-    .update(JSON.stringify(payload))
-    .digest("hex")
-    .slice(0, 40);
-}
-
-export function mediaRenderInputIdempotencyKey(inputHash: string): string {
-  return `spend:media-render:input:${inputHash}`;
-}
-
-function freeWatermarkedEligible(
-  recipe: EditRecipe,
-  renderSections?: string[],
-): boolean {
-  if (renderSections?.length) return false;
-  return exportDurationSeconds(recipe) <= MARGIN_FREE_WATERMARK_MAX_SECONDS;
 }
 
 async function countJobReexportsLast24h(
@@ -123,16 +52,68 @@ async function latestJobSourceFingerprint(
   return rows[0]?.source_fingerprint ?? null;
 }
 
-async function tryReserveFreeWatermarked(
+function isUniqueViolation(err: unknown): boolean {
+  return (
+    typeof err === "object" &&
+    err !== null &&
+    "code" in err &&
+    (err as { code: string }).code === "23505"
+  );
+}
+
+/** PR3 cap: same job + same sources, max 3 free re-exports per 24h. */
+export async function allowsRepeatInputFreeExport(
   principal: Principal,
   jobId: string,
-  env: NodeJS.ProcessEnv,
+  recipe: EditRecipe,
+  env: NodeJS.ProcessEnv = process.env,
 ): Promise<boolean> {
+  if (!hasPostgres(env)) return true;
+  const sourceFingerprint = sourceClipFingerprint(recipe);
+  const priorFingerprint = await latestJobSourceFingerprint(
+    principal.userId,
+    jobId,
+    env,
+  );
+  if (priorFingerprint !== null && priorFingerprint !== sourceFingerprint) {
+    return false;
+  }
+  const recent = await countJobReexportsLast24h(
+    principal.userId,
+    jobId,
+    sourceFingerprint,
+    env,
+  );
+  return recent < MARGIN_JOB_FREE_REEXPORTS_PER_24H;
+}
+
+export async function emailAlreadyUsedFreeWatermarked(
+  email: string,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<boolean> {
+  if (!hasPostgres(env)) return false;
+  const normalized = email.trim().toLowerCase();
+  const { rows } = await sql<{ email_normalized: string }>`
+    SELECT email_normalized FROM margin_free_watermarked_emails
+    WHERE email_normalized = ${normalized}
+    LIMIT 1
+  `;
+  return Boolean(rows[0]);
+}
+
+/** Reserve email slot + global daily cap when starting a free watermarked render. */
+export async function reserveEmailGatedFreeWatermarked(
+  principal: Principal,
+  jobId: string,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<boolean> {
+  if (!hasPostgres(env)) return true;
   const email = principal.email.trim().toLowerCase();
   if (!email) return false;
+  if (await emailAlreadyUsedFreeWatermarked(email, env)) return false;
+
   const dayUtc = utcDayString();
   const cap = marginFreeWatermarkedDailyGlobalCap(env);
-
   const global = await sql<{ count: number }>`
     INSERT INTO margin_global_daily_counters (counter_key, day_utc, count)
     VALUES (${FREE_WATERMARK_GLOBAL_KEY}, ${dayUtc}::date, 1)
@@ -166,7 +147,7 @@ async function tryReserveFreeWatermarked(
   }
 }
 
-export async function releaseFreeWatermarkedReservation(
+export async function releaseEmailGatedFreeWatermarked(
   principal: Principal,
   jobId: string,
   env: NodeJS.ProcessEnv = process.env,
@@ -191,139 +172,20 @@ export async function releaseFreeWatermarkedReservation(
   }
 }
 
-function isUniqueViolation(err: unknown): boolean {
-  return (
-    typeof err === "object" &&
-    err !== null &&
-    "code" in err &&
-    (err as { code: string }).code === "23505"
-  );
-}
-
-export async function planMarginRenderSpend(
+export async function recordMarginJobReexport(
   principal: Principal,
-  params: {
-    jobId: string;
-    recipe: EditRecipe;
-    renderSections?: string[];
-  },
-  env: NodeJS.ProcessEnv = process.env,
-): Promise<MarginRenderSpendPlan> {
-  const sourceFingerprint = sourceClipFingerprint(params.recipe);
-  const inputHash = mediaRenderInputHash(params.recipe, params.renderSections);
-  const inputIdempotencyKey = mediaRenderInputIdempotencyKey(inputHash);
-
-  const base: MarginRenderSpendPlan = {
-    mode: "paid",
-    skipCreditSpend: false,
-    exportWatermarked: false,
-    sourceFingerprint,
-    inputHash,
-    inputIdempotencyKey,
-    recordReexportOnSuccess: false,
-    reservedFreeWatermarked: false,
-    freeWatermarkedEmail: null,
-  };
-
-  if (!hasPostgres(env)) {
-    return { ...base, mode: "no_postgres", skipCreditSpend: true };
-  }
-  if (isBillingAdmin(principal.email, env)) {
-    return { ...base, mode: "admin_skip", skipCreditSpend: true };
-  }
-
-  const priorInput = await getLedgerByIdempotencyKey(inputIdempotencyKey, env);
-  const priorFingerprint = await latestJobSourceFingerprint(
-    principal.userId,
-    params.jobId,
-    env,
-  );
-  const sourceChanged =
-    priorFingerprint !== null && priorFingerprint !== sourceFingerprint;
-
-  if (priorInput && !sourceChanged) {
-    const recent = await countJobReexportsLast24h(
-      principal.userId,
-      params.jobId,
-      sourceFingerprint,
-      env,
-    );
-    if (recent < MARGIN_JOB_FREE_REEXPORTS_PER_24H) {
-      return {
-        ...base,
-        mode: "job_reexport_free",
-        skipCreditSpend: true,
-        recordReexportOnSuccess: true,
-      };
-    }
-  }
-
-  if (
-    freeWatermarkedEligible(params.recipe, params.renderSections) &&
-    !priorInput
-  ) {
-    const reserved = await tryReserveFreeWatermarked(
-      principal,
-      params.jobId,
-      env,
-    );
-    if (reserved) {
-      return {
-        ...base,
-        mode: "free_watermarked",
-        skipCreditSpend: true,
-        exportWatermarked: true,
-        reservedFreeWatermarked: true,
-        freeWatermarkedEmail: principal.email.trim().toLowerCase(),
-      };
-    }
-  }
-
-  return base;
-}
-
-export async function finalizeMarginRenderSpend(
-  principal: Principal,
-  plan: MarginRenderSpendPlan,
-  params: { jobId: string },
+  jobId: string,
+  recipe: EditRecipe,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<void> {
-  if (!hasPostgres(env) || plan.mode === "admin_skip" || plan.mode === "no_postgres") {
-    return;
-  }
-
+  if (!hasPostgres(env)) return;
   const id = `mre_${randomBytes(8).toString("hex")}`;
+  const sourceFingerprint = sourceClipFingerprint(recipe);
   await sql`
     INSERT INTO margin_job_reexports (
       id, user_id, job_id, source_fingerprint, created_at
     ) VALUES (
-      ${id}, ${principal.userId}, ${params.jobId}, ${plan.sourceFingerprint}, NOW()
+      ${id}, ${principal.userId}, ${jobId}, ${sourceFingerprint}, NOW()
     )
   `;
-
-  await ensureLedgerMarker(
-    {
-      userId: principal.userId,
-      idempotencyKey: plan.inputIdempotencyKey,
-      metadata: {
-        jobId: params.jobId,
-        mode: plan.mode,
-        sourceFingerprint: plan.sourceFingerprint,
-      },
-    },
-    env,
-  );
-}
-
-export function respondMarginRenderBlocked(
-  res: VercelResponse,
-  message: string,
-  code: string,
-): void {
-  res.status(402).json({
-    error: message,
-    code,
-    required: MEDIA_RENDER_CREDITS,
-    buyUrl: "/settings/billing",
-  });
 }

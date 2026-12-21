@@ -8,8 +8,10 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import type { MediaJob } from "../hooks/useMediaJob";
 import {
-  MEDIA_RENDER_CREDITS,
-  exportCreditCostLabel,
+  exportButtonCostLabel,
+  formatExportMp4ButtonLabel,
+  exportDurationSecondsFromRecipe,
+  EXPORT_MAX_SECONDS,
 } from "../lib/creditsConfig";
 import type { InsufficientCreditsError } from "../lib/api/insufficientCredits";
 import { posterStyleFromRunId } from "../lib/runPoster";
@@ -50,7 +52,8 @@ interface ReelExportCardProps {
   job: MediaJob | null;
   exportError: string | null;
   exportInsufficientCredits?: InsufficientCreditsError | null;
-  creditBalance?: number | null;
+  reelBalance?: number | null;
+  freeWatermarkedTrialAvailable?: boolean;
   exporting: boolean;
   startExport: (
     recipe: EditRecipe,
@@ -86,7 +89,8 @@ export function ReelExportCard({
   job,
   exportError,
   exportInsufficientCredits = null,
-  creditBalance = null,
+  reelBalance = null,
+  freeWatermarkedTrialAvailable = false,
   exporting,
   startExport,
   resetExport,
@@ -173,10 +177,19 @@ export function ReelExportCard({
 
   const exportReady = job?.status === "succeeded" && Boolean(job.outputMp4Url);
   const poster = posterStyleFromRunId(runId ?? recipe.houseProject?.id ?? "reel");
-  const exportCost = MEDIA_RENDER_CREDITS;
-  const balanceKnown = typeof creditBalance === "number";
+  const exportCostLabel = exportButtonCostLabel({
+    durationSec: recipe.durationSec,
+    freeWatermarkedTrialAvailable,
+  });
+  const reelsNeeded =
+    exportCostLabel.kind === "reels" ? exportCostLabel.reels : 0;
+  const balanceKnown = typeof reelBalance === "number";
   const cannotAffordExport =
-    balanceKnown && creditBalance < exportCost;
+    exportCostLabel.kind === "reels" &&
+    balanceKnown &&
+    reelBalance < reelsNeeded;
+  const durationForCap = exportDurationSecondsFromRecipe(recipe.durationSec);
+  const overExportCap = durationForCap > EXPORT_MAX_SECONDS;
   const showExportShortfall =
     Boolean(exportInsufficientCredits) || cannotAffordExport;
 
@@ -301,7 +314,8 @@ export function ReelExportCard({
                   analyzingReel ||
                   !recipe.houseProject ||
                   exportBlocked ||
-                  cannotAffordExport
+                  cannotAffordExport ||
+                  overExportCap
                 }
                 onClick={() =>
                   void startExport(recipe, { exportTier: DEFAULT_EXPORT_TIER })
@@ -309,17 +323,32 @@ export function ReelExportCard({
                 aria-busy={exporting}
                 aria-describedby="reel-export-cost"
               >
-                {exporting ? "Exporting…" : "Export MP4"}
+                {exporting
+                  ? "Exporting…"
+                  : formatExportMp4ButtonLabel(exportCostLabel)}
               </button>
               <span id="reel-export-cost" className={styles.costBadge}>
-                {exportCreditCostLabel(exportCost)}
+                {exportCostLabel.kind === "reels"
+                  ? `${reelsNeeded} reel${reelsNeeded === 1 ? "" : "s"}`
+                  : exportCostLabel.kind === "free_trial"
+                    ? "Watermarked"
+                    : "Included"}
               </span>
             </div>
 
+            {overExportCap ? (
+              <p className={styles.errorBanner} role="alert">
+                Export is capped at {EXPORT_MAX_SECONDS} seconds. Shorten your reel
+                and try again.
+              </p>
+            ) : null}
+
             {showExportShortfall && balanceKnown ? (
               <ReelExportInsufficientCredits
-                balance={creditBalance}
-                required={exportInsufficientCredits?.required ?? exportCost}
+                balanceReels={reelBalance ?? 0}
+                requiredReels={
+                  exportInsufficientCredits?.required ?? reelsNeeded
+                }
                 error={exportInsufficientCredits}
               />
             ) : null}

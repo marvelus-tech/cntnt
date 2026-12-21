@@ -6,8 +6,11 @@ import {
   TOPUP_MINI_CREDITS,
   grantCredits,
   getWalletBalance,
+  getWalletReelBalance,
   purchasedTopupMetadata,
 } from "./credits.js";
+import { getFreeWatermarkedTrialState } from "./exportTrial.js";
+import { walletReelsFromCredits } from "./reels.js";
 import { hasPostgres, sql } from "./postgres.js";
 import {
   parseJsonBody,
@@ -320,8 +323,17 @@ export async function handleBillingBalance(
   try {
     await upsertUser(session.userId, session.email, process.env);
     const balance = await getWalletBalance(session.userId, process.env);
+    const balanceReels = await getWalletReelBalance(session.userId, process.env);
+    const trial = await getFreeWatermarkedTrialState(session.userId, process.env);
     const ledger = await listRecentLedger(session.userId, 20, process.env);
-    res.status(200).json({ balance, ledger });
+    res.status(200).json({
+      balance,
+      balanceReels,
+      /** Whole reels inferred from credits when reel column unset (backward compat). */
+      legacyReelsFromCredits: walletReelsFromCredits(balance),
+      freeWatermarkedTrialAvailable: trial.available,
+      ledger,
+    });
   } catch (err) {
     console.error("GET /api/billing/balance failed", err);
     res.status(500).json({ error: "Could not load balance" });
