@@ -113,7 +113,12 @@ export function GeneratePage() {
   const reelAnalyzeKickoffRef = useRef<string | null>(null);
   const mediaJob = useMediaJob();
   const { session } = useAppSession();
-  const { balance: creditBalance, reloadBalance } = useCreditBalance(
+  const {
+    balance: creditBalance,
+    balanceReels,
+    freeWatermarkedTrialAvailable,
+    reloadBalance,
+  } = useCreditBalance(
     session.authenticated,
     session.loading,
   );
@@ -774,6 +779,8 @@ export function GeneratePage() {
                       exportError={mediaJob.error}
                       exportInsufficientCredits={mediaJob.insufficientCredits}
                       creditBalance={creditBalance}
+                      reelBalance={balanceReels}
+                      freeWatermarkedTrialAvailable={freeWatermarkedTrialAvailable}
                       exporting={mediaJob.exporting}
                       startExport={async (...args) => {
                         await mediaJob.startExport(...args);
