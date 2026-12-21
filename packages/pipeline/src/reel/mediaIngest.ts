@@ -89,7 +89,7 @@ export function planAudioExtract(
   const extractCommand = [
     "ffmpeg -y -i",
     JSON.stringify(inputPath),
-    `${filterPart} -ac 1 -ar 48000 -sample_fmt flt`,
+    `${filterPart} -ac 1 -ar 48000 -c:a pcm_f32le -sample_fmt flt`,
     JSON.stringify(outputWavPath),
   ]
     .join(" ")

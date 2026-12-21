@@ -797,7 +797,7 @@ def extract_audio_48k_impl(
     timing_ms["input"] = int((time.perf_counter() - t_input) * 1000)
 
     plain_path = work / "plain_48k.wav"
-    from house_ffmpeg import run_ffmpeg
+    from house_ffmpeg import extract_48k_mono_output_args, run_ffmpeg
 
     run_ffmpeg(
         [
@@ -805,13 +805,7 @@ def extract_audio_48k_impl(
             "-y",
             "-i",
             str(input_path),
-            "-ac",
-            "1",
-            "-ar",
-            "48000",
-            "-c:a",
-            "pcm_s16le",
-            str(plain_path),
+            *extract_48k_mono_output_args(str(plain_path), pcm_s16le=True),
         ],
     )
     quiet_stretches: list[list[float]] = []
