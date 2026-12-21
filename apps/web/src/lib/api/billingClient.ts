@@ -1,6 +1,13 @@
+import type { BillingCatalogResponse } from "../billingCatalog";
 import { fetchJson } from "../fetchJson";
 
-export type BillingSku = "topup_mini" | "topup_boost";
+export type BillingSku =
+  | "reel_pack"
+  | "creator_pack"
+  | "creator_monthly"
+  | "creator_topup"
+  | "topup_mini"
+  | "topup_boost";
 
 export interface LedgerRow {
   id: string;
@@ -15,6 +22,8 @@ export interface BillingBalanceResponse {
   balance: number;
   balanceReels?: number;
   freeWatermarkedTrialAvailable?: boolean;
+  creatorMonthlyActive?: boolean;
+  catalog?: BillingCatalogResponse;
   ledger: LedgerRow[];
 }
 
@@ -33,12 +42,14 @@ export async function fetchBillingBalance(): Promise<BillingBalanceResponse> {
     balance: data.balance ?? 0,
     balanceReels: data.balanceReels,
     freeWatermarkedTrialAvailable: data.freeWatermarkedTrialAvailable,
+    creatorMonthlyActive: data.creatorMonthlyActive,
+    catalog: data.catalog,
     ledger: data.ledger ?? [],
   };
 }
 
 export async function startBillingCheckout(sku: BillingSku): Promise<string> {
-  const { response, data } = await fetchJson<{ url?: string; error?: string }>(
+  const { response, data } = await fetchJson<{ url?: string; error?: string; code?: string }>(
     "/api/billing/checkout",
     {
       method: "POST",
@@ -49,6 +60,9 @@ export async function startBillingCheckout(sku: BillingSku): Promise<string> {
   );
   if (response.status === 401) {
     throw new Error("Sign in required");
+  }
+  if (response.status === 403 && data.code === "creator_monthly_required") {
+    throw new Error("Subscribe to Creator Monthly before buying a Top-Up.");
   }
   if (!response.ok || !data.url) {
     throw new Error(data.error ?? "Could not start checkout");

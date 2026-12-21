@@ -448,11 +448,14 @@ export function purchasedTopupMetadata(grantedAt: Date = new Date()): Record<str
 }
 
 /** Subscription monthly grant: no rollover; expiry at end of period. */
-export function subscriptionGrantMetadata(periodEnd: Date): Record<string, unknown> {
+export function subscriptionGrantMetadata(
+  periodEnd: Date,
+  opts: { sku?: string; credits?: number } = {},
+): Record<string, unknown> {
   return {
     grantScope: "subscription",
     expiresAt: periodEnd.toISOString(),
-    sku: "starter_monthly",
-    credits: STARTER_MONTHLY_CREDITS,
+    sku: opts.sku ?? "starter_monthly",
+    credits: opts.credits ?? STARTER_MONTHLY_CREDITS,
   };
 }
