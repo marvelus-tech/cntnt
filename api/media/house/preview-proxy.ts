@@ -5,6 +5,10 @@ import {
   hasModalPreviewTranscode,
   transcodePreviewClipViaModal,
 } from "../../_lib/modalClient.js";
+import {
+  consumeMarginDailyRoute,
+  respondMarginDailyLimit,
+} from "../../_lib/marginDailyRateLimit.js";
 
 export default async function handler(
   req: VercelRequest,
@@ -18,6 +22,16 @@ export default async function handler(
 
   const principal = await resolveMediaRenderPrincipal(req, res);
   if (!principal) return;
+
+  const daily = await consumeMarginDailyRoute(
+    principal.userId,
+    "preview_proxy",
+    process.env,
+  );
+  if (!daily.allowed) {
+    respondMarginDailyLimit(res, daily, "preview proxy");
+    return;
+  }
 
   if (!hasModalPreviewTranscode(process.env)) {
     res.status(503).json({

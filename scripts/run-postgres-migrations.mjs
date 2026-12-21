@@ -12,7 +12,11 @@ neonConfig.webSocketConstructor = ws;
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-const MIGRATION_FILES = ["001_agent_api.sql", "002_credits_billing.sql"];
+const MIGRATION_FILES = [
+  "001_agent_api.sql",
+  "002_credits_billing.sql",
+  "004_margin_guardrails.sql",
+];
 
 const TRACKED_TABLES = [
   "users",
@@ -21,6 +25,10 @@ const TRACKED_TABLES = [
   "credit_wallets",
   "credit_ledger",
   "stripe_customers",
+  "margin_daily_counters",
+  "margin_job_reexports",
+  "margin_free_watermarked_emails",
+  "margin_global_daily_counters",
 ];
 
 /** @param {import("@neondatabase/serverless").Pool} pool */

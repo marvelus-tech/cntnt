@@ -7,7 +7,7 @@ describe("usageEventToRow", () => {
     const row = usageEventToRow({
       userId: "usr_1",
       runId: "run_abc",
-      model: "grok-3-latest",
+      model: "grok-4-1-fast-non-reasoning",
       inputTokens: 100,
       outputTokens: 200,
       stub: false,
@@ -20,7 +20,7 @@ describe("usageEventToRow", () => {
     const row = usageEventToRow({
       userId: "usr_1",
       runId: "run_abc",
-      model: "grok-3-latest",
+      model: "grok-4-1-fast-non-reasoning",
       inputTokens: 0,
       outputTokens: 0,
       stub: false,

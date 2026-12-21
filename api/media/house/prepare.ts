@@ -17,6 +17,10 @@ import { resolvePrepareAssetsFromBlob } from "../../_lib/studioMediaBlob.js";
 import { updateRun } from "../../_lib/runHistory.js";
 import { resolvePrincipal } from "../../_lib/resolvePrincipal.js";
 import {
+  consumeMarginDailyRoute,
+  respondMarginDailyLimit,
+} from "../../_lib/marginDailyRateLimit.js";
+import {
   extractAudioViaModal,
   hasModalAudioExtract,
   hasModalMediaProbe,
@@ -62,6 +66,18 @@ export default async function handler(
   }
 
   const body = (req.body ?? {}) as PrepareBody;
+
+  if (!body.persistOnly) {
+    const daily = await consumeMarginDailyRoute(
+      principal.userId,
+      "house_prepare",
+      process.env,
+    );
+    if (!daily.allowed) {
+      respondMarginDailyLimit(res, daily, "analyze and prepare");
+      return;
+    }
+  }
 
   if (body.persistOnly) {
     if (!body.runId || !body.recipe) {

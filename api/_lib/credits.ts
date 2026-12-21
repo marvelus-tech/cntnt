@@ -128,9 +128,11 @@ function isUniqueViolation(err: unknown): boolean {
   );
 }
 
-async function fetchLedgerByIdempotencyKey(
+export async function getLedgerByIdempotencyKey(
   idempotencyKey: string,
+  env: NodeJS.ProcessEnv = process.env,
 ): Promise<{ id: string; balance_after: number; delta_credits: number } | null> {
+  if (!hasPostgres(env)) return null;
   const { rows } = await sql<{
     id: string;
     balance_after: number;
@@ -215,7 +217,7 @@ export async function grantCredits(
     throw new Error("grantCredits: credits must be positive");
   }
 
-  const existing = await fetchLedgerByIdempotencyKey(params.idempotencyKey);
+  const existing = await getLedgerByIdempotencyKey(params.idempotencyKey, env);
   if (existing) {
     return idempotentLedgerResult(existing);
   }
@@ -274,9 +276,46 @@ export async function grantCredits(
     };
   } catch (err) {
     if (isUniqueViolation(err)) {
-      const row = await fetchLedgerByIdempotencyKey(params.idempotencyKey);
+      const row = await getLedgerByIdempotencyKey(params.idempotencyKey, env);
       if (row) return idempotentLedgerResult(row);
     }
+    throw err;
+  }
+}
+
+/** Zero-credit ledger marker (repeat-export / input-hash guards). */
+export async function ensureLedgerMarker(
+  params: {
+    userId: string;
+    idempotencyKey: string;
+    metadata?: Record<string, unknown>;
+  },
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<void> {
+  if (!hasPostgres(env)) return;
+
+  const existing = await getLedgerByIdempotencyKey(params.idempotencyKey, env);
+  if (existing) return;
+
+  const ledgerId = newLedgerId();
+  const balance = await getWalletBalance(params.userId, env);
+
+  try {
+    await sql`
+      INSERT INTO credit_ledger (
+        id, user_id, delta_credits, balance_after, kind, idempotency_key, metadata
+      ) VALUES (
+        ${ledgerId},
+        ${params.userId},
+        0,
+        ${balance},
+        'adjustment',
+        ${params.idempotencyKey},
+        ${params.metadata ? JSON.stringify(params.metadata) : null}
+      )
+    `;
+  } catch (err) {
+    if (isUniqueViolation(err)) return;
     throw err;
   }
 }
@@ -301,7 +340,7 @@ export async function spendCredits(
     throw new Error("spendCredits: credits must be positive");
   }
 
-  const existing = await fetchLedgerByIdempotencyKey(params.idempotencyKey);
+  const existing = await getLedgerByIdempotencyKey(params.idempotencyKey, env);
   if (existing) {
     return idempotentLedgerResult(existing);
   }
@@ -353,7 +392,7 @@ export async function spendCredits(
     };
   } catch (err) {
     if (isUniqueViolation(err)) {
-      const row = await fetchLedgerByIdempotencyKey(params.idempotencyKey);
+      const row = await getLedgerByIdempotencyKey(params.idempotencyKey, env);
       if (row) return idempotentLedgerResult(row);
     }
     throw err;
