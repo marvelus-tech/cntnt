@@ -85,7 +85,6 @@ export function ReelExportCard({
   onRegenerate,
   regenerating = false,
   canRegenerate = false,
-  runId,
   pageGenerating = false,
   hideRetry = false,
   job,
