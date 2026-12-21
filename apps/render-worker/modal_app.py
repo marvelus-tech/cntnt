@@ -7,6 +7,7 @@ Set RENDER_REMBG=1 to enable rembg keyframe masks (Python).
 """
 from __future__ import annotations
 
+import base64
 import json
 import os
 import subprocess
@@ -275,13 +276,18 @@ def render_recipe(job_id: str, recipe: dict) -> dict:
 
     output_mp4_url = _upload_mp4_to_vercel_blob(job_id, out_mp4)
 
-    return {
+    result: dict[str, Any] = {
         "jobId": job_id,
         "outputPath": str(out_mp4),
         "outputMp4Url": output_mp4_url,
         "status": "succeeded",
         "plan": plan,
     }
+    if not output_mp4_url and not os.environ.get("BLOB_READ_WRITE_TOKEN", "").strip():
+        result["outputMp4Base64"] = base64.b64encode(out_mp4.read_bytes()).decode(
+            "ascii"
+        )
+    return result
 
 
 def _upload_mp4_to_vercel_blob(
@@ -1083,16 +1089,22 @@ def preview_clip_h264_impl(
         out_mp4,
         pathname=f"media-preview/{job_id}.mp4",
     )
-    if not preview_url:
+    if preview_url:
         return {
             "jobId": job_id,
-            "status": "error",
-            "error": "preview upload failed (set BLOB_READ_WRITE_TOKEN on worker)",
+            "status": "ready",
+            "previewMp4Url": preview_url,
+        }
+    if not os.environ.get("BLOB_READ_WRITE_TOKEN", "").strip():
+        return {
+            "jobId": job_id,
+            "status": "ready",
+            "previewMp4Base64": base64.b64encode(out_mp4.read_bytes()).decode("ascii"),
         }
     return {
         "jobId": job_id,
-        "status": "ready",
-        "previewMp4Url": preview_url,
+        "status": "error",
+        "error": "preview upload failed (BLOB_READ_WRITE_TOKEN on worker invalid or upload error)",
     }
 
 

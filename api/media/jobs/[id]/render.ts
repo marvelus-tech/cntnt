@@ -18,6 +18,7 @@ import {
 } from "../../../_lib/mediaJobs.js";
 import { mergeRenderIntoManifest } from "@cntnt/pipeline";
 import { triggerModalRender } from "../../../_lib/modalClient.js";
+import { uploadMp4FromBase64 } from "../../../_lib/uploadMp4Blob.js";
 import type { Principal } from "../../../_lib/resolvePrincipal.js";
 
 async function refundBilledRender(
@@ -190,7 +191,39 @@ export default async function handler(
       JSON.stringify(modalRecipe),
       process.env,
     );
-    if (triggered.ok && triggered.outputMp4Url) {
+    let outputMp4Url = triggered.outputMp4Url;
+    if (triggered.ok && !outputMp4Url && triggered.outputMp4Base64) {
+      try {
+        outputMp4Url = await uploadMp4FromBase64(
+          `media-outputs/${id}.mp4`,
+          triggered.outputMp4Base64,
+          process.env,
+        );
+      } catch (e) {
+        await refundBilledRender(
+          principal,
+          billingSnapshot,
+          "modal_output_blob_upload_failed",
+        );
+        const message =
+          e instanceof Error
+            ? e.message
+            : "Export finished but output upload failed";
+        const failed = await updateMediaJob(
+          id,
+          {
+            status: "failed",
+            error: message,
+            modalCallId: triggered.modalCallId,
+          },
+          process.env,
+        );
+        res.status(503).json({ error: message, job: failed });
+        return;
+      }
+    }
+
+    if (triggered.ok && outputMp4Url) {
       await ensureLedgerMarker(
         {
           userId: principal.userId,
@@ -222,7 +255,7 @@ export default async function handler(
         id,
         {
           status: "succeeded",
-          outputMp4Url: triggered.outputMp4Url,
+          outputMp4Url,
           modalCallId: triggered.modalCallId,
           error: undefined,
           recipe: recipeWithManifest,

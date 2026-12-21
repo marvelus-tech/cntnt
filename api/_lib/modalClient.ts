@@ -9,6 +9,7 @@ export interface ModalRenderTriggerResult {
   hint?: string;
   status?: string;
   outputMp4Url?: string;
+  outputMp4Base64?: string;
   qaGates?: { pass: boolean; failures: string[] };
   plan?: Record<string, unknown>;
 }
@@ -141,6 +142,7 @@ export async function triggerModalRender(
     callId?: string;
     status?: string;
     outputMp4Url?: string | null;
+    outputMp4Base64?: string;
     jobId?: string;
     error?: string;
     plan?: {
@@ -180,6 +182,16 @@ export async function triggerModalRender(
       plan: body.plan,
     };
   }
+  if (body.status === "succeeded" && body.outputMp4Base64) {
+    return {
+      ok: true,
+      modalCallId,
+      status: body.status,
+      outputMp4Base64: body.outputMp4Base64,
+      qaGates,
+      plan: body.plan,
+    };
+  }
   if (body.status === "succeeded") {
     return {
       ok: true,
@@ -194,6 +206,7 @@ export async function triggerModalRender(
 export interface ModalPreviewClipResult {
   ok: boolean;
   previewMp4Url?: string;
+  previewMp4Base64?: string;
   error?: string;
 }
 
@@ -233,10 +246,14 @@ export async function transcodePreviewClipViaModal(
     const body = (await res.json()) as {
       status?: string;
       previewMp4Url?: string;
+      previewMp4Base64?: string;
       error?: string;
     };
     if (body.status === "ready" && body.previewMp4Url) {
       return { ok: true, previewMp4Url: body.previewMp4Url };
+    }
+    if (body.status === "ready" && body.previewMp4Base64) {
+      return { ok: true, previewMp4Base64: body.previewMp4Base64 };
     }
     return { ok: false, error: body.error ?? "Modal preview transcode failed" };
   } catch (e) {

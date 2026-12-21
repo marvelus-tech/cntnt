@@ -60,6 +60,24 @@ function formatElapsed(ms: number): string {
   return `${min}m ${rem}s`;
 }
 
+/** Server may put the message on `error` or on a failed `job`. */
+export function exportFailureMessage(
+  rendered: { job?: MediaJob; error?: string; hint?: string },
+): string | null {
+  if (rendered.job?.status === "failed") {
+    return (
+      rendered.error ??
+      rendered.job.error ??
+      rendered.hint ??
+      "Export failed"
+    );
+  }
+  if (!rendered.job && (rendered.error || rendered.hint)) {
+    return rendered.error ?? rendered.hint ?? null;
+  }
+  return null;
+}
+
 export function exportStatusLabel(
   job: MediaJob | null,
   exporting: boolean,
@@ -132,10 +150,12 @@ export function useMediaJob() {
             const data = (await res.json()) as { job?: MediaJob };
             if (!data.job) return;
             applyJob(data.job);
-            if (
-              data.job.status === "succeeded" ||
-              data.job.status === "failed"
-            ) {
+            if (data.job.status === "failed") {
+              setError(data.job.error ?? "Export failed");
+              stopPoll();
+              return;
+            }
+            if (data.job.status === "succeeded") {
               stopPoll();
             }
           } catch {
@@ -230,6 +250,15 @@ export function useMediaJob() {
         options?.fallbackReels ?? 1,
       );
       if (renderShortfall) throw renderShortfall;
+      const failureMsg = exportFailureMessage(rendered);
+      if (failureMsg) {
+        if (rendered.job) {
+          setJobIdInUrl(jobId);
+          applyJob(rendered.job);
+        }
+        setError(failureMsg);
+        return;
+      }
       if (rendered.job) {
         setJobIdInUrl(jobId);
         applyJob(rendered.job);
