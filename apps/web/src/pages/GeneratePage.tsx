@@ -1,5 +1,17 @@
 import type { EditRecipe } from "@cntnt/edit-recipe";
 import {
+  DEFAULT_VISUAL_LOOK,
+  lookAfterPackChange,
+  mergeVisualLook,
+  overridesFromVisual,
+  resolveVisualLook,
+  type AccentColorId,
+  type ColorGradeId,
+  type LookOverrides,
+  type StylePackId,
+  type VisualLook,
+} from "@cntnt/edit-recipe";
+import {
   type GenerateResult,
   type HouseTranscribeStubRow,
   type PlatformOutput,
@@ -20,6 +32,7 @@ import {
 import { StudioCanvas } from "../components/StudioCanvas";
 import { StudioCoachMark } from "../components/StudioCoachMark";
 import { useStudioCoach } from "../hooks/useStudioCoach";
+import { LookControl } from "../components/LookControl";
 import { StudioComposerCard } from "../components/StudioComposerCard";
 import {
   hasDocumentSources,
@@ -92,6 +105,15 @@ export function GeneratePage() {
   const [busy, setBusy] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
   const [stylePack, setStylePack] = useState<StylePack | null>(null);
+  const [look, setLook] = useState<VisualLook>(DEFAULT_VISUAL_LOOK);
+  const [lookOverrides, setLookOverrides] = useState<LookOverrides>({
+    grade: false,
+    accent: false,
+  });
+  const lookRef = useRef(look);
+  lookRef.current = look;
+  const lookTouchedRef = useRef(false);
+  const hydratedJobRef = useRef<string | null>(null);
   const [studioPhase, setStudioPhase] = useState<StudioPhase>(() => {
     if (typeof window === "undefined") return "drafting";
     const jobId = new URLSearchParams(window.location.search).get("jobId");
@@ -279,16 +301,17 @@ export function GeneratePage() {
   }, [error]);
 
   const mergeRecipe = useCallback((nextRecipe: EditRecipe) => {
+    const withLook = mergeVisualLook(nextRecipe, lookRef.current);
     setResult((prev) =>
       prev
-        ? { ...prev, recipe: nextRecipe }
+        ? { ...prev, recipe: withLook }
         : {
             runId: `local_${Date.now()}`,
             model: "house-prepare",
             outputs: [],
             retrievalIds: [],
             stub: true,
-            recipe: nextRecipe,
+            recipe: withLook,
           },
     );
   }, []);
@@ -460,6 +483,10 @@ export function GeneratePage() {
       setCaptionVariants(draft.meta.result.outputs);
       setStudioPhase("results");
       setMobileStep(draft.meta.result.recipe ? 4 : 3);
+      const saved = resolveVisualLook(draft.meta.result.recipe?.visual);
+      setLook(saved);
+      setLookOverrides(overridesFromVisual(draft.meta.result.recipe?.visual));
+      lookTouchedRef.current = false;
     }
     setDraftBanner(null);
   }
@@ -505,12 +532,63 @@ export function GeneratePage() {
         }
       : result;
 
-  const recipeForExport =
+  const recipeBase =
     displayResult?.recipe ??
     result?.recipe ??
     (jobIdParam && mediaJob.job?.id === jobIdParam
       ? mediaJob.jobRecipe ?? undefined
       : undefined);
+  const recipeVisualKey = JSON.stringify(recipeBase?.visual ?? null);
+  const recipeBaseRef = useRef(recipeBase);
+  recipeBaseRef.current = recipeBase;
+
+  useEffect(() => {
+    // /generate?jobId= restores the saved look. A local pack change after that sticks.
+    if (!jobIdParam) return;
+    if (hydratedJobRef.current === jobIdParam && lookTouchedRef.current) return;
+    if (hydratedJobRef.current !== jobIdParam) {
+      hydratedJobRef.current = jobIdParam;
+      lookTouchedRef.current = false;
+    }
+    if (lookTouchedRef.current || !recipeBaseRef.current) return;
+    const visual = recipeBaseRef.current.visual;
+    setLook(resolveVisualLook(visual));
+    setLookOverrides(overridesFromVisual(visual));
+  }, [jobIdParam, recipeVisualKey]);
+
+  const recipeForExport = useMemo(
+    () => (recipeBase ? mergeVisualLook(recipeBase, look) : undefined),
+    [look, recipeBase],
+  );
+
+  function commitLook(next: VisualLook, overrides: LookOverrides) {
+    lookTouchedRef.current = true;
+    setLook(next);
+    setLookOverrides(overrides);
+    setResult((prev) =>
+      prev?.recipe
+        ? { ...prev, recipe: mergeVisualLook(prev.recipe, next) }
+        : prev,
+    );
+  }
+
+  function onStylePack(id: StylePackId) {
+    commitLook(lookAfterPackChange(look, id, lookOverrides), lookOverrides);
+  }
+
+  function onColorGrade(id: ColorGradeId) {
+    commitLook(
+      { ...look, colorGrade: id },
+      { ...lookOverrides, grade: true },
+    );
+  }
+
+  function onAccent(id: AccentColorId) {
+    commitLook(
+      { ...look, accentColor: id },
+      { ...lookOverrides, accent: true },
+    );
+  }
   const houseProjectReady = Boolean(recipeForExport?.houseProject);
   const blockEmptyResultsUi = Boolean(inResults && error && !recipeForExport);
   const needsSignInForError =
@@ -727,6 +805,14 @@ export function GeneratePage() {
                   onDraftsAction={resumeDraft}
                   mobileDraftStep={draftMobileStep}
                 />
+                {!inResults ? (
+                  <LookControl
+                    look={look}
+                    onStylePack={onStylePack}
+                    onColorGrade={onColorGrade}
+                    onAccent={onAccent}
+                  />
+                ) : null}
                 {!shouldEnterResultsForJobId(jobIdParam) ? (
                   <DropboxConnect
                     onImport={mergeFiles}
@@ -761,6 +847,12 @@ export function GeneratePage() {
               <div
                 className={`${styles.previewBody} ${styles.previewBodyResults} ${styles.previewShell}`}
               >
+                <LookControl
+                  look={look}
+                  onStylePack={onStylePack}
+                  onColorGrade={onColorGrade}
+                  onAccent={onAccent}
+                />
                 {error && !insufficientCredits ? (
                   <div
                     className={styles.error}

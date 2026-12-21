@@ -1,4 +1,8 @@
-import type { EditRecipe } from "@cntnt/edit-recipe";
+import {
+  COLOR_GRADE_CSS,
+  resolveVisualLook,
+  type EditRecipe,
+} from "@cntnt/edit-recipe";
 import {
   ReelComposition,
   recipeDurationInFrames,
@@ -7,6 +11,7 @@ import { Player } from "@remotion/player";
 import { useEffect, useMemo, useState } from "react";
 import { useStudioPreviewVideo } from "../hooks/useStudioPreviewVideo";
 import reelStyles from "./CaptionStack.module.css";
+import { LookPreviewOverlay } from "./LookPreviewOverlay";
 import styles from "./StudioReelPreview.module.css";
 
 function ReelPrepareAurora() {
@@ -93,6 +98,9 @@ export function StudioReelPreview({
   );
 
   const canPlay = Boolean(recipe && previewVideoUrl && frameReady && !preparingReel);
+  const gradeFilter = recipe
+    ? COLOR_GRADE_CSS[resolveVisualLook(recipe.visual).colorGrade]
+    : undefined;
 
   return (
     <div
@@ -132,7 +140,11 @@ export function StudioReelPreview({
             compositionWidth={recipe.width}
             compositionHeight={recipe.height}
             fps={recipe.fps}
-            style={{ width: "100%", height: "100%" }}
+            style={{
+              width: "100%",
+              height: "100%",
+              filter: gradeFilter,
+            }}
             controls
             inputProps={{
               recipe,
@@ -141,7 +153,11 @@ export function StudioReelPreview({
             }}
           />
         </div>
-      ) : !preparingReel && !recipe ? (
+      ) : null}
+
+      {recipe && !showAurora ? <LookPreviewOverlay recipe={recipe} /> : null}
+
+      {!recipe && !preparingReel ? (
         <p className={reelStyles.empty}>
           Your clip preview appears here after analysis.
         </p>

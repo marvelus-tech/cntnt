@@ -5,6 +5,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from visual_look import COLOR_GRADE_FILTERS
+
 WIDTH = 1080
 HEIGHT = 1920
 FPS = 30
@@ -65,6 +67,7 @@ def _clip_rotation(
 
 
 def _eq_filter(grade: dict[str, Any]) -> str:
+    """Legacy numeric grade dict. Named presets go through _video_grade_filter."""
     c = grade.get("contrast", 1.08)
     s = grade.get("saturation", 1.1)
     g = grade.get("gamma", 0.97)
@@ -72,6 +75,18 @@ def _eq_filter(grade: dict[str, Any]) -> str:
     if grade.get("brightness") is not None:
         parts[0] += f":brightness={grade['brightness']}"
     return parts[0]
+
+
+def _video_grade_filter(grade: dict[str, Any] | str | None) -> str:
+    """Preset name, {colorGrade}, or legacy eq dict. Does not append yuv420p."""
+    if isinstance(grade, str):
+        return COLOR_GRADE_FILTERS.get(grade, COLOR_GRADE_FILTERS["natural"])
+    if isinstance(grade, dict):
+        named = grade.get("colorGrade")
+        if isinstance(named, str) and named in COLOR_GRADE_FILTERS:
+            return COLOR_GRADE_FILTERS[named]
+        return _eq_filter(grade)
+    return COLOR_GRADE_FILTERS["natural"]
 
 
 def _clip_path(
@@ -95,7 +110,7 @@ def render_shot_segment(
     shot: dict[str, Any],
     hook: dict[str, Any] | None,
     local_clips: dict[str, Path],
-    body_grade: dict[str, Any],
+    body_grade: dict[str, Any] | str,
     out_path: Path,
     crf: int,
     preset: str,
@@ -106,13 +121,18 @@ def render_shot_segment(
     dur = max(0.05, t1 - t0)
     stype = shot.get("type")
     clip_id = shot.get("clip")
-    grade = dict(body_grade)
+    # A named color grade is the whole-timeline look. Legacy dicts still
+    # let the hook carry its own stronger eq.
+    grade: dict[str, Any] | str = body_grade
     ss = float(shot.get("ss", 0)) if stype != "hook" else 0.0
     speed = 1.0
     source_t = dur
 
     if stype == "hook" and hook:
-        grade = hook.get("grade") or grade
+        if not isinstance(body_grade, str):
+            hook_grade = hook.get("grade")
+            if isinstance(hook_grade, dict):
+                grade = hook_grade
         ss = float(hook.get("in", 0))
         src_span = float(hook.get("out", ss + 1)) - ss
         if hook.get("speed"):
@@ -139,11 +159,10 @@ def render_shot_segment(
         _clip_rotation(clip_id, str(input_path.name), house_ctx)
     )
     vf_prefix = f"{rot}{PORTRAIT_VF_PREFIX}" if rot else PORTRAIT_VF_PREFIX
-    vf = f"{vf_prefix},{_eq_filter(grade)},{LIMITED_YUV420P_FILTER}"
+    grade_vf = _video_grade_filter(grade)
+    vf = f"{vf_prefix},{grade_vf},{LIMITED_YUV420P_FILTER}"
     if abs(speed - 1.0) > 1e-3:
-        vf = (
-            f"{vf_prefix},setpts=PTS/{speed},{_eq_filter(grade)},{LIMITED_YUV420P_FILTER}"
-        )
+        vf = f"{vf_prefix},setpts=PTS/{speed},{grade_vf},{LIMITED_YUV420P_FILTER}"
 
     cmd = [
         "ffmpeg",
@@ -176,7 +195,7 @@ def render_shot_segment(
 def render_timeline_video(
     house: dict[str, Any],
     local_clips: dict[str, Path],
-    body_grade: dict[str, Any],
+    body_grade: dict[str, Any] | str,
     duration_sec: float,
     work: Path,
     crf: int,

@@ -5,7 +5,12 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from house_export_video import render_shot_segment
+from house_export_video import (
+    LIMITED_YUV420P_FILTER,
+    _video_grade_filter,
+    render_shot_segment,
+)
+from visual_look import COLOR_GRADE_FILTERS
 
 
 class HouseExportVideoSmoke(unittest.TestCase):
@@ -118,6 +123,64 @@ class HouseExportVideoSmoke(unittest.TestCase):
         stream = json.loads(probe.stdout)["streams"][0]
         self.assertEqual(stream["pix_fmt"], "yuv420p")
         self.assertNotEqual(stream["pix_fmt"], "yuvj420p")
+
+
+class VideoGradeFilterTest(unittest.TestCase):
+    def test_presets_and_legacy_eq_dict(self) -> None:
+        self.assertEqual(_video_grade_filter("natural"), COLOR_GRADE_FILTERS["natural"])
+        self.assertEqual(
+            _video_grade_filter("warm_film"), COLOR_GRADE_FILTERS["warm_film"]
+        )
+        self.assertEqual(
+            _video_grade_filter({"colorGrade": "moody_tungsten"}),
+            COLOR_GRADE_FILTERS["moody_tungsten"],
+        )
+        self.assertIn("curves=", COLOR_GRADE_FILTERS["warm_film"])
+        self.assertIn("colorbalance=", COLOR_GRADE_FILTERS["warm_film"])
+        self.assertIn("vignette=", COLOR_GRADE_FILTERS["moody_tungsten"])
+        self.assertEqual(
+            _video_grade_filter(
+                {"contrast": 1.2, "saturation": 0.9, "gamma": 1.0, "brightness": -0.03}
+            ),
+            "eq=contrast=1.2:saturation=0.9:gamma=1.0:brightness=-0.03",
+        )
+        self.assertEqual(_video_grade_filter(None), COLOR_GRADE_FILTERS["natural"])
+
+    def test_ffmpeg_strings_match_typescript_tokens(self) -> None:
+        ts = (
+            Path(__file__).resolve().parents[2]
+            / "packages"
+            / "edit-recipe"
+            / "src"
+            / "visualLook.ts"
+        )
+        text = ts.read_text(encoding="utf-8")
+        for filt in COLOR_GRADE_FILTERS.values():
+            self.assertIn(filt, text)
+
+    def test_lavfi_smoke_each_grade(self) -> None:
+        for name, filt in COLOR_GRADE_FILTERS.items():
+            vf = f"{filt},{LIMITED_YUV420P_FILTER}"
+            proc = subprocess.run(
+                [
+                    "ffmpeg",
+                    "-hide_banner",
+                    "-y",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "color=c=red:s=320x240:d=0.2:r=30",
+                    "-vf",
+                    vf,
+                    "-frames:v",
+                    "2",
+                    "-f",
+                    "null",
+                    "-",
+                ],
+                capture_output=True,
+            )
+            self.assertEqual(proc.returncode, 0, f"{name} failed: {proc.stderr[-400:]!r}")
 
 
 if __name__ == "__main__":

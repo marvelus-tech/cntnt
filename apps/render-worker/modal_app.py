@@ -39,6 +39,38 @@ def _rnnoise_image_commands() -> list[str]:
     return cmds
 
 
+def _font_image_commands() -> list[str]:
+    """Static faces used by the caption packs. test -s fails the image if a file is empty."""
+    fonts = (
+        (
+            "Inter-Black.ttf",
+            "https://cdn.jsdelivr.net/fontsource/fonts/inter@5.2.8/latin-900-normal.ttf",
+        ),
+        (
+            "InstrumentSerif-Regular.ttf",
+            "https://raw.githubusercontent.com/google/fonts/main/ofl/instrumentserif/InstrumentSerif-Regular.ttf",
+        ),
+        (
+            "InstrumentSerif-Italic.ttf",
+            "https://raw.githubusercontent.com/google/fonts/main/ofl/instrumentserif/InstrumentSerif-Italic.ttf",
+        ),
+        (
+            "Lora-Bold.ttf",
+            "https://cdn.jsdelivr.net/fontsource/fonts/lora@5.2.8/latin-700-normal.ttf",
+        ),
+        (
+            "JetBrainsMono-Medium.ttf",
+            "https://raw.githubusercontent.com/JetBrains/JetBrainsMono/v2.304/fonts/ttf/JetBrainsMono-Medium.ttf",
+        ),
+    )
+    cmds = ["mkdir -p /opt/cntnt/fonts"]
+    for name, url in fonts:
+        dest = f"/opt/cntnt/fonts/{name}"
+        cmds.append(f"curl -fsSL -o {dest} {url}")
+        cmds.append(f"test -s {dest}")
+    return cmds
+
+
 image = (
     modal.Image.debian_slim(python_version="3.11")
     .apt_install("ffmpeg", "curl", "ca-certificates")
@@ -47,11 +79,7 @@ image = (
         "curl -fsSL https://deb.nodesource.com/setup_22.x | bash -",
         "apt-get install -y nodejs",
         *_rnnoise_image_commands(),
-        "mkdir -p /opt/cntnt/fonts",
-        "curl -fsSL -o /opt/cntnt/fonts/Inter-Black.ttf "
-        "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf",
-        "curl -fsSL -o /opt/cntnt/fonts/InstrumentSerif-Italic.ttf "
-        "https://raw.githubusercontent.com/google/fonts/main/ofl/instrumentserif/InstrumentSerif-Italic.ttf",
+        *_font_image_commands(),
     )
     # Single-file deploy lands modal_app.py at /root; bundle sibling worker assets.
     .add_local_file(
@@ -63,6 +91,7 @@ image = (
     .add_local_python_source("house_audio_dsp")
     .add_local_python_source("house_audio_assembly")
     .add_local_python_source("house_audio_master")
+    .add_local_python_source("visual_look")
     .add_local_python_source("house_export")
     .add_local_python_source("house_export_audio")
     .add_local_python_source("house_export_captions")
@@ -439,27 +468,27 @@ def _phrase_output_spans(phrases: list[dict]) -> list[dict]:
 
 
 def _house_video_filter(recipe: dict, section: str) -> str:
-    """soshl-house grade (reference docs/reel-house-reference.md §5)."""
+    """Named colorGrade, else legacy eq. LIMITED_YUV420P stays last so range is tv."""
+    from house_export_video import LIMITED_YUV420P_FILTER, _video_grade_filter
+
+    visual = recipe.get("visual") if isinstance(recipe.get("visual"), dict) else {}
+    color_grade = visual.get("colorGrade")
     preset = recipe.get("renderPreset", "default")
-    if preset != "soshl-house":
-        return "format=yuv420p"
-    house = recipe.get("houseProject") or {}
-    hook = house.get("hook") or {}
-    grade = {
-        "contrast": 1.08,
-        "saturation": 1.1,
-        "gamma": 0.97,
-    }
-    if section == "hook" and hook.get("grade"):
-        grade = hook["grade"]
-    parts = [
-        f"eq=contrast={grade.get('contrast', 1.08)}",
-        f"saturation={grade.get('saturation', 1.1)}",
-        f"gamma={grade.get('gamma', 0.97)}",
-    ]
-    if grade.get("brightness") is not None:
-        parts.append(f"brightness={grade['brightness']}")
-    return ",".join(parts) + ",format=yuv420p"
+    if isinstance(color_grade, str) and color_grade:
+        grade: Any = color_grade
+    elif preset != "soshl-house":
+        return LIMITED_YUV420P_FILTER
+    else:
+        house = recipe.get("houseProject") or {}
+        hook = house.get("hook") or {}
+        grade = visual.get("grade") or {
+            "contrast": 1.08,
+            "saturation": 1.1,
+            "gamma": 0.97,
+        }
+        if section == "hook" and isinstance(hook.get("grade"), dict):
+            grade = hook["grade"]
+    return f"{_video_grade_filter(grade)},{LIMITED_YUV420P_FILTER}"
 
 
 def _download_base_mp4(url: str, dest: Path) -> None:

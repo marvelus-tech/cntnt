@@ -244,11 +244,14 @@ export function buildCaptionPlan(input: BuildCaptionPlanInput): CaptionBlock[] {
     const t0 = phraseIndex === 0 ? 0 : span.outStart;
     const t1 = round2(span.outEnd + 0.08);
 
+    const role =
+      phrase.kind === "hook" || shot?.type === "hook" ? "hook" : "body";
     blocks.push({
       t0,
       t1,
       y,
       box,
+      role,
       lines,
     });
   });

@@ -29,11 +29,16 @@ def export_house_recipe(recipe: dict[str, Any], work: Path) -> tuple[Path, dict[
     if not local_clips:
         raise ValueError("export requires at least one clip URL in houseSourceUrls")
 
-    body_grade = (recipe.get("visual") or {}).get("grade") or {
-        "contrast": 1.08,
-        "saturation": 1.1,
-        "gamma": 0.97,
-    }
+    visual = recipe.get("visual") if isinstance(recipe.get("visual"), dict) else {}
+    color_grade = visual.get("colorGrade")
+    if isinstance(color_grade, str) and color_grade:
+        body_grade: dict[str, Any] | str = color_grade
+    else:
+        body_grade = visual.get("grade") or {
+            "contrast": 1.08,
+            "saturation": 1.1,
+            "gamma": 0.97,
+        }
 
     audio_wav, audio_manifest = build_master_audio(recipe, work, token)
     video_base = render_timeline_video(
@@ -63,6 +68,7 @@ def export_house_recipe(recipe: dict[str, Any], work: Path) -> tuple[Path, dict[
             final,
             crf=crf,
             preset=preset,
+            visual=visual or None,
         )
     else:
         final = muxed

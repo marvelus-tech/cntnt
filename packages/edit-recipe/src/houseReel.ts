@@ -170,6 +170,8 @@ export const captionBlockSchema = z.object({
   t1: z.number().positive(),
   y: z.number().optional(),
   box: z.boolean().optional(),
+  /** Hook blocks use the pack's hook slot. Omitted blocks use the body slot. */
+  role: z.enum(["hook", "body"]).optional(),
   lines: z.array(z.array(captionTokenSchema)),
 });
 
