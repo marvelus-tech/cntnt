@@ -10,6 +10,11 @@ import {
   spendMediaRenderBilling,
   type MediaRenderSpendContext,
 } from "../../../_lib/mediaRenderBilling.js";
+import {
+  appendStudioExport,
+  isHouseStudioExportRecipe,
+  studioExportLabelPreview,
+} from "../../../_lib/mediaJobHistory.js";
 import { recordMarginJobReexport } from "../../../_lib/marginMediaRender.js";
 import {
   getMediaJob,
@@ -263,6 +268,22 @@ export default async function handler(
         process.env,
       );
       await recordMarginJobReexport(principal, id, recipeForRender, process.env);
+      if (
+        done &&
+        outputMp4Url &&
+        isHouseStudioExportRecipe(recipeWithManifest)
+      ) {
+        await appendStudioExport(
+          principal.userId,
+          {
+            jobId: id,
+            createdAt: done.updatedAt ?? done.createdAt,
+            labelPreview: studioExportLabelPreview(recipeWithManifest),
+            outputMp4Url,
+          },
+          process.env,
+        );
+      }
       res.status(200).json({
         job: done,
         billing: {

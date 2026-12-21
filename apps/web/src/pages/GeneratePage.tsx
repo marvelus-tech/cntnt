@@ -43,6 +43,12 @@ import {
 } from "../lib/studioDraft";
 import { useMediaJob } from "../hooks/useMediaJob";
 import {
+  generateResultFromExportJob,
+  shouldEnterResultsForJobId,
+  shouldShowExportDockForResumedJob,
+} from "../lib/studioJobHydration";
+import { isExportDownloadReady } from "../lib/mediaJobState";
+import {
   resolveGeneratingStatus,
   type ReelPrepareProgress,
 } from "../lib/generatingStatus";
@@ -110,6 +116,8 @@ export function GeneratePage() {
   >({});
   const copyFocusRef = useRef<(() => void) | null>(null);
   const runLoadedRef = useRef(false);
+  const jobStudioHydratedRef = useRef(false);
+  const jobIdParam = searchParams.get("jobId");
   const reelAnalyzeKickoffRef = useRef<string | null>(null);
   const mediaJob = useMediaJob();
   const { session } = useAppSession();
@@ -161,12 +169,54 @@ export function GeneratePage() {
 
   useEffect(() => {
     void (async () => {
+      if (shouldEnterResultsForJobId(jobIdParam)) return;
       const draft = await loadStudioDraft();
       if (!draft) return;
       if (result || files.length || brief.trim()) return;
       setDraftBanner({ savedAt: draft.meta.savedAt });
     })();
-  }, [brief, files.length, result]);
+  }, [brief, files.length, jobIdParam, result]);
+
+  useEffect(() => {
+    if (!shouldEnterResultsForJobId(jobIdParam)) return;
+    setStudioPhase("results");
+    setMobileStep(4);
+    setDraftBanner(null);
+  }, [jobIdParam]);
+
+  useEffect(() => {
+    if (!jobIdParam || jobStudioHydratedRef.current) return;
+    const job = mediaJob.job;
+    if (!job || job.id !== jobIdParam) return;
+    if (!shouldShowExportDockForResumedJob(job)) return;
+
+    const recipe = mediaJob.jobRecipe;
+    if (!recipe && !isExportDownloadReady(job) && job.status !== "failed") {
+      return;
+    }
+
+    jobStudioHydratedRef.current = true;
+    if (recipe) {
+      const restored = generateResultFromExportJob(jobIdParam, recipe);
+      setResult(restored);
+      setCaptionVariants(restored.outputs);
+      setVariantIndex(0);
+    }
+    setStudioPhase("results");
+    setMobileStep(4);
+    setDraftBanner(null);
+
+    const next = new URLSearchParams(searchParams);
+    next.set("jobId", jobIdParam);
+    next.set("step", "4");
+    setSearchParams(next, { replace: true });
+  }, [
+    jobIdParam,
+    mediaJob.job,
+    mediaJob.jobRecipe,
+    searchParams,
+    setSearchParams,
+  ]);
 
   useEffect(() => {
     const runId = searchParams.get("runId");
@@ -451,12 +501,14 @@ export function GeneratePage() {
   const needsSignInForError =
     errorStatus === 401 ||
     Boolean(error && /sign in/i.test(error));
+  const resumingExportJob = Boolean(jobIdParam && mediaJob.job);
   const showReelExportCard =
     inResults &&
     !blockEmptyResultsUi &&
     (preparingReel ||
       houseProjectReady ||
       reelMediaReady ||
+      resumingExportJob ||
       Boolean(result?.recipe));
   const exportOwnsReelPreview = Boolean(
     showReelExportCard && !previewInCaptionStack,

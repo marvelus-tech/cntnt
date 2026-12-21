@@ -98,9 +98,12 @@ export function exportStatusLabel(
   }
 }
 
+type MediaJobApiPayload = MediaJob & { recipe?: EditRecipe };
+
 export function useMediaJob() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [job, setJob] = useState<MediaJob | null>(null);
+  const [jobRecipe, setJobRecipe] = useState<EditRecipe | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [insufficientCredits, setInsufficientCredits] =
     useState<InsufficientCreditsError | null>(null);
@@ -126,16 +129,20 @@ export function useMediaJob() {
     }
   }, []);
 
-  const applyJob = useCallback((next: MediaJob, terminal?: boolean) => {
-    setJob((prev) => mergeMediaJobs(prev, next));
-    if (
-      terminal ||
-      isExportDownloadReady(next) ||
-      next.status === "failed"
-    ) {
-      setExporting(false);
-    }
-  }, []);
+  const applyJob = useCallback(
+    (next: MediaJob, terminal?: boolean, recipe?: EditRecipe) => {
+      setJob((prev) => mergeMediaJobs(prev, next));
+      if (recipe) setJobRecipe(recipe);
+      if (
+        terminal ||
+        isExportDownloadReady(next) ||
+        next.status === "failed"
+      ) {
+        setExporting(false);
+      }
+    },
+    [],
+  );
 
   const pollJob = useCallback(
     (id: string) => {
@@ -144,9 +151,9 @@ export function useMediaJob() {
         void (async () => {
           try {
             const res = await fetch(`/api/media/jobs/${id}`);
-            const data = (await res.json()) as { job?: MediaJob };
+            const data = (await res.json()) as { job?: MediaJobApiPayload };
             if (!data.job) return;
-            applyJob(data.job);
+            applyJob(data.job, undefined, data.job.recipe);
             if (data.job.status === "failed") {
               setError(data.job.error ?? "Export failed");
               stopPoll();
@@ -169,11 +176,14 @@ export function useMediaJob() {
       setError(null);
       try {
         const res = await fetch(`/api/media/jobs/${id}`);
-        const data = (await res.json()) as { job?: MediaJob; error?: string };
+        const data = (await res.json()) as {
+          job?: MediaJobApiPayload;
+          error?: string;
+        };
         if (!res.ok || !data.job) {
           throw new Error(data.error ?? "Job not found");
         }
-        applyJob(data.job);
+        applyJob(data.job, undefined, data.job.recipe);
         if (isExportDownloadReady(data.job)) {
           setExporting(false);
           return;
@@ -237,7 +247,7 @@ export function useMediaJob() {
         body: JSON.stringify(options ?? {}),
       });
       const rendered = (await renderRes.json()) as {
-        job?: MediaJob;
+        job?: MediaJobApiPayload;
         error?: string;
         hint?: string;
         code?: string;
@@ -255,14 +265,14 @@ export function useMediaJob() {
       if (failureMsg) {
         if (rendered.job) {
           setJobIdInUrl(jobId);
-          applyJob(rendered.job);
+          applyJob(rendered.job, undefined, rendered.job.recipe);
         }
         setError(failureMsg);
         return;
       }
       if (rendered.job) {
         setJobIdInUrl(jobId);
-        applyJob(rendered.job);
+        applyJob(rendered.job, undefined, rendered.job.recipe);
         if (
           rendered.job.status === "queued" ||
           rendered.job.status === "rendering"
@@ -303,7 +313,7 @@ export function useMediaJob() {
           body: JSON.stringify({ recipe: recipeForJob }),
         });
         const created = (await createRes.json()) as {
-          job?: MediaJob;
+          job?: MediaJobApiPayload;
           error?: string;
           code?: string;
           balance?: number;
@@ -321,7 +331,11 @@ export function useMediaJob() {
         }
 
         setJobIdInUrl(created.job.id);
-        applyJob({ ...created.job, status: "queued" });
+        applyJob(
+          { ...created.job, status: "queued" },
+          undefined,
+          created.job.recipe,
+        );
 
         await triggerRender(created.job.id, { exportTier, fallbackReels });
         return;
@@ -359,6 +373,7 @@ export function useMediaJob() {
   const reset = useCallback(() => {
     stopPoll();
     setJob(null);
+    setJobRecipe(null);
     setError(null);
     setInsufficientCredits(null);
     setExporting(false);
@@ -372,6 +387,7 @@ export function useMediaJob() {
 
   return {
     job,
+    jobRecipe,
     error,
     insufficientCredits,
     exporting,

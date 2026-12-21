@@ -340,3 +340,38 @@
   cursor: pointer;
   font-size: 0.75rem;
 }
+
+.workCard:has(.exportOpen) {
+  border: 1px solid var(--border);
+  cursor: default;
+}
+
+.exportOpen {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+}
+
+.exportOpen:hover .posterTitle {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.exportDownload {
+  display: block;
+  margin: 0 1rem 1rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  color: inherit;
+}
+
+.exportDownload:hover {
+  border-color: rgb(18 17 16 / 22%);
+  background: var(--bg-elevated);
+}
