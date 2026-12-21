@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAppSession } from "../hooks/useAppSession";
 import { PRODUCT_DISPLAY_NAME } from "../lib/brand";
 import { ApiResponseError, fetchJson } from "../lib/fetchJson";
+import { mediaJobDownloadUrl } from "../lib/mediaJobDownload";
 import {
   posterStyleFromRunId,
   runCardBlurb,
@@ -343,8 +344,7 @@ export function RunsPage() {
                     </Link>
                     <a
                       className={styles.exportDownload}
-                      href={exp.outputMp4Url}
-                      download
+                      href={mediaJobDownloadUrl(exp.jobId)}
                     >
                       Download MP4
                     </a>

@@ -104,6 +104,9 @@ export function useMediaJob() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [job, setJob] = useState<MediaJob | null>(null);
   const [jobRecipe, setJobRecipe] = useState<EditRecipe | null>(null);
+  const [jobResumePending, setJobResumePending] = useState(() =>
+    Boolean(searchParams.get(JOB_QUERY_KEY)?.trim()),
+  );
   const [error, setError] = useState<string | null>(null);
   const [insufficientCredits, setInsufficientCredits] =
     useState<InsufficientCreditsError | null>(null);
@@ -173,6 +176,7 @@ export function useMediaJob() {
 
   const resumeJob = useCallback(
     async (id: string) => {
+      setJobResumePending(true);
       setError(null);
       try {
         const res = await fetch(`/api/media/jobs/${id}`);
@@ -202,6 +206,8 @@ export function useMediaJob() {
       } catch (e) {
         setExporting(false);
         setError(e instanceof Error ? e.message : "Could not resume export");
+      } finally {
+        setJobResumePending(false);
       }
     },
     [applyJob, pollJob],
@@ -388,6 +394,7 @@ export function useMediaJob() {
   return {
     job,
     jobRecipe,
+    jobResumePending,
     error,
     insufficientCredits,
     exporting,

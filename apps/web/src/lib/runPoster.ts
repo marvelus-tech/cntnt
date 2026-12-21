@@ -3,6 +3,14 @@
 const POSTER_SAT = "72%";
 const POSTER_LIGHT = "52%";
 
+/** Ready export banner: stable success green (not runId hash). */
+export function exportReadyPosterStyle(): {
+  background: string;
+  foreground: string;
+} {
+  return { background: "#16a34a", foreground: "#faf9f7" };
+}
+
 export function posterStyleFromRunId(runId: string): {
   background: string;
   foreground: string;

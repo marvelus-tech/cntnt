@@ -44,6 +44,7 @@ import {
 import { useMediaJob } from "../hooks/useMediaJob";
 import {
   generateResultFromExportJob,
+  isExportJobRestoreActive,
   shouldEnterResultsForJobId,
   shouldShowExportDockForResumedJob,
 } from "../lib/studioJobHydration";
@@ -91,8 +92,17 @@ export function GeneratePage() {
   const [busy, setBusy] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
   const [stylePack, setStylePack] = useState<StylePack | null>(null);
-  const [studioPhase, setStudioPhase] = useState<StudioPhase>("drafting");
-  const [mobileStep, setMobileStep] = useState<StudioStep>(1);
+  const [studioPhase, setStudioPhase] = useState<StudioPhase>(() => {
+    if (typeof window === "undefined") return "drafting";
+    const jobId = new URLSearchParams(window.location.search).get("jobId");
+    return shouldEnterResultsForJobId(jobId) ? "results" : "drafting";
+  });
+  const [mobileStep, setMobileStep] = useState<StudioStep>(() => {
+    if (typeof window === "undefined") return 1;
+    const params = new URLSearchParams(window.location.search);
+    if (shouldEnterResultsForJobId(params.get("jobId"))) return 4;
+    return params.get("step") === "4" ? 4 : 1;
+  });
   const [draftMobileStep, setDraftMobileStep] = useState<1 | 2>(1);
   const [exampleIdx, setExampleIdx] = useState(0);
   const [draftBanner, setDraftBanner] = useState<{
@@ -495,17 +505,29 @@ export function GeneratePage() {
         }
       : result;
 
-  const recipeForExport = displayResult?.recipe ?? result?.recipe;
+  const recipeForExport =
+    displayResult?.recipe ??
+    result?.recipe ??
+    (jobIdParam && mediaJob.job?.id === jobIdParam
+      ? mediaJob.jobRecipe ?? undefined
+      : undefined);
   const houseProjectReady = Boolean(recipeForExport?.houseProject);
   const blockEmptyResultsUi = Boolean(inResults && error && !recipeForExport);
   const needsSignInForError =
     errorStatus === 401 ||
     Boolean(error && /sign in/i.test(error));
+  const exportJobRestoreActive = isExportJobRestoreActive(jobIdParam, {
+    resumePending: mediaJob.jobResumePending,
+    job: mediaJob.job,
+    loadError: mediaJob.error,
+    hasRecipeInUi: Boolean(recipeForExport),
+  });
   const resumingExportJob = Boolean(jobIdParam && mediaJob.job);
   const showReelExportCard =
     inResults &&
     !blockEmptyResultsUi &&
-    (preparingReel ||
+    (exportJobRestoreActive ||
+      preparingReel ||
       houseProjectReady ||
       reelMediaReady ||
       resumingExportJob ||
@@ -524,6 +546,7 @@ export function GeneratePage() {
   });
 
   const pageGenerating = generating.active && inResults;
+  const restoreBackdropActive = exportJobRestoreActive && inResults;
 
   function makeAnother() {
     mediaJob.reset();
@@ -559,6 +582,7 @@ export function GeneratePage() {
   }, [reelAnalyzeFilesKey]);
 
   useEffect(() => {
+    if (jobIdParam) return;
     if (!inResults || !reelMediaReady || preparingReel || houseProjectReady) {
       return;
     }
@@ -568,6 +592,7 @@ export function GeneratePage() {
     reelAnalyzeKickoffRef.current = reelAnalyzeFilesKey;
     void runAnalyzeReel();
   }, [
+    jobIdParam,
     inResults,
     reelMediaReady,
     preparingReel,
@@ -579,9 +604,13 @@ export function GeneratePage() {
   return (
     <StudioCanvas>
       <GeneratingBackdrop
-        active={pageGenerating}
-        statusLine={generating.statusLine}
-        uploadPercent={generating.uploadPercent}
+        active={pageGenerating || restoreBackdropActive}
+        statusLine={
+          restoreBackdropActive
+            ? "Restoring your export…"
+            : generating.statusLine
+        }
+        uploadPercent={restoreBackdropActive ? null : generating.uploadPercent}
         coverViewport
       />
       <div className={styles.studio}>
@@ -698,10 +727,12 @@ export function GeneratePage() {
                   onDraftsAction={resumeDraft}
                   mobileDraftStep={draftMobileStep}
                 />
-                <DropboxConnect
-                  onImport={mergeFiles}
-                  disabled={busy || regenerating}
-                />
+                {!shouldEnterResultsForJobId(jobIdParam) ? (
+                  <DropboxConnect
+                    onImport={mergeFiles}
+                    disabled={busy || regenerating}
+                  />
+                ) : null}
               </div>
               <div
                 className={[
@@ -803,7 +834,11 @@ export function GeneratePage() {
                 >
                   {showReelExportCard ? (
                     <ReelExportCard
-                      locked={reelMediaReady ? false : !result?.recipe}
+                      locked={
+                        exportJobRestoreActive || reelMediaReady
+                          ? false
+                          : !recipeForExport
+                      }
                       recipe={recipeForExport}
                       className={reelMobileClass ?? undefined}
                       canAnalyzeReel={reelMediaReady}
