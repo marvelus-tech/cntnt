@@ -3,6 +3,7 @@ import { describe, it, mock } from "node:test";
 import {
   resolveModalPreviewWebUrl,
   resolveModalRenderTimeoutMs,
+  transcodePreviewClipViaModal,
   triggerModalRender,
 } from "./modalClient.js";
 
@@ -81,6 +82,32 @@ describe("triggerModalRender", () => {
       globalThis.fetch = originalFetch;
     }
   });
+
+  it("returns outputMp4Base64 when Modal omits blob URL", async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = mock.fn(async () =>
+      new Response(
+        JSON.stringify({
+          status: "succeeded",
+          outputMp4Base64: "AAAA",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    ) as typeof fetch;
+
+    try {
+      const out = await triggerModalRender("mj_b64", "{}", {
+        MODAL_TOKEN_ID: "wk",
+        MODAL_TOKEN_SECRET: "ws",
+        MODAL_RENDER_WEB_URL: "https://modal.example/render_web",
+      });
+      assert.equal(out.ok, true);
+      assert.equal(out.outputMp4Base64, "AAAA");
+      assert.equal(out.outputMp4Url, undefined);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
 });
 
 describe("modal render env helpers", () => {
@@ -135,5 +162,30 @@ describe("modal render env helpers", () => {
       }),
       "https://marvelus-tech--cntnt-render-preview-clip-web.us-east.modal.run",
     );
+  });
+
+  it("accepts previewMp4Base64 from Modal preview endpoint", async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = mock.fn(async () =>
+      new Response(
+        JSON.stringify({ status: "ready", previewMp4Base64: "YmJiYg==" }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    ) as typeof fetch;
+
+    try {
+      const out = await transcodePreviewClipViaModal(
+        "https://x.blob.vercel-storage.com/studio/in.mov",
+        "in.mov",
+        {
+          MODAL_TOKEN_SECRET: "ws",
+          MODAL_PREVIEW_WEB_URL: "https://modal.example/preview_clip_web",
+        },
+      );
+      assert.equal(out.ok, true);
+      assert.equal(out.previewMp4Base64, "YmJiYg==");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 });

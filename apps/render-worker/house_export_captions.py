@@ -65,6 +65,10 @@ def render_caption_frame(
         use_box = bool(block.get("box"))
         for line in block.get("lines") or []:
             x = 84
+            line_size = max(
+                (int(t.get("size", 140)) for t in line),
+                default=140,
+            )
             for token in line:
                 at = float(token.get("at", t0))
                 if t_sec < at:
@@ -100,7 +104,7 @@ def render_caption_frame(
                 _draw_token_shadow(draw, (x, ty), text, font)
                 draw.text((x, ty), text, font=font, fill=(*color, alpha))
                 x += int(draw.textlength(text, font=font) * 0.92) + 8
-            y += int(size * 0.86)
+            y += int(line_size * 0.86)
 
     if end_card and t_sec >= float(end_card.get("start", 1e9)):
         hold = float(end_card.get("hold", 1))
