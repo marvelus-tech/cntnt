@@ -98,6 +98,8 @@ class PipeOverlayVideoTest(unittest.TestCase):
         self.assertIn("-color_range", cmd)
         self.assertIn("tv", cmd)
 
+    @patch("house_export_captions.render_caption_frame")
+    @patch("house_export_captions.subprocess.Popen")
     def test_nonzero_exit_includes_stderr_tail(self, mock_popen, mock_render) -> None:
         mock_render.return_value.tobytes.return_value = b"\x00" * 64
 
