@@ -1,22 +1,12 @@
 """Assemble house voice WAV on export (stages 4–6)."""
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
 from typing import Any
 
-import json
-from pathlib import Path as _Path
-
 from house_export_media import recipe_source_urls
-
-
-def _rnnoise_dir() -> str:
-    manifest = _Path(__file__).resolve().parent / "rnnoise_models.json"
-    if manifest.is_file():
-        data = json.loads(manifest.read_text(encoding="utf-8"))
-        return str(data.get("modelsDir", "/opt/rnnoise"))
-    return "/opt/rnnoise"
+from house_ffmpeg import run_stage1_extract_with_fallback
+from house_rnnoise import resolve_rnnoise_models_dir, rnnoise_weights_ready
 
 
 def _stage1_af_chain(take_id: str, row: dict[str, Any] | None = None) -> str | None:
@@ -27,7 +17,9 @@ def _stage1_af_chain(take_id: str, row: dict[str, Any] | None = None) -> str | N
         "soshl_house_voice_v1",
     ):
         return None
-    mdir = _rnnoise_dir()
+    mdir = resolve_rnnoise_models_dir()
+    if not rnnoise_weights_ready(mdir):
+        return None
     quiet = None
     if row:
         stretches = row.get("quietStretches") or []
@@ -95,11 +87,20 @@ def _download_voice_wav(
         _download_https_blob(src_url, src_local, token)
     out = work / "audio" / f"{take_id}_48k.wav"
     stage1 = _stage1_af_chain(take_id, row)
-    cmd = ["ffmpeg", "-y", "-i", str(src_local)]
-    if stage1:
-        cmd += ["-af", stage1]
-    cmd += ["-ac", "1", "-ar", "48000", "-sample_fmt", "flt", str(out)]
-    subprocess.run(cmd, check=True)
+    try:
+        run_stage1_extract_with_fallback(
+            src_local,
+            out,
+            take_id,
+            stage1,
+            pcm_s16le=False,
+        )
+    except Exception as exc:  # noqa: BLE001
+        from house_ffmpeg import FfmpegFailedError
+
+        if isinstance(exc, FfmpegFailedError):
+            raise RuntimeError(str(exc)) from exc
+        raise
     return out
 
 
