@@ -26,14 +26,13 @@ export async function resolveStudioPreviewPlaybackUrl(input: {
   const crossOrigin =
     candidateUrl.startsWith("https://") ? ("anonymous" as const) : undefined;
 
-  if (
-    studioClipNeedsPreviewProxy({
-      recipe,
-      httpsSource,
-      candidateUrl,
-    }) &&
-    httpsSource
-  ) {
+  const needsProxy = studioClipNeedsPreviewProxy({
+    recipe,
+    httpsSource,
+    candidateUrl,
+  });
+
+  if (needsProxy && httpsSource) {
     const housePath =
       recipe?.houseProject?.sources.clips?.[0]?.file ??
       recipe?.houseProject?.sources.voice?.find((v) =>
@@ -46,10 +45,17 @@ export async function resolveStudioPreviewPlaybackUrl(input: {
       maxSec: Math.min(60, (recipe?.durationSec ?? 12) + 8),
     });
     if (proxy) {
-      if (await probeStudioPreviewVideoUrl(proxy, { crossOrigin: "anonymous" })) {
-        return proxy;
+      return proxy;
+    }
+  }
+
+  if (needsProxy && candidateUrl.startsWith("https://")) {
+    if (objectUrl && objectUrl !== candidateUrl) {
+      if (await probeStudioPreviewVideoUrl(objectUrl)) {
+        return objectUrl;
       }
     }
+    return candidateUrl;
   }
 
   if (await probeStudioPreviewVideoUrl(candidateUrl, { crossOrigin })) {

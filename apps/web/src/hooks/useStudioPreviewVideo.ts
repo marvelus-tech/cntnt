@@ -46,9 +46,7 @@ export function useStudioPreviewVideo(input: {
   }, [httpsUrl, localFile]);
 
   const candidateUrl = httpsUrl ?? objectUrl ?? undefined;
-  const [previewVideoUrl, setPreviewVideoUrl] = useState<string | undefined>(
-    candidateUrl,
-  );
+  const [previewVideoUrl, setPreviewVideoUrl] = useState<string | undefined>();
 
   useEffect(() => {
     let cancelled = false;

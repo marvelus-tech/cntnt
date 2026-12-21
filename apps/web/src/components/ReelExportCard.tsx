@@ -7,6 +7,7 @@ import {
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import type { MediaJob } from "../hooks/useMediaJob";
+import { isExportDownloadReady } from "../lib/mediaJobState";
 import {
   exportButtonCostLabel,
   formatExportMp4ButtonLabel,
@@ -175,7 +176,7 @@ export function ReelExportCard({
     reelStubPipeline === true ||
     Boolean(reelTranscribe?.length && reelTranscribe.every((r) => r.stub));
 
-  const exportReady = job?.status === "succeeded" && Boolean(job.outputMp4Url);
+  const exportReady = isExportDownloadReady(job);
   const poster = posterStyleFromRunId(runId ?? recipe.houseProject?.id ?? "reel");
   const exportCostLabel = exportButtonCostLabel({
     durationSec: recipe.durationSec,

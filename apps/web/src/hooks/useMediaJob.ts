@@ -14,21 +14,14 @@ import {
   isInsufficientCreditsError,
 } from "../lib/api/insufficientCredits";
 import { insufficientCreditsFromResponse } from "../lib/api/parseInsufficientCredits";
+import {
+  isExportDownloadReady,
+  mergeMediaJobs,
+  type MediaJob,
+  type MediaJobStatus,
+} from "../lib/mediaJobState";
 
-export type MediaJobStatus =
-  | "draft"
-  | "queued"
-  | "rendering"
-  | "succeeded"
-  | "failed";
-
-export interface MediaJob {
-  id: string;
-  status: MediaJobStatus;
-  createdAt?: string;
-  outputMp4Url?: string;
-  error?: string;
-}
+export type { MediaJob, MediaJobStatus };
 
 const POLL_MS = 2500;
 const JOB_QUERY_KEY = "jobId";
@@ -134,8 +127,12 @@ export function useMediaJob() {
   }, []);
 
   const applyJob = useCallback((next: MediaJob, terminal?: boolean) => {
-    setJob(next);
-    if (terminal || next.status === "succeeded" || next.status === "failed") {
+    setJob((prev) => mergeMediaJobs(prev, next));
+    if (
+      terminal ||
+      isExportDownloadReady(next) ||
+      next.status === "failed"
+    ) {
       setExporting(false);
     }
   }, []);
@@ -169,9 +166,7 @@ export function useMediaJob() {
 
   const resumeJob = useCallback(
     async (id: string) => {
-      setExporting(true);
       setError(null);
-      setExportStartedAt(Date.now());
       try {
         const res = await fetch(`/api/media/jobs/${id}`);
         const data = (await res.json()) as { job?: MediaJob; error?: string };
@@ -179,11 +174,17 @@ export function useMediaJob() {
           throw new Error(data.error ?? "Job not found");
         }
         applyJob(data.job);
+        if (isExportDownloadReady(data.job)) {
+          setExporting(false);
+          return;
+        }
         if (
           data.job.status === "queued" ||
           data.job.status === "rendering" ||
           data.job.status === "draft"
         ) {
+          setExporting(true);
+          setExportStartedAt(Date.now());
           pollJob(id);
         } else {
           setExporting(false);

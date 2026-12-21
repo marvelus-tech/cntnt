@@ -79,4 +79,26 @@ describe("resolveStudioPreviewPlaybackUrl", () => {
     expect(fetchPreviewProxy).toHaveBeenCalledOnce();
     expect(url).toBe("https://blob.example/proxy.mp4");
   });
+
+  it("uses preview-proxy MP4 even when raw .mov probe would fail in Chrome", async () => {
+    const { probeStudioPreviewVideoUrl } = await import(
+      "./studioPreviewVideoProbe"
+    );
+    vi.mocked(probeStudioPreviewVideoUrl).mockResolvedValue(false);
+
+    const fetchPreviewProxy = vi.fn(async () => "https://blob.example/proxy.mp4");
+
+    const url = await resolveStudioPreviewPlaybackUrl({
+      candidateUrl: "https://blob.example/studio/iphone.mov",
+      httpsSource: "https://blob.example/studio/iphone.mov",
+      recipe: undefined,
+      fetchPreviewProxy,
+    });
+
+    expect(url).toBe("https://blob.example/proxy.mp4");
+    expect(probeStudioPreviewVideoUrl).not.toHaveBeenCalledWith(
+      "https://blob.example/studio/iphone.mov",
+      expect.anything(),
+    );
+  });
 });
