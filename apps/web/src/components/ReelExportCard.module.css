@@ -116,6 +116,13 @@
   cursor: pointer;
 }
 
+.costBadge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .exportBtn:disabled {
   opacity: 0.65;
   cursor: wait;

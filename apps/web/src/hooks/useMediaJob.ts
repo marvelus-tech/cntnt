@@ -5,6 +5,12 @@ import type {
 } from "@cntnt/edit-recipe";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { MEDIA_RENDER_CREDITS } from "../lib/creditsConfig";
+import {
+  InsufficientCreditsError,
+  isInsufficientCreditsError,
+} from "../lib/api/insufficientCredits";
+import { insufficientCreditsFromResponse } from "../lib/api/parseInsufficientCredits";
 
 export type MediaJobStatus =
   | "draft"
@@ -82,6 +88,8 @@ export function useMediaJob() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [job, setJob] = useState<MediaJob | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [insufficientCredits, setInsufficientCredits] =
+    useState<InsufficientCreditsError | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportStartedAt, setExportStartedAt] = useState<number | null>(null);
   const [elapsedMs, setElapsedMs] = useState<number | null>(null);
@@ -196,6 +204,7 @@ export function useMediaJob() {
     ) => {
       setExporting(true);
       setError(null);
+      setInsufficientCredits(null);
       setExportStartedAt(Date.now());
       const renderRes = await fetch(`/api/media/jobs/${jobId}/render`, {
         method: "POST",
@@ -206,7 +215,17 @@ export function useMediaJob() {
         job?: MediaJob;
         error?: string;
         hint?: string;
+        code?: string;
+        balance?: number;
+        required?: number;
+        buyUrl?: string;
       };
+      const renderShortfall = insufficientCreditsFromResponse(
+        renderRes.status,
+        rendered,
+        MEDIA_RENDER_CREDITS,
+      );
+      if (renderShortfall) throw renderShortfall;
       if (rendered.job) {
         setJobIdInUrl(jobId);
         applyJob(rendered.job);
@@ -230,6 +249,7 @@ export function useMediaJob() {
     ) => {
       setExporting(true);
       setError(null);
+      setInsufficientCredits(null);
       setJob(null);
       setExportStartedAt(Date.now());
       stopPoll();
@@ -248,7 +268,17 @@ export function useMediaJob() {
         const created = (await createRes.json()) as {
           job?: MediaJob;
           error?: string;
+          code?: string;
+          balance?: number;
+          required?: number;
+          buyUrl?: string;
         };
+        const createShortfall = insufficientCreditsFromResponse(
+          createRes.status,
+          created,
+          MEDIA_RENDER_CREDITS,
+        );
+        if (createShortfall) throw createShortfall;
         if (!createRes.ok || !created.job) {
           throw new Error(created.error ?? "Could not start export");
         }
@@ -260,7 +290,13 @@ export function useMediaJob() {
         return;
       } catch (e) {
         setExporting(false);
-        setError(e instanceof Error ? e.message : "Export failed. Try again.");
+        if (isInsufficientCreditsError(e)) {
+          setInsufficientCredits(e);
+          setError(null);
+        } else {
+          setInsufficientCredits(null);
+          setError(e instanceof Error ? e.message : "Export failed. Try again.");
+        }
       }
     },
     [applyJob, setJobIdInUrl, stopPoll, triggerRender],
@@ -287,6 +323,7 @@ export function useMediaJob() {
     stopPoll();
     setJob(null);
     setError(null);
+    setInsufficientCredits(null);
     setExporting(false);
     setExportStartedAt(null);
     const next = new URLSearchParams(searchParams);
@@ -299,6 +336,7 @@ export function useMediaJob() {
   return {
     job,
     error,
+    insufficientCredits,
     exporting,
     elapsedMs,
     statusLabel,

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   CREDITS_PER_STUDIO_GENERATE,
+  MEDIA_RENDER_CREDITS,
   creditBalanceState,
+  creditShortfallMessage,
 } from "./creditsConfig";
 
 describe("creditBalanceState", () => {
@@ -18,5 +20,14 @@ describe("creditBalanceState", () => {
   it("marks ok at generate cost or more", () => {
     expect(creditBalanceState(CREDITS_PER_STUDIO_GENERATE)).toBe("ok");
     expect(creditBalanceState(100)).toBe("ok");
+  });
+});
+
+describe("creditShortfallMessage", () => {
+  it("matches export pricing constant", () => {
+    expect(MEDIA_RENDER_CREDITS).toBe(35);
+    expect(creditShortfallMessage(30, 35)).toBe(
+      "You have 30 credits; this export needs 35.",
+    );
   });
 });

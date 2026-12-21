@@ -36,7 +36,7 @@ describe("generateViaApi insufficient credits", () => {
       balance: 3,
       required: 12,
       buyUrl: "/settings/billing",
-      apiMessage: "Insufficient credits",
+      apiMessage: "You have 3 credits; this export needs 12.",
     });
   });
 });

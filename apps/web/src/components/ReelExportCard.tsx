@@ -7,7 +7,13 @@ import {
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import type { MediaJob } from "../hooks/useMediaJob";
+import {
+  MEDIA_RENDER_CREDITS,
+  exportCreditCostLabel,
+} from "../lib/creditsConfig";
+import type { InsufficientCreditsError } from "../lib/api/insufficientCredits";
 import { posterStyleFromRunId } from "../lib/runPoster";
+import { ReelExportInsufficientCredits } from "./ReelExportInsufficientCredits";
 import { ReelReviewDrawer } from "./ReelReviewDrawer";
 import { StudioReelPreview } from "./StudioReelPreview";
 import styles from "./ReelExportCard.module.css";
@@ -43,6 +49,8 @@ interface ReelExportCardProps {
   hideRetry?: boolean;
   job: MediaJob | null;
   exportError: string | null;
+  exportInsufficientCredits?: InsufficientCreditsError | null;
+  creditBalance?: number | null;
   exporting: boolean;
   startExport: (
     recipe: EditRecipe,
@@ -77,6 +85,8 @@ export function ReelExportCard({
   hideRetry = false,
   job,
   exportError,
+  exportInsufficientCredits = null,
+  creditBalance = null,
   exporting,
   startExport,
   resetExport,
@@ -163,6 +173,12 @@ export function ReelExportCard({
 
   const exportReady = job?.status === "succeeded" && Boolean(job.outputMp4Url);
   const poster = posterStyleFromRunId(runId ?? recipe.houseProject?.id ?? "reel");
+  const exportCost = MEDIA_RENDER_CREDITS;
+  const balanceKnown = typeof creditBalance === "number";
+  const cannotAffordExport =
+    balanceKnown && creditBalance < exportCost;
+  const showExportShortfall =
+    Boolean(exportInsufficientCredits) || cannotAffordExport;
 
   return (
     <>
@@ -284,16 +300,29 @@ export function ReelExportCard({
                   exporting ||
                   analyzingReel ||
                   !recipe.houseProject ||
-                  exportBlocked
+                  exportBlocked ||
+                  cannotAffordExport
                 }
                 onClick={() =>
                   void startExport(recipe, { exportTier: DEFAULT_EXPORT_TIER })
                 }
                 aria-busy={exporting}
+                aria-describedby="reel-export-cost"
               >
                 {exporting ? "Exporting…" : "Export MP4"}
               </button>
+              <span id="reel-export-cost" className={styles.costBadge}>
+                {exportCreditCostLabel(exportCost)}
+              </span>
             </div>
+
+            {showExportShortfall && balanceKnown ? (
+              <ReelExportInsufficientCredits
+                balance={creditBalance}
+                required={exportInsufficientCredits?.required ?? exportCost}
+                error={exportInsufficientCredits}
+              />
+            ) : null}
 
             {reelTrimNotice && recipe.houseProject ? (
               <p className={styles.trimNotice} role="status" aria-live="polite">
@@ -301,11 +330,11 @@ export function ReelExportCard({
               </p>
             ) : null}
 
-            {(exportError || job?.error) && (
+            {(exportError || job?.error) && !exportInsufficientCredits ? (
               <p className={styles.errorBanner} role="alert">
                 {exportError ?? job?.error ?? "Export failed. Try again."}
               </p>
-            )}
+            ) : null}
           </>
         )}
 

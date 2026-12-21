@@ -1,9 +1,14 @@
+export type ReelPrepareProgress = {
+  percent: number;
+  statusLine: string;
+};
+
 export interface GeneratingStatusInput {
   busy: boolean;
   regenerating: boolean;
   preparingReel: boolean;
   exporting: boolean;
-  reelUploadPercent: number | null;
+  reelPrepareProgress: ReelPrepareProgress | null;
   exportStatusLabel: string | null;
 }
 
@@ -31,12 +36,12 @@ export function resolveGeneratingStatus(
   }
 
   if (input.preparingReel) {
-    if (typeof input.reelUploadPercent === "number") {
-      const pct = Math.round(input.reelUploadPercent);
+    if (input.reelPrepareProgress) {
+      const pct = Math.round(input.reelPrepareProgress.percent);
       return {
         active: true,
-        statusLine: `Uploading clips… ${pct}%`,
-        uploadPercent: input.reelUploadPercent,
+        statusLine: input.reelPrepareProgress.statusLine || `Uploading clips… ${pct}%`,
+        uploadPercent: input.reelPrepareProgress.percent,
       };
     }
     return {

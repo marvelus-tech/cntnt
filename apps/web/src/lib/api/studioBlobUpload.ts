@@ -117,11 +117,15 @@ export async function uploadStudioMediaToBlob(
     contentType: file.type || "application/octet-stream",
     onUploadProgress: onProgress
       ? (evt) => {
+          const total = evt.total > 0 ? evt.total : file.size;
+          const loaded = Math.min(Math.max(0, evt.loaded), total);
+          const percentage =
+            total > 0 ? Math.min(100, (loaded / total) * 100) : 0;
           onProgress({
             fileName: file.name,
-            loaded: evt.loaded,
-            total: evt.total,
-            percentage: evt.percentage,
+            loaded,
+            total,
+            percentage,
           });
         }
       : undefined,
