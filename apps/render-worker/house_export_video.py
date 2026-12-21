@@ -9,9 +9,14 @@ WIDTH = 1080
 HEIGHT = 1920
 FPS = 30
 PORTRAIT_VF_PREFIX = (
-    f"scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,"
+    f"scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase:out_range=tv,"
     f"crop={WIDTH}:{HEIGHT},fps={FPS}"
 )
+
+# Limited-range 8-bit 4:2:0 for QA (iPhone full-range yuvj420p → tv-range yuv420p).
+LIMITED_YUV420P_FILTER = "scale=out_range=tv,format=yuv420p"
+
+H264_LIMITED_RANGE_ARGS = ["-pix_fmt", "yuv420p", "-color_range", "tv"]
 
 
 def _rotation_filter(rotation: int | float | None) -> str:
@@ -134,10 +139,10 @@ def render_shot_segment(
         _clip_rotation(clip_id, str(input_path.name), house_ctx)
     )
     vf_prefix = f"{rot}{PORTRAIT_VF_PREFIX}" if rot else PORTRAIT_VF_PREFIX
-    vf = f"{vf_prefix},{_eq_filter(grade)},format=yuv420p"
+    vf = f"{vf_prefix},{_eq_filter(grade)},{LIMITED_YUV420P_FILTER}"
     if abs(speed - 1.0) > 1e-3:
         vf = (
-            f"{vf_prefix},setpts=PTS/{speed},{_eq_filter(grade)},format=yuv420p"
+            f"{vf_prefix},setpts=PTS/{speed},{_eq_filter(grade)},{LIMITED_YUV420P_FILTER}"
         )
 
     cmd = [
@@ -160,8 +165,7 @@ def render_shot_segment(
         str(crf),
         "-profile:v",
         "high",
-        "-pix_fmt",
-        "yuv420p",
+        *H264_LIMITED_RANGE_ARGS,
         "-r",
         str(FPS),
         str(out_path),
@@ -270,8 +274,7 @@ def _ink_slate(
             str(crf),
             "-profile:v",
             "high",
-            "-pix_fmt",
-            "yuv420p",
+            *H264_LIMITED_RANGE_ARGS,
             str(out_path),
         ],
         check=True,

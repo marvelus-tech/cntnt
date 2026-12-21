@@ -138,6 +138,26 @@ export function primaryHouseClipFile(
   return preferred.file;
 }
 
+export function housePathLooksLikeVideo(path: string): boolean {
+  return /\.(mov|mp4|webm|m4v|avi|mkv)$/i.test(path);
+}
+
+function videoSourceFromPathMap(
+  logicalPath: string,
+  clipSourceUrls: Map<string, string>,
+): string | undefined {
+  const direct = clipSourceUrls.get(logicalPath);
+  if (direct?.startsWith("https://")) return direct;
+  const base = housePathBasename(logicalPath);
+  for (const [path, url] of clipSourceUrls) {
+    if (!url.startsWith("https://")) continue;
+    if (path === logicalPath || housePathBasename(path) === base) {
+      return url;
+    }
+  }
+  return undefined;
+}
+
 export function videoSourceFromHouseClips(
   houseProject: HouseReelProject,
   clipSourceUrls?: Map<string, string>,
@@ -145,16 +165,22 @@ export function videoSourceFromHouseClips(
   if (!clipSourceUrls?.size) return undefined;
   const primaryPath = primaryHouseClipFile(houseProject);
   if (!primaryPath) return undefined;
-  const direct = clipSourceUrls.get(primaryPath);
-  if (direct?.startsWith("https://")) {
-    return { url: direct, inPointSec: 0 };
-  }
-  const base = housePathBasename(primaryPath);
-  for (const [path, url] of clipSourceUrls) {
-    if (!url.startsWith("https://")) continue;
-    if (path === primaryPath || housePathBasename(path) === base) {
-      return { url, inPointSec: 0 };
-    }
+  const url = videoSourceFromPathMap(primaryPath, clipSourceUrls);
+  return url ? { url, inPointSec: 0 } : undefined;
+}
+
+/** Clip blob URL, or promoted voice track when Make reel ingests a lone video file. */
+export function videoSourceFromHouseProject(
+  houseProject: HouseReelProject,
+  clipSourceUrls?: Map<string, string>,
+): EditRecipe["videoSource"] | undefined {
+  if (!clipSourceUrls?.size) return undefined;
+  const fromClips = videoSourceFromHouseClips(houseProject, clipSourceUrls);
+  if (fromClips) return fromClips;
+  for (const voice of houseProject.sources.voice) {
+    if (!housePathLooksLikeVideo(voice.file)) continue;
+    const url = videoSourceFromPathMap(voice.file, clipSourceUrls);
+    if (url) return { url, inPointSec: 0 };
   }
   return undefined;
 }
@@ -172,7 +198,7 @@ export function mergeHouseProjectIntoRecipe(
   const textLayers = syncHouseTextLayers(recipe, houseProject, durationSec);
   const exportTier = houseProject.exportProfile?.tier ?? "master";
   const videoSource =
-    videoSourceFromHouseClips(houseProject, options?.clipSourceUrls) ??
+    videoSourceFromHouseProject(houseProject, options?.clipSourceUrls) ??
     recipe.videoSource;
   const houseSourceUrls =
     options?.clipSourceUrls && options.clipSourceUrls.size > 0

@@ -17,6 +17,10 @@ export function houseClipBasename(housePath: string): string {
   return tail;
 }
 
+export function housePathLooksLikeVideo(path: string): boolean {
+  return /\.(mov|mp4|webm|m4v|avi|mkv)$/i.test(path);
+}
+
 export function fileMatchesHouseClip(file: File, housePath: string): boolean {
   if (file.name === houseClipBasename(housePath)) return true;
   const tail = housePath.replace(/^.*\//, "");
@@ -33,7 +37,11 @@ export function studioClipNeedsPreviewProxy(input: {
   if (!input.httpsSource) return false;
   const clips = input.recipe?.houseProject?.sources.clips ?? [];
   if (!clips.length) {
+    const voiceVideo = (input.recipe?.houseProject?.sources.voice ?? []).some(
+      (v) => housePathLooksLikeVideo(v.file),
+    );
     return (
+      voiceVideo ||
       input.httpsSource.toLowerCase().includes(".mov") ||
       (input.candidateUrl?.toLowerCase().includes(".mov") ?? false)
     );
@@ -84,6 +92,30 @@ export function resolveStudioPreviewVideoUrl(input: {
   }
 
   return fromRecipe;
+}
+
+/** HTTPS playback source for preview-proxy (recipe, blob map, or prepare houseSourceUrls). */
+export function resolveStudioPreviewHttpsSource(input: {
+  recipe?: EditRecipe;
+  mediaFiles: File[];
+  blobUrlsByFileName?: Record<string, string>;
+}): string | undefined {
+  const fromResolved = resolveStudioPreviewVideoUrl(input);
+  if (fromResolved?.startsWith("https://")) return fromResolved;
+
+  const houseUrls = input.recipe?.houseSourceUrls;
+  if (houseUrls) {
+    for (const [path, url] of Object.entries(houseUrls)) {
+      if (url.startsWith("https://") && housePathLooksLikeVideo(path)) {
+        return url;
+      }
+    }
+    for (const url of Object.values(houseUrls)) {
+      if (url.startsWith("https://")) return url;
+    }
+  }
+
+  return fromResolved?.startsWith("https://") ? fromResolved : undefined;
 }
 
 /** Local object URLs for Remotion (blob:); caller must revoke prior urls. */
