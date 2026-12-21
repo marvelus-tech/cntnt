@@ -5,6 +5,7 @@ import {
   MEDIA_RENDER_CREDITS,
   ensureWallet,
   getWalletBalance,
+  grantCredits,
   isBillingAdmin,
   spendCredits,
 } from "./credits.js";
@@ -21,16 +22,26 @@ function isProduction(env: NodeJS.ProcessEnv): boolean {
   return env.NODE_ENV === "production";
 }
 
+function mediaRenderBillingScope(renderSections?: string[]): string {
+  return renderSections?.length ?
+      `partial:${[...renderSections].sort().join(",")}`
+    : "full";
+}
+
 export function mediaRenderIdempotencyKey(
   jobId: string,
   jobUpdatedAt: string,
   renderSections?: string[],
 ): string {
-  const scope =
-    renderSections?.length ?
-      `partial:${[...renderSections].sort().join(",")}`
-    : "full";
-  return `spend:media-render:${jobId}:${scope}:${jobUpdatedAt}`;
+  return `spend:media-render:${jobId}:${mediaRenderBillingScope(renderSections)}:${jobUpdatedAt}`;
+}
+
+export function mediaRenderRefundIdempotencyKey(
+  jobId: string,
+  jobUpdatedAt: string,
+  renderSections?: string[],
+): string {
+  return `refund:media-render:${jobId}:${mediaRenderBillingScope(renderSections)}:${jobUpdatedAt}`;
 }
 
 export async function resolveMediaRenderPrincipal(
@@ -152,4 +163,40 @@ export async function spendMediaRenderCredits(
     }
     throw e;
   }
+}
+
+/** Idempotent refund when a billed render never completes (failed trigger or export). */
+export async function refundMediaRenderCredits(
+  principal: Principal,
+  params: {
+    jobId: string;
+    jobUpdatedAt: string;
+    renderSections?: string[];
+    reason: string;
+  },
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<void> {
+  if (!hasPostgres(env)) return;
+  if (isBillingAdmin(principal.email, env)) return;
+
+  await grantCredits(
+    {
+      userId: principal.userId,
+      credits: MEDIA_RENDER_CREDITS,
+      kind: "refund",
+      idempotencyKey: mediaRenderRefundIdempotencyKey(
+        params.jobId,
+        params.jobUpdatedAt,
+        params.renderSections,
+      ),
+      metadata: {
+        jobId: params.jobId,
+        menu: MEDIA_RENDER_CREDITS,
+        renderSections: params.renderSections ?? null,
+        reason: params.reason,
+        source: isApiKeyPrincipal(principal) ? "api" : "web",
+      },
+    },
+    env,
+  );
 }

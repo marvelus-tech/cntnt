@@ -89,6 +89,8 @@ export function ReelComposition({
   const visualPreset = recipe.visual?.preset ?? HOUSE_VISUAL_PRESET;
   const useHouseFinish = visualPreset === HOUSE_VISUAL_PRESET;
   const resolvedVideoUrl = previewVideoUrl ?? recipe.videoSource?.url;
+  const crossOrigin =
+    resolvedVideoUrl?.startsWith("https://") ? ("anonymous" as const) : undefined;
   const inPointSec = recipe.videoSource?.inPointSec ?? 0;
   const startFromFrame = Math.max(0, Math.round(inPointSec * fps));
 
@@ -98,6 +100,7 @@ export function ReelComposition({
         <AbsoluteFill>
           <Video
             src={resolvedVideoUrl}
+            crossOrigin={crossOrigin}
             startFrom={startFromFrame}
             style={{
               width: "100%",

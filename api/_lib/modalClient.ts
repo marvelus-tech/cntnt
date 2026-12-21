@@ -13,6 +13,54 @@ export interface ModalRenderTriggerResult {
   plan?: Record<string, unknown>;
 }
 
+export const DEFAULT_MODAL_RENDER_TIMEOUT_MS = 240_000;
+
+export function resolveModalRenderTimeoutMs(env: NodeJS.ProcessEnv): number {
+  const raw = env.MODAL_RENDER_TIMEOUT_MS?.trim();
+  if (!raw) return DEFAULT_MODAL_RENDER_TIMEOUT_MS;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed < 5_000) {
+    return DEFAULT_MODAL_RENDER_TIMEOUT_MS;
+  }
+  return Math.min(parsed, 600_000);
+}
+
+export function hasModalPreviewTranscode(env: NodeJS.ProcessEnv): boolean {
+  return Boolean(
+    env.MODAL_TOKEN_SECRET?.trim() && resolveModalPreviewWebUrl(env),
+  );
+}
+
+export function resolveModalPreviewWebUrl(env: NodeJS.ProcessEnv): string | undefined {
+  const explicit = env.MODAL_PREVIEW_WEB_URL?.trim();
+  if (explicit) return explicit;
+  const render = env.MODAL_RENDER_WEB_URL?.trim();
+  if (render?.includes("render_web")) {
+    return render.replace("render_web", "preview_clip_web");
+  }
+  return undefined;
+}
+
+function summarizeModalHttpError(status: number, bodyText: string): string {
+  const snippet = bodyText.trim().slice(0, 400);
+  if (!snippet) return `Modal render HTTP ${status}`;
+  try {
+    const parsed = JSON.parse(snippet) as {
+      error?: string;
+      detail?: string;
+      message?: string;
+    };
+    const structured =
+      parsed.error ?? parsed.detail ?? parsed.message ?? undefined;
+    if (structured) {
+      return `Modal render HTTP ${status}: ${structured}`;
+    }
+  } catch {
+    // keep raw snippet
+  }
+  return `Modal render HTTP ${status}: ${snippet}`;
+}
+
 export async function triggerModalRender(
   jobId: string,
   recipeJson: string,
@@ -43,13 +91,25 @@ export async function triggerModalRender(
     base,
     { jobId, recipe: JSON.parse(recipeJson) as object },
     env,
+    { timeoutMs: resolveModalRenderTimeoutMs(env) },
   );
 
   if (!res.ok) {
     const text = await res.text().catch(() => "");
-    throw new Error(
-      `Modal trigger failed: ${res.status}${text ? ` ${text.slice(0, 200)}` : ""}`,
+    const hint = summarizeModalHttpError(res.status, text);
+    console.error(
+      JSON.stringify({
+        event: "cntnt_modal_render_http_error",
+        jobId,
+        status: res.status,
+        body: text.slice(0, 2000),
+      }),
     );
+    return {
+      ok: false,
+      hint,
+      status: "failed",
+    };
   }
   const body = (await res.json()) as {
     callId?: string;
@@ -103,6 +163,62 @@ export async function triggerModalRender(
     };
   }
   return { ok: true, modalCallId, status: body.status };
+}
+
+export interface ModalPreviewClipResult {
+  ok: boolean;
+  previewMp4Url?: string;
+  error?: string;
+}
+
+export async function transcodePreviewClipViaModal(
+  inputUrl: string,
+  filename: string,
+  env: NodeJS.ProcessEnv,
+  options: { jobId?: string; maxSec?: number } = {},
+): Promise<ModalPreviewClipResult> {
+  const base = resolveModalPreviewWebUrl(env);
+  if (!env.MODAL_TOKEN_SECRET?.trim() || !base) {
+    return { ok: false, error: "Modal preview transcode not configured" };
+  }
+  if (!inputUrl.startsWith("https://")) {
+    return { ok: false, error: "preview proxy requires HTTPS inputUrl" };
+  }
+  const jobId = options.jobId ?? `preview_${Date.now()}`;
+  try {
+    const res = await postModalWebJson(
+      base,
+      {
+        jobId,
+        inputUrl,
+        filename,
+        maxSec: options.maxSec ?? 45,
+      },
+      env,
+      { timeoutMs: resolveModalRenderTimeoutMs(env) },
+    );
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      return {
+        ok: false,
+        error: summarizeModalHttpError(res.status, text),
+      };
+    }
+    const body = (await res.json()) as {
+      status?: string;
+      previewMp4Url?: string;
+      error?: string;
+    };
+    if (body.status === "ready" && body.previewMp4Url) {
+      return { ok: true, previewMp4Url: body.previewMp4Url };
+    }
+    return { ok: false, error: body.error ?? "Modal preview transcode failed" };
+  } catch (e) {
+    return {
+      ok: false,
+      error: e instanceof Error ? e.message : "Modal preview request failed",
+    };
+  }
 }
 
 export async function mockRenderComplete(

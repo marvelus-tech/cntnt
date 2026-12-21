@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { MEDIA_RENDER_CREDITS } from "./credits.js";
 import {
   mediaRenderIdempotencyKey,
+  mediaRenderRefundIdempotencyKey,
   respondInsufficientCredits,
 } from "./mediaRenderBilling.js";
 import { isBillingAdmin } from "./credits.js";
@@ -12,6 +13,13 @@ describe("mediaRenderIdempotencyKey", () => {
     assert.equal(
       mediaRenderIdempotencyKey("mj_abc", "2026-12-13T00:00:00.000Z"),
       "spend:media-render:mj_abc:full:2026-12-13T00:00:00.000Z",
+    );
+  });
+
+  it("pairs refund keys with spend scope", () => {
+    assert.equal(
+      mediaRenderRefundIdempotencyKey("mj_abc", "2026-12-13T00:00:00.000Z"),
+      "refund:media-render:mj_abc:full:2026-12-13T00:00:00.000Z",
     );
   });
 

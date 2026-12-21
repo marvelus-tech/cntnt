@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import {
   ensureMediaRenderAffordable,
+  refundMediaRenderCredits,
   rejectMediaRenderWithoutPostgres,
   resolveMediaRenderPrincipal,
   spendMediaRenderCredits,
@@ -12,6 +13,30 @@ import {
 } from "../../../_lib/mediaJobs.js";
 import { mergeRenderIntoManifest } from "@cntnt/pipeline";
 import { triggerModalRender } from "../../../_lib/modalClient.js";
+import type { Principal } from "../../../_lib/resolvePrincipal.js";
+
+async function refundBilledRender(
+  principal: Principal,
+  billing: {
+    jobId: string;
+    jobUpdatedAt: string;
+    renderSections?: Array<"hook" | "body" | "end">;
+  },
+  reason: string,
+): Promise<void> {
+  try {
+    await refundMediaRenderCredits(principal, { ...billing, reason }, process.env);
+  } catch (e) {
+    console.error(
+      JSON.stringify({
+        event: "cntnt_media_render_refund_failed",
+        jobId: billing.jobId,
+        reason,
+        error: e instanceof Error ? e.message : "refund failed",
+      }),
+    );
+  }
+}
 
 export default async function handler(
   req: VercelRequest,
@@ -87,15 +112,16 @@ export default async function handler(
   if (!(await ensureMediaRenderAffordable(principal, res))) return;
 
   const jobForBilling = (await getMediaJob(id, process.env)) ?? job;
+  const billingSnapshot = {
+    jobId: id,
+    jobUpdatedAt: jobForBilling.updatedAt,
+    renderSections,
+  };
   if (
     !(await spendMediaRenderCredits(
       principal,
       res,
-      {
-        jobId: id,
-        jobUpdatedAt: jobForBilling.updatedAt,
-        renderSections,
-      },
+      billingSnapshot,
       process.env,
     ))
   ) {
@@ -105,6 +131,11 @@ export default async function handler(
   await updateMediaJob(id, { status: "queued" }, process.env);
 
   if (!hasModalCredentials(process.env)) {
+    await refundBilledRender(
+      principal,
+      billingSnapshot,
+      "modal_credentials_missing",
+    );
     const failed = await updateMediaJob(
       id,
       {
@@ -158,6 +189,11 @@ export default async function handler(
       return;
     }
     if (!triggered.ok) {
+      await refundBilledRender(
+        principal,
+        billingSnapshot,
+        "modal_render_failed",
+      );
       const message =
         triggered.hint ??
         "Modal render is not available on this deployment.";
@@ -189,6 +225,11 @@ export default async function handler(
     }
 
     if (triggered.hint && triggered.status === "succeeded") {
+      await refundBilledRender(
+        principal,
+        billingSnapshot,
+        "modal_render_missing_output",
+      );
       const message =
         triggered.hint ??
         "Render finished without an output URL.";
@@ -215,6 +256,7 @@ export default async function handler(
     );
     res.status(202).json({ job: pending, hint: triggered.hint });
   } catch (e) {
+    await refundBilledRender(principal, billingSnapshot, "modal_render_exception");
     const message = e instanceof Error ? e.message : "Render failed";
     await updateMediaJob(
       id,

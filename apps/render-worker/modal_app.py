@@ -63,6 +63,7 @@ image = (
     .add_local_python_source("house_export_captions")
     .add_local_python_source("house_export_media")
     .add_local_python_source("house_export_video")
+    .add_local_python_source("house_export_qa")
     .add_local_python_source("house_media_probe")
     .add_local_python_source("house_quiet_stretches")
 )
@@ -277,7 +278,12 @@ def render_recipe(job_id: str, recipe: dict) -> dict:
     }
 
 
-def _upload_mp4_to_vercel_blob(job_id: str, mp4_path: Path) -> str | None:
+def _upload_mp4_to_vercel_blob(
+    job_id: str,
+    mp4_path: Path,
+    *,
+    pathname: str | None = None,
+) -> str | None:
     """Upload rendered MP4 to Vercel Blob when BLOB_READ_WRITE_TOKEN is on the worker."""
     token = os.environ.get("BLOB_READ_WRITE_TOKEN", "").strip()
     if not token or not mp4_path.is_file():
@@ -285,11 +291,11 @@ def _upload_mp4_to_vercel_blob(job_id: str, mp4_path: Path) -> str | None:
     access = os.environ.get("BLOB_ACCESS", "public").strip().lower()
     if access not in ("public", "private"):
         access = "public"
-    pathname = f"media-outputs/{job_id}.mp4"
+    blob_path = pathname or f"media-outputs/{job_id}.mp4"
     data = mp4_path.read_bytes()
     try:
         req = urllib.request.Request(
-            f"https://blob.vercel-storage.com/{pathname}",
+            f"https://blob.vercel-storage.com/{blob_path}",
             data=data,
             method="PUT",
             headers={
@@ -1019,12 +1025,125 @@ def house_voice_assemble_web(payload: dict) -> dict:
     return process_house_voice_assemble.remote(job_id, payload)
 
 
-@app.function(image=image)
+def preview_clip_h264_impl(
+    job_id: str,
+    input_url: str,
+    filename: str = "clip.mov",
+    max_sec: float = 45.0,
+) -> dict[str, Any]:
+    """Browser-playable H.264 proxy for QuickTime / HEVC sources (Studio preview)."""
+    work = Path("/tmp") / f"preview_{job_id}"
+    work.mkdir(parents=True, exist_ok=True)
+    url = (input_url or "").strip()
+    if not url.startswith("https://") or "blob.vercel-storage.com" not in url:
+        return {
+            "jobId": job_id,
+            "status": "error",
+            "error": "inputUrl must be a trusted Vercel Blob HTTPS URL",
+        }
+    safe = "".join(c for c in filename if c.isalnum() or c in "._-") or "clip.bin"
+    input_path = work / safe
+    try:
+        input_path.write_bytes(_download_https_blob(url, timeout_s=120.0))
+    except Exception as exc:  # noqa: BLE001
+        return {
+            "jobId": job_id,
+            "status": "error",
+            "error": f"inputUrl fetch failed: {exc}",
+        }
+
+    out_mp4 = work / "browser_preview.mp4"
+    dur = max(1.0, min(float(max_sec), 120.0))
+    try:
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-y",
+                "-i",
+                str(input_path),
+                "-t",
+                str(dur),
+                "-vf",
+                "scale=540:-2:flags=lanczos,format=yuv420p",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "veryfast",
+                "-crf",
+                "26",
+                "-an",
+                "-movflags",
+                "+faststart",
+                str(out_mp4),
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    except subprocess.CalledProcessError as exc:
+        return {
+            "jobId": job_id,
+            "status": "error",
+            "error": (exc.stderr or exc.stdout or str(exc))[:500],
+        }
+
+    preview_url = _upload_mp4_to_vercel_blob(
+        job_id,
+        out_mp4,
+        pathname=f"media-preview/{job_id}.mp4",
+    )
+    if not preview_url:
+        return {
+            "jobId": job_id,
+            "status": "error",
+            "error": "preview upload failed (set BLOB_READ_WRITE_TOKEN on worker)",
+        }
+    return {
+        "jobId": job_id,
+        "status": "ready",
+        "previewMp4Url": preview_url,
+    }
+
+
+@app.function(
+    image=image,
+    timeout=60 * 15,
+    cpu=2,
+    memory=4096,
+    min_containers=0,
+)
+@modal.fastapi_endpoint(method="POST")
+def preview_clip_web(payload: dict) -> dict:
+    job_id = str(payload.get("jobId") or f"preview_{int(time.time())}")
+    return preview_clip_h264_impl(
+        job_id,
+        str(payload.get("inputUrl") or ""),
+        str(payload.get("filename") or "clip.mov"),
+        float(payload.get("maxSec") or 45.0),
+    )
+
+
+@app.function(image=image, timeout=60 * 35, cpu=2, memory=4096)
 @modal.fastapi_endpoint(method="POST")
 def render_web(payload: dict) -> dict:
     job_id = payload.get("jobId", "job_unknown")
     recipe = payload.get("recipe") or {}
-    return render_recipe.remote(job_id, recipe)
+    if not isinstance(recipe, dict):
+        return {
+            "jobId": job_id,
+            "status": "failed",
+            "error": "recipe must be an object",
+            "outputMp4Url": None,
+        }
+    try:
+        return render_recipe.remote(job_id, recipe)
+    except Exception as exc:  # noqa: BLE001
+        return {
+            "jobId": job_id,
+            "status": "failed",
+            "error": str(exc)[:500],
+            "outputMp4Url": None,
+        }
 
 
 @app.function(
