@@ -1,13 +1,11 @@
 import type { EditRecipe } from "@cntnt/edit-recipe";
 import { useEffect, useMemo, useState } from "react";
 import { fetchStudioPreviewProxy } from "../lib/api/previewProxyClient";
+import { resolveStudioPreviewPlaybackUrl } from "../lib/studioPreviewPlayback";
 import {
-  houseClipBasename,
+  resolveStudioPreviewHttpsSource,
   resolveStudioPreviewObjectUrl,
-  resolveStudioPreviewVideoUrl,
-  studioClipNeedsPreviewProxy,
 } from "../lib/studioPreviewVideo";
-import { probeStudioPreviewVideoUrl } from "../lib/studioPreviewVideoProbe";
 
 export function useStudioPreviewVideo(input: {
   recipe?: EditRecipe;
@@ -16,7 +14,7 @@ export function useStudioPreviewVideo(input: {
 }) {
   const httpsUrl = useMemo(
     () =>
-      resolveStudioPreviewVideoUrl({
+      resolveStudioPreviewHttpsSource({
         recipe: input.recipe,
         mediaFiles: input.mediaFiles,
         blobUrlsByFileName: input.blobUrlsByFileName,
@@ -57,53 +55,19 @@ export function useStudioPreviewVideo(input: {
 
     async function resolvePlayableUrl() {
       if (!candidateUrl) {
-        setPreviewVideoUrl(undefined);
+        if (!cancelled) setPreviewVideoUrl(undefined);
         return;
       }
-
-      const crossOrigin =
-        candidateUrl.startsWith("https://") ? ("anonymous" as const) : undefined;
-
-      const httpsSource =
-        httpsUrl ??
-        (candidateUrl.startsWith("https://") ? candidateUrl : undefined);
-
-      if (
-        studioClipNeedsPreviewProxy({
-          recipe: input.recipe,
-          httpsSource,
-          candidateUrl,
-        }) &&
-        httpsSource
-      ) {
-        const housePath =
-          input.recipe?.houseProject?.sources.clips?.[0]?.file ?? "clip.mov";
-        const proxy = await fetchStudioPreviewProxy({
-          inputUrl: httpsSource,
-          filename: houseClipBasename(housePath),
-          maxSec: Math.min(60, (input.recipe?.durationSec ?? 12) + 8),
-        });
-        if (proxy && !cancelled) {
-          if (await probeStudioPreviewVideoUrl(proxy, { crossOrigin: "anonymous" })) {
-            setPreviewVideoUrl(proxy);
-            return;
-          }
-        }
-      }
-
-      if (await probeStudioPreviewVideoUrl(candidateUrl, { crossOrigin })) {
-        if (!cancelled) setPreviewVideoUrl(candidateUrl);
-        return;
-      }
-
-      if (objectUrl && objectUrl !== candidateUrl) {
-        if (await probeStudioPreviewVideoUrl(objectUrl)) {
-          if (!cancelled) setPreviewVideoUrl(objectUrl);
-          return;
-        }
-      }
-
-      if (!cancelled) setPreviewVideoUrl(candidateUrl);
+      const url = await resolveStudioPreviewPlaybackUrl({
+        candidateUrl,
+        httpsSource:
+          httpsUrl ??
+          (candidateUrl.startsWith("https://") ? candidateUrl : undefined),
+        objectUrl,
+        recipe: input.recipe,
+        fetchPreviewProxy: fetchStudioPreviewProxy,
+      });
+      if (!cancelled) setPreviewVideoUrl(url);
     }
 
     void resolvePlayableUrl();

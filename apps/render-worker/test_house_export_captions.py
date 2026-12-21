@@ -72,6 +72,34 @@ class PipeOverlayVideoTest(unittest.TestCase):
 
     @patch("house_export_captions.render_caption_frame")
     @patch("house_export_captions.subprocess.Popen")
+    def test_encode_uses_limited_range_yuv420p(self, mock_popen, mock_render) -> None:
+        mock_render.return_value.tobytes.return_value = b"\x00" * 64
+        mock_proc = MagicMock()
+        mock_proc.stdin = MagicMock()
+        mock_proc.wait.return_value = 0
+        mock_popen.return_value = mock_proc
+
+        out = Path("/tmp/pipe_overlay_range.mp4")
+        out.write_bytes(b"ok")
+        base = Path("/tmp/pipe_overlay_range_base.mp4")
+        base.write_bytes(b"base")
+
+        pipe_overlay_video(
+            base,
+            [],
+            None,
+            {},
+            duration_sec=0.1,
+            out_mp4=out,
+        )
+        cmd = mock_popen.call_args[0][0]
+        joined = " ".join(cmd)
+        self.assertIn("out_range=tv", joined)
+        self.assertIn("-color_range", cmd)
+        self.assertIn("tv", cmd)
+
+    @patch("house_export_captions.render_caption_frame")
+    @patch("house_export_captions.subprocess.Popen")
     def test_nonzero_exit_includes_stderr_tail(self, mock_popen, mock_render) -> None:
         mock_render.return_value.tobytes.return_value = b"\x00" * 64
 
