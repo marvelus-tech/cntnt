@@ -2,7 +2,7 @@
 
 R33L accounts use **credit wallets** in Neon Postgres. Every balance change is recorded in an append-only **credit ledger**. Stripe top-ups grant credits; billable AI work spends them. See `docs/agent-api.md` for Neon setup.
 
-**Schema:** run `scripts/postgres/001_agent_api.sql`, then `scripts/postgres/002_credits_billing.sql`.
+**Schema:** run `scripts/postgres/001_agent_api.sql`, `002_credits_billing.sql`, `003_reels_export_trial.sql`, and `005_stripe_subscriptions.sql` (or `npm run db:migrate`).
 
 ## How credits work
 
@@ -22,18 +22,23 @@ R33L accounts use **credit wallets** in Neon Postgres. Every balance change is r
 
 Token-based runs use the hybrid formula in `creditsForUsage` when xAI returns token counts; otherwise the **12** studio menu price applies.
 
-## SKUs (locked 13 Dec 2026)
+## Hybrid packs (R33L, Dec 2026)
 
-| SKU | Price (USD) | Credits | Stripe |
-|-----|-------------|---------|--------|
-| `topup_mini` | $5 | 100 | One-time Checkout Price → `STRIPE_PRICE_TOPUP_MINI` |
-| `topup_boost` | $15 | 350 | One-time Checkout Price → `STRIPE_PRICE_TOPUP_BOOST` |
-| Starter (monthly) | $19/mo | 380/mo | **Follow-up:** Subscription + `invoice.paid` webhook |
-| Plus (planned v1.1) | $49/mo | 1,100/mo | Not in v1 |
+Wallets still store **credits** internally (`35` credits = 1 reel band). Packs grant reels via `creditsForReels` in `api/_lib/reels.ts`. Catalog source of truth: `api/_lib/billingCatalog.ts`.
 
-**Rules (Higgsfield-style):** subscription credits do **not** roll over month to month; purchased top-ups **expire 12 months** after grant (`purchasedTopupMetadata` on ledger rows); public menu prices above are what users see in Studio.
+| SKU | Price (USD) | Reels (clean) | Max length | Checkout |
+|-----|-------------|---------------|------------|----------|
+| Free | $0 | 1 watermarked trial export | 30s | N/A |
+| `reel_pack` | $5 | 5 | 30s | Payment → `STRIPE_PRICE_REEL_PACK` |
+| `creator_pack` | $12 | 15 | 60s | Payment → `STRIPE_PRICE_CREATOR_PACK` |
+| `creator_monthly` | $19/mo | 25/mo | 60s | Subscription → `STRIPE_PRICE_CREATOR_MONTHLY` |
+| `creator_topup` | $6 | 10 | 60s | Payment (active `creator_monthly` only) → `STRIPE_PRICE_CREATOR_TOPUP` |
 
-Grant amounts are defined in `api/_lib/credits.ts` (`TOPUP_MINI_CREDITS`, `TOPUP_BOOST_CREDITS`, `STARTER_MONTHLY_CREDITS`).
+**Legacy SKUs** (`topup_mini`, `topup_boost`) still fulfill via webhook; grants use fixed credit constants in `api/_lib/credits.ts`.
+
+**Stripe Price IDs:** set `STRIPE_PRICE_*` in Vercel. If a price env var is missing, Checkout uses inline `price_data` from the catalog (same USD amounts).
+
+**Rules:** subscription grants on each paid `invoice.paid`; purchased packs **expire 12 months** after grant (`purchasedTopupMetadata`). Subscription reel grants use `subscriptionGrantMetadata(periodEnd)`.
 
 ## Environment variables
 
@@ -41,8 +46,12 @@ Grant amounts are defined in `api/_lib/credits.ts` (`TOPUP_MINI_CREDITS`, `TOPUP
 |----------|---------|
 | `STRIPE_SECRET_KEY` | Server-side Stripe SDK (`sk_test_…` or live) |
 | `STRIPE_WEBHOOK_SECRET` | Verifies `POST /api/billing/webhook` (`whsec_…`) |
-| `STRIPE_PRICE_TOPUP_MINI` | Price ID for $5 / 100 credits |
-| `STRIPE_PRICE_TOPUP_BOOST` | Price ID for $15 / 350 credits |
+| `STRIPE_PRICE_REEL_PACK` | $5 Reel Pack (optional; `price_data` fallback) |
+| `STRIPE_PRICE_CREATOR_PACK` | $12 Creator Pack |
+| `STRIPE_PRICE_CREATOR_MONTHLY` | $19/mo Creator Monthly subscription |
+| `STRIPE_PRICE_CREATOR_TOPUP` | $6 subscriber top-up |
+| `STRIPE_PRICE_TOPUP_MINI` | Legacy $5 / 100 credits |
+| `STRIPE_PRICE_TOPUP_BOOST` | Legacy $15 / 350 credits |
 | `APP_URL` | Checkout success/cancel redirects to `{APP_URL}/settings/billing` |
 | `POSTGRES_URL` | Wallets + ledger (required for billing routes) |
 
@@ -64,10 +73,10 @@ All billing routes expect the same `cntnt_session` cookie as `/api/auth/session`
 Body:
 
 ```json
-{ "sku": "topup_mini" }
+{ "sku": "reel_pack" }
 ```
 
-Allowed `sku`: `topup_mini`, `topup_boost`.
+Allowed `sku`: `reel_pack`, `creator_pack`, `creator_monthly`, `creator_topup`, plus legacy `topup_mini`, `topup_boost`. `creator_topup` returns `403` with `creator_monthly_required` when the user has no active Creator Monthly subscription.
 
 Response `200`:
 
@@ -105,24 +114,17 @@ Dedicated handler `api/billing/webhook.ts` (Web `Request` / `fetch` handler, raw
 
 - **No session auth.** Raw body + `Stripe-Signature` header.
 - Configure `STRIPE_WEBHOOK_SECRET` from the Stripe endpoint or Stripe CLI (`stripe listen`).
-- Handles `checkout.session.completed` when `payment_status` is `paid`:
-  - Idempotency key: `stripe:checkout:{session.id}`
-  - `grantCredits` with `kind: purchase`, credits from `metadata.sku`, 12-month expiry metadata.
+- Handles `checkout.session.completed` when `payment_status` is `paid` (one-time packs and legacy top-ups).
+- Handles `invoice.paid` for Creator Monthly renewal grants (idempotency `stripe:invoice:{invoice.id}`).
+- Handles `customer.subscription.updated` / `deleted` to sync `stripe_subscriptions` (required for top-up gating).
+- Checkout idempotency: `stripe:checkout:{session.id}`; grants include ledger `metadata.reelsGranted` for hybrid SKUs.
 - Returns `200` `{ "received": true }` on success.
 
 ## In-app billing UI
 
 Route **`/settings/billing`** (registered in `apps/web/src/routes.tsx`):
 
-- Shows balance from `GET /api/billing/balance`
-- Top-up buttons for `topup_mini` and `topup_boost` → `POST /api/billing/checkout` → Stripe redirect
-- Credit menu table and recent ledger activity
-- Header chip: signed-in users see `{n} credits` when balance loads
-
-## Follow-up: Starter subscription
-
-Planned next PR or phase:
-
-- Stripe **Subscription** at $19/mo linked to `STRIPE_PRICE_STARTER_MONTHLY` (or equivalent).
-- Webhook `invoice.paid` → `grantCredits` with `kind: grant`, `STARTER_MONTHLY_CREDITS` (380), `subscriptionGrantMetadata(periodEnd)`, idempotency per invoice ID.
-- No rollover; separate from purchased top-up bucket in ledger metadata.
+- Shows reel balance and hybrid pack cards from `GET /api/billing/balance` (includes `catalog`, `creatorMonthlyActive`)
+- Checkout for each pack → `POST /api/billing/checkout` → Stripe redirect
+- Free tier callout, credit menu table, and recent ledger activity labeled in reels where applicable
+- Header chip: signed-in users see reel balance when loaded

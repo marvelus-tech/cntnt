@@ -4,12 +4,33 @@ import { parseSessionCookie } from "./authSession.js";
 import {
   TOPUP_BOOST_CREDITS,
   TOPUP_MINI_CREDITS,
-  grantCredits,
   getWalletBalance,
   getWalletReelBalance,
-  purchasedTopupMetadata,
 } from "./credits.js";
+import {
+  BILLING_SKU_CREATOR_TOPUP,
+  HYBRID_BILLING_SKUS,
+  TOPUP_SKU_BOOST,
+  TOPUP_SKU_MINI,
+  catalogForSku,
+  creditsForBillingSku,
+  publicCatalogPayload,
+} from "./billingCatalog.js";
+import {
+  checkoutLineItemForSku,
+  parseCheckoutSku,
+} from "./billingCheckout.js";
 import { getFreeWatermarkedTrialState } from "./exportTrial.js";
+import {
+  fulfillCheckoutSession,
+  fulfillPaidInvoice,
+  skuFromCheckoutSession,
+  stripeCheckoutIdempotencyKey,
+  subscriptionIdFromSession,
+  syncCreatorSubscriptionFromStripe,
+  userIdFromCheckoutSession,
+} from "./billingFulfillment.js";
+import { hasActiveCreatorMonthly } from "./billingSubscriptions.js";
 import { walletReelsFromCredits } from "./reels.js";
 import { hasPostgres, sql } from "./postgres.js";
 import {
@@ -20,11 +41,17 @@ import {
 import { upsertUser } from "./users.js";
 
 export { readRawBody };
+export {
+  TOPUP_SKU_MINI,
+  TOPUP_SKU_BOOST,
+  creditsForBillingSku as creditsForTopupSku,
+  fulfillCheckoutSession,
+  skuFromCheckoutSession,
+  stripeCheckoutIdempotencyKey,
+  userIdFromCheckoutSession,
+};
 
 const BILLING_API_PREFIX = "/api/billing";
-
-export const TOPUP_SKU_MINI = "topup_mini" as const;
-export const TOPUP_SKU_BOOST = "topup_boost" as const;
 export type TopupSku = typeof TOPUP_SKU_MINI | typeof TOPUP_SKU_BOOST;
 
 export function billingPathSegmentsFromUrl(url: string): string[] {
@@ -64,115 +91,10 @@ export function billingReturnUrl(env: NodeJS.ProcessEnv = process.env): string {
   return `${appBaseUrl(env)}/settings/billing`;
 }
 
-export function creditsForTopupSku(sku: string): number | null {
-  switch (sku) {
-    case TOPUP_SKU_MINI:
-      return TOPUP_MINI_CREDITS;
-    case TOPUP_SKU_BOOST:
-      return TOPUP_BOOST_CREDITS;
-    default:
-      return null;
-  }
-}
-
-export function stripeCheckoutIdempotencyKey(sessionId: string): string {
-  return `stripe:checkout:${sessionId}`;
-}
-
-export interface CheckoutSessionLike {
-  id: string;
-  client_reference_id?: string | null;
-  metadata?: Stripe.Metadata | null;
-  payment_status?: string | null;
-  payment_intent?: string | Stripe.PaymentIntent | null;
-  customer_details?: Stripe.Checkout.Session.CustomerDetails | null;
-}
-
-export function userIdFromCheckoutSession(session: CheckoutSessionLike): string | null {
-  const ref = session.client_reference_id?.trim();
-  if (ref) return ref;
-  const meta = session.metadata?.userId?.trim();
-  return meta || null;
-}
-
-export function skuFromCheckoutSession(session: CheckoutSessionLike): TopupSku | null {
-  const sku = session.metadata?.sku?.trim();
-  if (sku === TOPUP_SKU_MINI || sku === TOPUP_SKU_BOOST) return sku;
-  return null;
-}
-
-export function paymentIntentIdFromSession(
-  session: CheckoutSessionLike,
-): string | undefined {
-  const pi = session.payment_intent;
-  if (!pi) return undefined;
-  return typeof pi === "string" ? pi : pi.id;
-}
-
-export interface FulfillCheckoutDeps {
-  grantCredits: typeof grantCredits;
-}
-
-const defaultFulfillDeps: FulfillCheckoutDeps = { grantCredits };
-
-export async function fulfillCheckoutSession(
-  session: CheckoutSessionLike,
-  env: NodeJS.ProcessEnv = process.env,
-  deps: FulfillCheckoutDeps = defaultFulfillDeps,
-): Promise<{ fulfilled: boolean; reason?: string; result?: Awaited<ReturnType<typeof grantCredits>> }> {
-  if (session.payment_status && session.payment_status !== "paid") {
-    return { fulfilled: false, reason: "payment_not_paid" };
-  }
-  const userId = userIdFromCheckoutSession(session);
-  if (!userId) {
-    return { fulfilled: false, reason: "missing_user_id" };
-  }
-  const sku = skuFromCheckoutSession(session);
-  if (!sku) {
-    return { fulfilled: false, reason: "missing_or_invalid_sku" };
-  }
-  const credits = creditsForTopupSku(sku);
-  if (credits == null) {
-    return { fulfilled: false, reason: "missing_or_invalid_sku" };
-  }
-
-  const email = session.customer_details?.email ?? undefined;
-  await upsertUser(userId, email, env);
-
-  const result = await deps.grantCredits(
-    {
-      userId,
-      credits,
-      kind: "purchase",
-      idempotencyKey: stripeCheckoutIdempotencyKey(session.id),
-      stripeCheckoutSessionId: session.id,
-      stripePaymentIntentId: paymentIntentIdFromSession(session),
-      metadata: {
-        sku,
-        source: "stripe_checkout",
-        ...purchasedTopupMetadata(),
-      },
-    },
-    env,
-  );
-
-  return { fulfilled: true, result };
-}
-
 function stripeClient(env: NodeJS.ProcessEnv): Stripe | null {
   const key = env.STRIPE_SECRET_KEY?.trim();
   if (!key) return null;
   return new Stripe(key, { apiVersion: "2025-02-24.acacia" });
-}
-
-function priceIdForSku(
-  sku: TopupSku,
-  env: NodeJS.ProcessEnv,
-): string | null {
-  if (sku === TOPUP_SKU_MINI) {
-    return env.STRIPE_PRICE_TOPUP_MINI?.trim() || null;
-  }
-  return env.STRIPE_PRICE_TOPUP_BOOST?.trim() || null;
 }
 
 async function parseCheckoutBody(
@@ -211,33 +133,50 @@ export async function handleBillingCheckout(
   }
 
   const { sku: rawSku } = await parseCheckoutBody(req);
-  const sku = rawSku?.trim();
-  if (sku !== TOPUP_SKU_MINI && sku !== TOPUP_SKU_BOOST) {
+  const sku = parseCheckoutSku(rawSku);
+  if (!sku) {
     res.status(400).json({
       error: "Invalid sku",
-      allowed: [TOPUP_SKU_MINI, TOPUP_SKU_BOOST],
+      allowed: [...HYBRID_BILLING_SKUS, TOPUP_SKU_MINI, TOPUP_SKU_BOOST],
     });
     return;
   }
 
-  const priceId = priceIdForSku(sku, process.env);
-  if (!priceId) {
-    res.status(503).json({ error: "Stripe price is not configured for this sku" });
-    return;
+  const def = catalogForSku(sku);
+  if (def.requiresActiveCreatorMonthly) {
+    const active = await hasActiveCreatorMonthly(session.userId, process.env);
+    if (!active) {
+      res.status(403).json({
+        error: "Creator Monthly subscription required",
+        code: "creator_monthly_required",
+        buyUrl: "/settings/billing",
+      });
+      return;
+    }
   }
 
-  await upsertUser(session.userId, session.email, process.env);
-
   const base = billingReturnUrl(process.env);
+  const lineItem = checkoutLineItemForSku(sku, process.env);
+
   try {
     const checkoutSession = await stripe.checkout.sessions.create({
-      mode: "payment",
-      line_items: [{ price: priceId, quantity: 1 }],
+      mode: def.checkoutMode,
+      line_items: [lineItem],
       client_reference_id: session.userId,
       metadata: {
         userId: session.userId,
         sku,
       },
+      ...(def.checkoutMode === "subscription"
+        ? {
+            subscription_data: {
+              metadata: {
+                userId: session.userId,
+                sku,
+              },
+            },
+          }
+        : {}),
       success_url: `${base}?checkout=success`,
       cancel_url: `${base}?checkout=cancel`,
     });
@@ -299,6 +238,18 @@ export async function listRecentLedger(
   }));
 }
 
+export async function handleBillingCatalog(
+  req: VercelRequest,
+  res: VercelResponse,
+): Promise<void> {
+  if (req.method !== "GET") {
+    res.setHeader("Allow", "GET");
+    res.status(405).json({ error: "Method not allowed" });
+    return;
+  }
+  res.status(200).json(publicCatalogPayload());
+}
+
 export async function handleBillingBalance(
   req: VercelRequest,
   res: VercelResponse,
@@ -325,13 +276,18 @@ export async function handleBillingBalance(
     const balance = await getWalletBalance(session.userId, process.env);
     const balanceReels = await getWalletReelBalance(session.userId, process.env);
     const trial = await getFreeWatermarkedTrialState(session.userId, process.env);
+    const creatorMonthlyActive = await hasActiveCreatorMonthly(
+      session.userId,
+      process.env,
+    );
     const ledger = await listRecentLedger(session.userId, 20, process.env);
     res.status(200).json({
       balance,
       balanceReels,
-      /** Whole reels inferred from credits when reel column unset (backward compat). */
       legacyReelsFromCredits: walletReelsFromCredits(balance),
       freeWatermarkedTrialAvailable: trial.available,
+      creatorMonthlyActive,
+      catalog: publicCatalogPayload(),
       ledger,
     });
   } catch (err) {
@@ -344,9 +300,21 @@ async function dispatchStripeWebhookEvent(
   event: Stripe.Event,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<{ status: number; body: Record<string, unknown> }> {
+  const stripe = stripeClient(env);
+  if (!stripe) {
+    return { status: 503, body: { error: "Stripe is not configured" } };
+  }
+
   try {
     if (event.type === "checkout.session.completed") {
       const session = event.data.object as Stripe.Checkout.Session;
+      const userId = userIdFromCheckoutSession(session);
+      const subId = subscriptionIdFromSession(session);
+
+      if (session.mode === "subscription" && userId && subId) {
+        await syncCreatorSubscriptionFromStripe(stripe, subId, userId, env);
+      }
+
       const outcome = await fulfillCheckoutSession(
         {
           id: session.id,
@@ -355,14 +323,50 @@ async function dispatchStripeWebhookEvent(
           payment_status: session.payment_status,
           payment_intent: session.payment_intent,
           customer_details: session.customer_details,
+          mode: session.mode,
+          subscription: session.subscription,
+          customer: session.customer,
         },
         env,
       );
-      if (!outcome.fulfilled) {
+      if (!outcome.fulfilled && outcome.reason !== "subscription_deferred_to_invoice") {
         console.warn("checkout.session.completed not fulfilled", {
           sessionId: session.id,
           reason: outcome.reason,
         });
+      }
+    }
+
+    if (event.type === "invoice.paid") {
+      const invoice = event.data.object as Stripe.Invoice;
+      const subscriptionId =
+        typeof invoice.subscription === "string"
+          ? invoice.subscription
+          : invoice.subscription?.id;
+      if (subscriptionId) {
+        const sub = await stripe.subscriptions.retrieve(subscriptionId);
+        const userId = sub.metadata?.userId?.trim();
+        if (userId) {
+          await syncCreatorSubscriptionFromStripe(stripe, sub.id, userId, env);
+        }
+      }
+      const invoiceOutcome = await fulfillPaidInvoice(invoice, env, undefined, stripe);
+      if (!invoiceOutcome.fulfilled) {
+        console.warn("invoice.paid not fulfilled", {
+          invoiceId: invoice.id,
+          reason: invoiceOutcome.reason,
+        });
+      }
+    }
+
+    if (
+      event.type === "customer.subscription.updated" ||
+      event.type === "customer.subscription.deleted"
+    ) {
+      const sub = event.data.object as Stripe.Subscription;
+      const userId = sub.metadata?.userId?.trim();
+      if (userId) {
+        await syncCreatorSubscriptionFromStripe(stripe, sub.id, userId, env);
       }
     }
   } catch (err) {
@@ -418,7 +422,6 @@ async function constructStripeEvent(
   }
 }
 
-/** Production webhook entry (unparsed body via standard Request). */
 export async function handleStripeWebhookRequest(
   request: Request,
   env: NodeJS.ProcessEnv = process.env,
@@ -504,6 +507,9 @@ export async function handleBillingCatchAll(
     case "balance":
       await handleBillingBalance(req, res);
       return;
+    case "catalog":
+      await handleBillingCatalog(req, res);
+      return;
     case "webhook":
       await handleStripeWebhook(req, res);
       return;
@@ -511,3 +517,6 @@ export async function handleBillingCatchAll(
       res.status(404).json({ error: "Not found" });
   }
 }
+
+/** Locked legacy constants for unit tests. */
+export { TOPUP_MINI_CREDITS, TOPUP_BOOST_CREDITS };
