@@ -159,6 +159,8 @@ export const editRecipeSchema = z
       .optional(),
     /** House deliverable tier for Modal/ffmpeg (reference §12 export ladder). */
     houseExportTier: z.enum(HOUSE_EXPORT_TIERS).optional(),
+    /** Free-trial / house export: burn subtle R33L watermark into the MP4. */
+    exportWatermarked: z.boolean().optional(),
     videoSource: z
       .object({
         url: z.string().url(),

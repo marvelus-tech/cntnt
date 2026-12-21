@@ -13,6 +13,8 @@ export interface LedgerRow {
 
 export interface BillingBalanceResponse {
   balance: number;
+  balanceReels?: number;
+  freeWatermarkedTrialAvailable?: boolean;
   ledger: LedgerRow[];
 }
 
@@ -27,7 +29,12 @@ export async function fetchBillingBalance(): Promise<BillingBalanceResponse> {
   if (!response.ok) {
     throw new Error(data.error ?? "Could not load balance");
   }
-  return { balance: data.balance ?? 0, ledger: data.ledger ?? [] };
+  return {
+    balance: data.balance ?? 0,
+    balanceReels: data.balanceReels,
+    freeWatermarkedTrialAvailable: data.freeWatermarkedTrialAvailable,
+    ledger: data.ledger ?? [],
+  };
 }
 
 export async function startBillingCheckout(sku: BillingSku): Promise<string> {

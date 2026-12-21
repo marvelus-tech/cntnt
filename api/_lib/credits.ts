@@ -22,6 +22,7 @@ export const CREDIT_MENU = {
 
 /** Named menu lines for route metering (keep in sync with CREDIT_MENU / billing UI). */
 export const STUDIO_GENERATE_CREDITS = CREDIT_MENU.studio_generate;
+/** One short-band reel in legacy credits (see `api/_lib/reels.ts`). */
 export const MEDIA_RENDER_CREDITS = CREDIT_MENU.render;
 export const BUNDLE_SESSION_CREDITS = CREDIT_MENU.bundle;
 
@@ -128,9 +129,11 @@ function isUniqueViolation(err: unknown): boolean {
   );
 }
 
-async function fetchLedgerByIdempotencyKey(
+export async function fetchLedgerByIdempotencyKey(
   idempotencyKey: string,
+  env: NodeJS.ProcessEnv = process.env,
 ): Promise<{ id: string; balance_after: number; delta_credits: number } | null> {
+  if (!hasPostgres(env)) return null;
   const { rows } = await sql<{
     id: string;
     balance_after: number;
@@ -215,7 +218,10 @@ export async function grantCredits(
     throw new Error("grantCredits: credits must be positive");
   }
 
-  const existing = await fetchLedgerByIdempotencyKey(params.idempotencyKey);
+  const existing = await fetchLedgerByIdempotencyKey(
+    params.idempotencyKey,
+    env,
+  );
   if (existing) {
     return idempotentLedgerResult(existing);
   }
@@ -274,11 +280,76 @@ export async function grantCredits(
     };
   } catch (err) {
     if (isUniqueViolation(err)) {
-      const row = await fetchLedgerByIdempotencyKey(params.idempotencyKey);
+      const row = await fetchLedgerByIdempotencyKey(
+        params.idempotencyKey,
+        env,
+      );
       if (row) return idempotentLedgerResult(row);
     }
     throw err;
   }
+}
+
+/** Idempotent marker row (delta 0) for dedup keys such as render input hashes. */
+export async function ensureLedgerMarker(
+  params: {
+    userId: string;
+    idempotencyKey: string;
+    metadata?: Record<string, unknown>;
+  },
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<void> {
+  if (!hasPostgres(env)) return;
+
+  const existing = await fetchLedgerByIdempotencyKey(
+    params.idempotencyKey,
+    env,
+  );
+  if (existing) return;
+
+  const ledgerId = newLedgerId();
+  const balance = await getWalletBalance(params.userId, env);
+
+  try {
+    await sql`
+      INSERT INTO credit_ledger (
+        id, user_id, delta_credits, balance_after, kind, idempotency_key, metadata
+      ) VALUES (
+        ${ledgerId},
+        ${params.userId},
+        0,
+        ${balance},
+        'adjustment',
+        ${params.idempotencyKey},
+        ${params.metadata ? JSON.stringify(params.metadata) : null}
+      )
+    `;
+  } catch (err) {
+    if (!isUniqueViolation(err)) throw err;
+  }
+}
+
+export async function getWalletReelBalance(
+  userId: string,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<number> {
+  const { walletReelsFromCredits } = await import("./reels.js");
+  if (!hasPostgres(env)) return 0;
+  await ensureWallet(userId, env);
+  const { rows } = await sql<{
+    balance_credits: number;
+    balance_reels: number | null;
+  }>`
+    SELECT balance_credits, balance_reels
+    FROM credit_wallets
+    WHERE user_id = ${userId}
+    LIMIT 1
+  `;
+  const reelsCol = rows[0]?.balance_reels;
+  if (typeof reelsCol === "number" && Number.isFinite(reelsCol)) {
+    return Math.max(0, Math.floor(reelsCol));
+  }
+  return walletReelsFromCredits(Number(rows[0]?.balance_credits ?? 0));
 }
 
 export interface SpendCreditsParams {
@@ -301,7 +372,10 @@ export async function spendCredits(
     throw new Error("spendCredits: credits must be positive");
   }
 
-  const existing = await fetchLedgerByIdempotencyKey(params.idempotencyKey);
+  const existing = await fetchLedgerByIdempotencyKey(
+    params.idempotencyKey,
+    env,
+  );
   if (existing) {
     return idempotentLedgerResult(existing);
   }
@@ -353,7 +427,10 @@ export async function spendCredits(
     };
   } catch (err) {
     if (isUniqueViolation(err)) {
-      const row = await fetchLedgerByIdempotencyKey(params.idempotencyKey);
+      const row = await fetchLedgerByIdempotencyKey(
+        params.idempotencyKey,
+        env,
+      );
       if (row) return idempotentLedgerResult(row);
     }
     throw err;

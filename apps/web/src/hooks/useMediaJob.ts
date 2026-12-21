@@ -5,7 +5,10 @@ import type {
 } from "@cntnt/edit-recipe";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { MEDIA_RENDER_CREDITS } from "../lib/creditsConfig";
+import {
+  EXPORT_MAX_SECONDS,
+  reelsRequiredForDuration,
+} from "../lib/creditsConfig";
 import {
   InsufficientCreditsError,
   isInsufficientCreditsError,
@@ -200,6 +203,7 @@ export function useMediaJob() {
       options?: {
         renderSections?: HouseRenderSection[];
         exportTier?: HouseExportTier;
+        fallbackReels?: number;
       },
     ) => {
       setExporting(true);
@@ -223,7 +227,7 @@ export function useMediaJob() {
       const renderShortfall = insufficientCreditsFromResponse(
         renderRes.status,
         rendered,
-        MEDIA_RENDER_CREDITS,
+        options?.fallbackReels ?? 1,
       );
       if (renderShortfall) throw renderShortfall;
       if (rendered.job) {
@@ -260,6 +264,9 @@ export function useMediaJob() {
           recipe.houseProject?.exportProfile?.tier ??
           "master";
         const recipeForJob = parseRecipeForExport(recipe, exportTier);
+        const fallbackReels = reelsRequiredForDuration(
+          recipeForJob.durationSec ?? EXPORT_MAX_SECONDS,
+        );
         const createRes = await fetch("/api/media/jobs", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -276,7 +283,7 @@ export function useMediaJob() {
         const createShortfall = insufficientCreditsFromResponse(
           createRes.status,
           created,
-          MEDIA_RENDER_CREDITS,
+          fallbackReels,
         );
         if (createShortfall) throw createShortfall;
         if (!createRes.ok || !created.job) {
@@ -286,7 +293,7 @@ export function useMediaJob() {
         setJobIdInUrl(created.job.id);
         applyJob({ ...created.job, status: "queued" });
 
-        await triggerRender(created.job.id, { exportTier });
+        await triggerRender(created.job.id, { exportTier, fallbackReels });
         return;
       } catch (e) {
         setExporting(false);

@@ -1,10 +1,14 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
+import { ensureLedgerMarker } from "../../../_lib/credits.js";
+import { EXPORT_MAX_SECONDS, exportDurationSeconds } from "../../../_lib/reels.js";
 import {
   ensureMediaRenderAffordable,
-  refundMediaRenderCredits,
+  planMediaRenderBilling,
+  refundMediaRenderBilling,
   rejectMediaRenderWithoutPostgres,
   resolveMediaRenderPrincipal,
-  spendMediaRenderCredits,
+  spendMediaRenderBilling,
+  type MediaRenderSpendContext,
 } from "../../../_lib/mediaRenderBilling.js";
 import {
   getMediaJob,
@@ -17,15 +21,15 @@ import type { Principal } from "../../../_lib/resolvePrincipal.js";
 
 async function refundBilledRender(
   principal: Principal,
-  billing: {
-    jobId: string;
-    jobUpdatedAt: string;
-    renderSections?: Array<"hook" | "body" | "end">;
-  },
+  billing: MediaRenderSpendContext,
   reason: string,
 ): Promise<void> {
   try {
-    await refundMediaRenderCredits(principal, { ...billing, reason }, process.env);
+    await refundMediaRenderBilling(
+      principal,
+      { ...billing, reason },
+      process.env,
+    );
   } catch (e) {
     console.error(
       JSON.stringify({
@@ -101,6 +105,28 @@ export default async function handler(
     );
   }
 
+  const durationSec = exportDurationSeconds(recipeForRender);
+  if (durationSec > EXPORT_MAX_SECONDS) {
+    res.status(400).json({
+      error: `Reel length ${durationSec.toFixed(1)}s exceeds the ${EXPORT_MAX_SECONDS}s export limit.`,
+    });
+    return;
+  }
+
+  const billingPlan = await planMediaRenderBilling(
+    principal,
+    recipeForRender,
+    renderSections,
+    process.env,
+  );
+
+  if (billingPlan.watermarked) {
+    recipeForRender = {
+      ...recipeForRender,
+      exportWatermarked: true,
+    };
+  }
+
   const modalRecipe =
     renderSections?.length && job.outputMp4Url
       ? {
@@ -109,26 +135,29 @@ export default async function handler(
         }
       : recipeForRender;
 
-  if (!(await ensureMediaRenderAffordable(principal, res))) return;
+  if (!(await ensureMediaRenderAffordable(principal, billingPlan, res))) return;
 
   const jobForBilling = (await getMediaJob(id, process.env)) ?? job;
-  const billingSnapshot = {
+  const billingSnapshot: MediaRenderSpendContext = {
     jobId: id,
     jobUpdatedAt: jobForBilling.updatedAt,
     renderSections,
+    plan: billingPlan,
   };
   if (
-    !(await spendMediaRenderCredits(
-      principal,
-      res,
-      billingSnapshot,
-      process.env,
-    ))
+    !(await spendMediaRenderBilling(principal, res, billingSnapshot, process.env))
   ) {
     return;
   }
 
-  await updateMediaJob(id, { status: "queued" }, process.env);
+  await updateMediaJob(
+    id,
+    {
+      status: "queued",
+      recipe: recipeForRender,
+    },
+    process.env,
+  );
 
   if (!hasModalCredentials(process.env)) {
     await refundBilledRender(
@@ -160,6 +189,19 @@ export default async function handler(
       process.env,
     );
     if (triggered.ok && triggered.outputMp4Url) {
+      await ensureLedgerMarker(
+        {
+          userId: principal.userId,
+          idempotencyKey: billingPlan.inputIdempotencyKey,
+          metadata: {
+            jobId: id,
+            inputHash: billingPlan.inputHash,
+            watermarked: billingPlan.watermarked,
+            marker: "render_input_hash",
+          },
+        },
+        process.env,
+      );
       const pipelineRunManifest = mergeRenderIntoManifest(
         jobForBilling.recipe.pipelineRunManifest,
         {
@@ -185,7 +227,14 @@ export default async function handler(
         },
         process.env,
       );
-      res.status(200).json({ job: done });
+      res.status(200).json({
+        job: done,
+        billing: {
+          reels: billingPlan.reels,
+          watermarked: billingPlan.watermarked,
+          mode: billingPlan.mode,
+        },
+      });
       return;
     }
     if (!triggered.ok) {

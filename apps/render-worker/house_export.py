@@ -17,7 +17,7 @@ def export_house_recipe(recipe: dict[str, Any], work: Path) -> tuple[Path, dict[
         raise ValueError("recipe.houseProject required for house export")
 
     token = os.environ.get("BLOB_READ_WRITE_TOKEN", "").strip() or None
-    duration = float(recipe.get("durationSec", 12))
+    duration = float(recipe.get("durationSec", 60))
     tier = recipe.get("houseExportTier") or (house.get("exportProfile") or {}).get(
         "tier", "master"
     )
@@ -66,6 +66,13 @@ def export_house_recipe(recipe: dict[str, Any], work: Path) -> tuple[Path, dict[
         )
     else:
         final = muxed
+
+    if recipe.get("exportWatermarked") or recipe.get("watermarked"):
+        from house_export_watermark import apply_r33l_watermark
+
+        wm_path = work / "output_watermarked.mp4"
+        apply_r33l_watermark(final, wm_path, crf=crf, preset=preset)
+        final = wm_path
 
     manifest = {
         "exportTier": tier,

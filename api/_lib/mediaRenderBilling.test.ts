@@ -4,7 +4,7 @@ import { MEDIA_RENDER_CREDITS } from "./credits.js";
 import {
   mediaRenderIdempotencyKey,
   mediaRenderRefundIdempotencyKey,
-  respondInsufficientCredits,
+  respondInsufficientReels,
 } from "./mediaRenderBilling.js";
 import { isBillingAdmin } from "./credits.js";
 
@@ -34,7 +34,7 @@ describe("mediaRenderIdempotencyKey", () => {
     );
   });
 
-  it("uses MEDIA_RENDER_CREDITS constant for menu alignment", () => {
+  it("uses MEDIA_RENDER_CREDITS constant for legacy reel band", () => {
     assert.equal(MEDIA_RENDER_CREDITS, 35);
   });
 });
@@ -49,7 +49,7 @@ describe("media render billing admin bypass", () => {
   });
 });
 
-describe("respondInsufficientCredits", () => {
+describe("respondInsufficientReels", () => {
   it("sets 402 payload with billing path", () => {
     let statusCode = 0;
     let body: Record<string, unknown> = {};
@@ -63,11 +63,11 @@ describe("respondInsufficientCredits", () => {
       },
     } as import("@vercel/node").VercelResponse;
 
-    respondInsufficientCredits(res, 10, MEDIA_RENDER_CREDITS);
+    respondInsufficientReels(res, 0, 2);
     assert.equal(statusCode, 402);
-    assert.equal(body.code, "insufficient_credits");
-    assert.equal(body.balance, 10);
-    assert.equal(body.required, 35);
+    assert.equal(body.code, "insufficient_reels");
+    assert.equal(body.balanceReels, 0);
+    assert.equal(body.requiredReels, 2);
     assert.equal(body.buyUrl, "/settings/billing");
   });
 });
