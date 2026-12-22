@@ -42,41 +42,103 @@
 .cardOn {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 0.35rem;
-  min-height: 5.25rem;
-  padding: 0.7rem 0.75rem 0.6rem;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
   border-radius: 12px;
   text-align: left;
   cursor: pointer;
-  background: #fff;
+  background: #f7f3e9;
 }
 
 .card {
-  border: 1px solid var(--border);
+  border: 2px solid var(--border);
   color: var(--ink);
 }
 
 .cardOn {
-  border: 1.5px solid var(--ink);
+  border: 2px solid var(--ink);
   color: var(--ink);
 }
 
 .card:hover,
 .cardOn:hover {
-  background: var(--bg);
+  background: #f0ebe0;
 }
 
-.specimen {
-  font-size: 1.35rem;
-  line-height: 1.05;
-  letter-spacing: -0.03em;
-  color: var(--ink);
+.strip {
+  position: relative;
+  flex: 0 0 auto;
+  height: clamp(4.75rem, 20vw, 5.75rem);
+  min-height: 4.75rem;
+  max-height: 5.75rem;
+  overflow: hidden;
+  border-radius: 10px 10px 0 0;
+  isolation: isolate;
+}
+
+.stripPhoto {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 42%;
+}
+
+.stripScrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgb(12 11 10 / 22%) 0%,
+    rgb(8 7 6 / 50%) 100%
+  );
+  pointer-events: none;
+}
+
+.stripCaptionCenter,
+.stripCaptionLeft {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  padding: 0 0.55rem;
+  pointer-events: none;
+}
+
+.stripCaptionCenter {
+  justify-content: center;
+}
+
+.stripCaptionLeft {
+  justify-content: flex-start;
+  padding-left: 0.65rem;
+}
+
+.cardFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  padding: 0.45rem 0.65rem 0.5rem;
 }
 
 .cardLabel {
   font-size: 0.75rem;
   font-weight: 600;
+  color: var(--ink);
+}
+
+.cardActive {
+  flex: 0 0 auto;
+  font-family: var(--font-mono);
+  font-size: 0.5625rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: var(--ink-muted);
 }
 
@@ -145,7 +207,7 @@
 }
 
 @media (max-width: 520px) {
-  .specimen {
-    font-size: 1.15rem;
+  .strip {
+    height: 4.75rem;
   }
 }

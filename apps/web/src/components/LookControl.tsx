@@ -1,5 +1,6 @@
 import {
   ACCENT_SWATCHES,
+  COLOR_GRADE_CSS,
   COLOR_GRADE_IDS,
   COLOR_GRADE_LABELS,
   STYLE_PACK_IDS,
@@ -10,6 +11,11 @@ import {
   type VisualLook,
 } from "@cntnt/edit-recipe";
 import styles from "./LookControl.module.css";
+import {
+  LOOK_STYLE_PACK_HERO_SRC,
+  previewTokensForPack,
+  StylePackStripCaption,
+} from "./StylePackStripCaption";
 
 interface LookControlProps {
   look: VisualLook;
@@ -34,8 +40,13 @@ export function LookControl({
       <div className={styles.packGrid} role="radiogroup" aria-label="Style pack">
         {STYLE_PACK_IDS.map((id) => {
           const pack = STYLE_PACK_META[id];
-          const swatch = ACCENT_SWATCHES[pack.accentColor];
           const selected = look.stylePack === id;
+          const preview = previewTokensForPack(
+            pack,
+            selected,
+            look.colorGrade,
+            look.accentColor,
+          );
           return (
             <button
               key={id}
@@ -45,32 +56,38 @@ export function LookControl({
               className={selected ? styles.cardOn : styles.card}
               onClick={() => onStylePack(id)}
             >
-              <span
-                className={styles.specimen}
-                style={{
-                  fontFamily: pack.primaryFamily,
-                  fontWeight: pack.primaryWeight,
-                  fontStyle: pack.contrastStyle === "italic" && !pack.specimenAccent
-                    ? "italic"
-                    : "normal",
-                }}
-              >
-                {pack.specimen}
-                {pack.specimenAccent ? (
-                  <span
-                    style={{
-                      fontFamily: pack.contrastFamily,
-                      fontWeight: pack.contrastWeight,
-                      fontStyle: pack.contrastStyle,
-                      color: swatch.hex,
-                    }}
-                  >
-                    {" "}
-                    {pack.specimenAccent}
+              <div className={styles.strip} aria-hidden>
+                <img
+                  className={styles.stripPhoto}
+                  src={LOOK_STYLE_PACK_HERO_SRC}
+                  alt=""
+                  width={540}
+                  height={320}
+                  decoding="async"
+                  style={{ filter: COLOR_GRADE_CSS[preview.grade] }}
+                />
+                <div className={styles.stripScrim} />
+                <div
+                  className={
+                    pack.bodyAlign === "center"
+                      ? styles.stripCaptionCenter
+                      : styles.stripCaptionLeft
+                  }
+                >
+                  <StylePackStripCaption
+                    pack={pack}
+                    accentId={preview.accent}
+                  />
+                </div>
+              </div>
+              <div className={styles.cardFoot}>
+                <span className={styles.cardLabel}>{pack.label}</span>
+                {selected ? (
+                  <span className={styles.cardActive} aria-hidden>
+                    Selected
                   </span>
                 ) : null}
-              </span>
-              <span className={styles.cardLabel}>{pack.label}</span>
+              </div>
             </button>
           );
         })}
