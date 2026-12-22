@@ -124,7 +124,7 @@ describe("handleMagicLink POST", () => {
     process.env.NODE_ENV = "production";
     process.env.AUTH_EMAIL_API_KEY = "re_test";
     process.env.AUTH_EMAIL_FROM = "hello@test.dev";
-    process.env.APP_URL = "https://cntnt.vercel.app";
+    process.env.APP_URL = "https://r33l.si";
     process.env.AUTH_SESSION_SECRET =
       "test-secret-test-secret-test-secret!!";
 
