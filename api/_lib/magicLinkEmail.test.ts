@@ -31,8 +31,8 @@ describe("sendMagicLinkViaResend", () => {
 
     const result = await sendMagicLinkViaResend({
       to: "User@Example.com",
-      link: "https://cntnt.vercel.app/api/auth/callback?token=abc",
-      from: "R33L <hello@cntnt.app>",
+      link: "https://r33l.si/api/auth/callback?token=abc",
+      from: "R33L <auth@info.enpassant.cam>",
       apiKey: "re_test_key",
       fetchFn: fetchFn as unknown as typeof fetch,
     });
@@ -45,7 +45,7 @@ describe("sendMagicLinkViaResend", () => {
       "Bearer re_test_key",
     );
     const body = JSON.parse(String(calls[0]?.init?.body));
-    assert.equal(body.from, "R33L <hello@cntnt.app>");
+    assert.equal(body.from, "R33L <auth@info.enpassant.cam>");
     assert.match(body.subject, /R33L sign-in link/);
     assert.deepEqual(body.to, ["User@Example.com"]);
     assert.match(body.html, /callback\?token=abc/);
