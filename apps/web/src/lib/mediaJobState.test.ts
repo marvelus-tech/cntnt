@@ -41,6 +41,19 @@ describe("isExportDownloadReady", () => {
       ),
     ).toBe(false);
   });
+
+  it("is false when downloadReady is explicitly false", () => {
+    expect(
+      isExportDownloadReady(
+        job({
+          id: "mj_1",
+          status: "succeeded",
+          outputMp4Url: "https://blob/out.mp4",
+          downloadReady: false,
+        }),
+      ),
+    ).toBe(false);
+  });
 });
 
 describe("mergeMediaJobs", () => {

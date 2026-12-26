@@ -272,15 +272,12 @@ export async function prepareHouseReelViaApi(
     ? MAX_STUDIO_SIGNED_INLINE_BASE64_BYTES
     : MAX_STUDIO_GUEST_INLINE_TOTAL_BYTES;
 
+  const blobFiles = media.filter((file) => shouldBlobUploadMedia(file, signedIn));
   const orderedMedia = [...media].sort(
     (a, b) =>
       Number(shouldBlobUploadMedia(b, signedIn)) -
         Number(shouldBlobUploadMedia(a, signedIn)) ||
       b.size - a.size,
-  );
-
-  const blobFiles = orderedMedia.filter((file) =>
-    shouldBlobUploadMedia(file, signedIn),
   );
   const extraBytesByKey = new Map<string, number>();
   const blobAssetByKey = new Map<

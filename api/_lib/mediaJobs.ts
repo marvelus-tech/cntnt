@@ -21,6 +21,8 @@ export interface MediaJob {
   recipe: EditRecipe;
   recipeBlobUrl?: string;
   outputMp4Url?: string;
+  /** Set after the export blob answers HEAD; avoids download 404 races. */
+  downloadReady?: boolean;
   modalCallId?: string;
   error?: string;
   /** Last partial re-render request (hook | body | end). */

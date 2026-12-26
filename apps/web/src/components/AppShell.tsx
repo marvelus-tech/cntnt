@@ -18,6 +18,7 @@ interface AccountNavProps {
   authenticated: boolean;
   creditBalance: number | null;
   balanceReels: number | null;
+  billingAdmin?: boolean;
   onSignOut: () => void;
 }
 
@@ -29,6 +30,7 @@ function AccountNav({
   authenticated,
   creditBalance,
   balanceReels,
+  billingAdmin = false,
   onSignOut,
 }: AccountNavProps) {
   const isHome = variant === "home";
@@ -54,6 +56,7 @@ function AccountNav({
             balance={creditBalance}
             balanceReels={balanceReels}
             variant={variant}
+            billingAdmin={billingAdmin}
           />
         ) : null}
         <ProfileMenu email={email} onSignOut={onSignOut} variant={variant} />
@@ -82,7 +85,7 @@ export function AppShell() {
   const location = useLocation();
   const isHomeHero = location.pathname === "/";
   const { session, signOut } = useAppSession();
-  const { balance: creditBalance, balanceReels } = useCreditBalance(
+  const { balance: creditBalance, balanceReels, billingAdmin } = useCreditBalance(
     session.authenticated,
     session.loading,
   );
@@ -108,6 +111,7 @@ export function AppShell() {
               authenticated={session.authenticated}
               creditBalance={creditBalance}
               balanceReels={balanceReels}
+              billingAdmin={billingAdmin}
               onSignOut={handleSignOut}
             />
           </nav>
@@ -125,6 +129,7 @@ export function AppShell() {
               authenticated={session.authenticated}
               creditBalance={creditBalance}
               balanceReels={balanceReels}
+              billingAdmin={billingAdmin}
               onSignOut={handleSignOut}
             />
           </nav>

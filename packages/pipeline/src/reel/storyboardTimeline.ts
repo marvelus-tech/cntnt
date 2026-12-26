@@ -3,6 +3,7 @@ import {
   phraseOutputSpans,
   SOSHL_HOUSE_HOOK_GRADE,
 } from "@cntnt/edit-recipe";
+import { END_HOLD_SEC } from "./buildCaptionPlan.js";
 
 type ClipSource = HouseReelProject["sources"]["clips"][number];
 type StillSource = HouseReelProject["sources"]["stills"][number];
@@ -75,13 +76,16 @@ function buildEndCard(
 ): HouseReelProject["endCard"] {
   const spans = phraseOutputSpans(phrases);
   const outroIdx = phrases.findIndex((p) => p.kind === "outro");
+  const trailingOutro = outroIdx >= 0 && outroIdx === phrases.length - 1;
   let start = outputDurationSec;
-  if (outroIdx >= 0) {
+  if (trailingOutro) {
     start = spans[outroIdx]!.outStart;
   } else {
     const holdDefault = Math.min(1.1, outputDurationSec * 0.12);
     start = Math.max(outputDurationSec - holdDefault, 0);
   }
+  const minStart = Math.max(0, outputDurationSec - Math.min(2.5, Math.max(0.5, END_HOLD_SEC)));
+  start = Math.max(start, minStart);
   const hold = round2(Math.min(2.5, Math.max(0.5, outputDurationSec - start)));
   return { start: round2(start), hold };
 }
@@ -240,8 +244,66 @@ export function buildOutputStoryboard(
       ? buildHookConfig(hookClip, hookEndSec)
       : undefined;
   const endCard = buildEndCard(phrases, outputDuration);
+  const covered = ensureShotsCoverTimeline(
+    merged,
+    clips,
+    hookClip,
+    outputDuration,
+    endCard?.hold ?? END_HOLD_SEC,
+  );
 
-  return { shots: merged, hook, endCard };
+  return { shots: covered, hook, endCard };
+}
+
+/** Extend B-roll so output video is not ink-slate gaps before the end card. */
+function ensureShotsCoverTimeline(
+  shots: HouseShot[],
+  clips: ClipSource[],
+  hookClip: ClipSource | undefined,
+  outputDurationSec: number,
+  endHoldSec: number,
+): HouseShot[] {
+  if (!hookClip || shots.length === 0 || clips.length === 0) {
+    return shots;
+  }
+  const target = Math.max(0, outputDurationSec - Math.max(endHoldSec, 0.5) - 0.04);
+  let cursor = 0;
+  let brollCursor = 0;
+  const out: HouseShot[] = [];
+
+  const appendFill = (t0: number, t1: number) => {
+    if (t1 - t0 < 0.04) return;
+    const { clip, nextCursor } = pickBrollClip(clips, hookClip, brollCursor);
+    brollCursor = nextCursor;
+    out.push({
+      t0: round2(t0),
+      t1: round2(t1),
+      type: "vid",
+      clip: clip.id,
+      ss: 0,
+      z0: 1.05,
+      z1: 1.1,
+      scr: 0.62,
+      rationale: "B-roll fill over uncovered timeline",
+    });
+    cursor = t1;
+  };
+
+  for (const shot of shots) {
+    const t0 = shot.t0;
+    const t1 = Math.min(shot.t1, target);
+    if (t1 <= t0 + 0.02) continue;
+    if (t0 > cursor + 0.04) {
+      appendFill(cursor, Math.min(t0, target));
+    }
+    if (cursor >= target - 0.02) break;
+    out.push({ ...shot, t0, t1 });
+    cursor = Math.max(cursor, t1);
+  }
+  if (cursor < target - 0.04) {
+    appendFill(cursor, target);
+  }
+  return mergeOutputShots(out);
 }
 
 function mergeOutputShots(shots: HouseShot[]): HouseShot[] {

@@ -10,6 +10,7 @@ export interface MediaJob {
   status: MediaJobStatus;
   createdAt?: string;
   outputMp4Url?: string;
+  downloadReady?: boolean;
   error?: string;
 }
 
@@ -18,6 +19,7 @@ export function isExportDownloadReady(job: MediaJob | null | undefined): boolean
   if (!job?.outputMp4Url) return false;
   if (job.status === "failed") return false;
   if (job.status === "queued" || job.status === "rendering") return false;
+  if (job.downloadReady === false) return false;
   return true;
 }
 
