@@ -7,13 +7,19 @@ import { END_HOLD_SEC } from "./buildCaptionPlan.js";
 
 type ClipSource = HouseReelProject["sources"]["clips"][number];
 type StillSource = HouseReelProject["sources"]["stills"][number];
-type HouseShot = HouseReelProject["shots"][number];
+export type HouseShot = HouseReelProject["shots"][number];
 
 const SCREEN_LINE =
   /\b(bot|chat|asked|screen|recording|scroll|results?|listings?|app)\b/i;
 const STILL_LINE =
   /\b(listing|job|wage|zoo|officer|bag|paid|snack|allergen|screenshot|title)\b/i;
 const FAST_SCREEN = /\b(scroll|disappoint|results?)\b/i;
+
+/** Max continuous hook visual when multiple upload clips share the reel. */
+const MULTI_CLIP_HOOK_VISUAL_CAP_SEC = 5.0;
+const MIN_CLIP_ON_SCREEN_SEC = 3.0;
+const MIN_SHOT_SEC = 1.0;
+const MAX_SHOT_SEC = 6.0;
 
 export interface OutputStoryboard {
   shots: HouseShot[];
@@ -106,6 +112,24 @@ function pickScreenClip(
   return named ?? screens[0];
 }
 
+function uploadBrollClips(clips: ClipSource[]): ClipSource[] {
+  return clips.filter((c) => c.kind !== "screen");
+}
+
+function hookVisualEndSec(hookEndSec: number, clips: ClipSource[]): number {
+  if (hookEndSec <= 0.05) return 0;
+  const broll = uploadBrollClips(clips);
+  const hookSpan = 5.15 - 0.25;
+  if (broll.length < 2) {
+    return hookEndSec;
+  }
+  return Math.min(
+    hookEndSec,
+    MULTI_CLIP_HOOK_VISUAL_CAP_SEC,
+    hookSpan,
+  );
+}
+
 function pickBrollClip(
   clips: ClipSource[],
   hookClip: ClipSource,
@@ -148,13 +172,14 @@ export function buildOutputStoryboard(
   const shots: HouseShot[] = [];
   const outputDuration = phraseWindow(phrases, spans, phrases.length - 1).t1;
 
-  if (hookClip && hookEndSec > 0.05) {
+  const hookVisualEnd = hookClip ? hookVisualEndSec(hookEndSec, clips) : 0;
+  if (hookClip && hookVisualEnd > 0.05) {
     const hookPhraseIds = phrases
       .filter((p) => p.kind === "hook")
       .map((p) => p.id);
     shots.push({
       t0: 0,
-      t1: hookEndSec,
+      t1: hookVisualEnd,
       type: "hook",
       clip: hookClip.id,
       phraseIds: hookPhraseIds,
@@ -167,8 +192,10 @@ export function buildOutputStoryboard(
 
   for (let i = 0; i < phrases.length; i++) {
     const phrase = phrases[i]!;
-    if (phrase.kind === "hook" && hookEndSec > 0) continue;
     const { t0, t1 } = phraseWindow(phrases, spans, i);
+    if (phrase.kind === "hook" && hookVisualEnd > 0 && t1 <= hookVisualEnd + 0.02) {
+      continue;
+    }
     if (t1 - t0 < 0.02) continue;
 
     const text = phrase.text;
@@ -256,7 +283,7 @@ export function buildOutputStoryboard(
 }
 
 /** Extend B-roll so output video is not ink-slate gaps before the end card. */
-function ensureShotsCoverTimeline(
+export function ensureShotsCoverTimeline(
   shots: HouseShot[],
   clips: ClipSource[],
   hookClip: ClipSource | undefined,
@@ -306,7 +333,7 @@ function ensureShotsCoverTimeline(
   return mergeOutputShots(out);
 }
 
-function mergeOutputShots(shots: HouseShot[]): HouseShot[] {
+export function mergeOutputShots(shots: HouseShot[]): HouseShot[] {
   if (shots.length < 2) return shots;
   const out: HouseShot[] = [];
 
@@ -345,4 +372,136 @@ function canMergeShots(a: HouseShot, b: HouseShot): boolean {
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
+}
+
+function clipShotDuration(shot: HouseShot, contentEnd: number): number {
+  const t0 = shot.t0;
+  const t1 = Math.min(shot.t1, contentEnd);
+  return Math.max(0, t1 - t0);
+}
+
+function shotUsesClip(shot: HouseShot): shot is HouseShot & { clip: string } {
+  return "clip" in shot && typeof shot.clip === "string" && shot.clip.length > 0;
+}
+
+function perClipScreenTime(
+  shots: HouseShot[],
+  clipIds: string[],
+  contentEnd: number,
+): Map<string, number> {
+  const usage = new Map<string, number>();
+  for (const id of clipIds) usage.set(id, 0);
+  for (const shot of shots) {
+    if (!shotUsesClip(shot) || shot.type === "card") continue;
+    if (shot.t0 >= contentEnd - 0.02) continue;
+    const dur = clipShotDuration(shot, contentEnd);
+    usage.set(shot.clip, (usage.get(shot.clip) ?? 0) + dur);
+  }
+  return usage;
+}
+
+/**
+ * When 2+ upload clips share a ~12s reel, keep both visible (no 10s monolith + flash).
+ */
+export function balanceMultiClipShots(
+  shots: HouseShot[],
+  clips: ClipSource[],
+  outputDurationSec: number,
+  endCard: { start: number; hold: number } | undefined,
+  hookClip: ClipSource | undefined,
+): HouseShot[] {
+  const broll = uploadBrollClips(clips);
+  if (broll.length < 2 || !hookClip) return shots;
+  const contentEnd = round2(
+    endCard?.start ??
+      Math.max(0, outputDurationSec - Math.max(endCard?.hold ?? 0.87, 0.5) - 0.04),
+  );
+  if (contentEnd < MIN_CLIP_ON_SCREEN_SEC * 2) return shots;
+
+  const clipIds = broll.map((c) => c.id);
+  const usage = perClipScreenTime(shots, clipIds, contentEnd);
+  const minUsage = Math.min(...clipIds.map((id) => usage.get(id) ?? 0));
+  const maxUsage = Math.max(...clipIds.map((id) => usage.get(id) ?? 0));
+  if (
+    minUsage >= MIN_CLIP_ON_SCREEN_SEC - 0.05 &&
+    maxUsage <= contentEnd * 0.72
+  ) {
+    return shots;
+  }
+
+  if (
+    shots.some(
+      (s) =>
+        (s.type === "sr" || s.type === "card") &&
+        s.t0 < contentEnd - 0.02,
+    )
+  ) {
+    return shots;
+  }
+
+  const preserved = shots.filter(
+    (s) => s.type === "card" || s.type === "sr" || s.t0 >= contentEnd - 0.02,
+  );
+  const hookShot = shots.find((s) => s.type === "hook" && s.t0 < 0.02);
+  const hookDur =
+    hookShot && hookShot.t1 - hookShot.t0 >= 0.2
+      ? Math.min(hookShot.t1 - hookShot.t0, MULTI_CLIP_HOOK_VISUAL_CAP_SEC)
+      : 0;
+
+  const rebuilt: HouseShot[] = [];
+  let t = 0;
+  if (hookDur > 0.05 && hookShot) {
+    rebuilt.push({
+      ...hookShot,
+      t0: 0,
+      t1: round2(hookDur),
+    });
+    t = hookDur;
+  }
+
+  const bodyEnd = contentEnd;
+  const segsNeeded = Math.max(broll.length * 2, Math.ceil((bodyEnd - t) / MAX_SHOT_SEC));
+  const idealSeg = Math.max(
+    MIN_SHOT_SEC,
+    Math.min(MAX_SHOT_SEC, (bodyEnd - t) / segsNeeded),
+  );
+  let cursor = 0;
+  while (t < bodyEnd - 0.03) {
+    const clip = broll[cursor % broll.length]!;
+    let segEnd = Math.min(bodyEnd, t + idealSeg);
+    if (bodyEnd - segEnd > 0.03 && bodyEnd - segEnd < MIN_SHOT_SEC) {
+      segEnd = bodyEnd;
+    }
+    if (segEnd - t < MIN_SHOT_SEC && rebuilt.length > 0) {
+      const prev = rebuilt[rebuilt.length - 1]!;
+      if (prev.type === "vid" || prev.type === "hook") {
+        prev.t1 = round2(bodyEnd);
+        break;
+      }
+    }
+    rebuilt.push({
+      t0: round2(t),
+      t1: round2(segEnd),
+      type: "vid",
+      clip: clip.id,
+      ss: 0,
+      z0: 1.05,
+      z1: 1.1,
+      scr: 0.62,
+      phraseIds: [],
+      rationale: "Balanced B-roll across uploaded clips",
+    });
+    t = segEnd;
+    cursor += 1;
+  }
+
+  for (const shot of preserved) {
+    if (shot.t0 >= contentEnd - 0.02) {
+      rebuilt.push(shot);
+    }
+  }
+
+  return mergeOutputShots(
+    rebuilt.sort((a, b) => a.t0 - b.t0),
+  );
 }

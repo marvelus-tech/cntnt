@@ -7,6 +7,7 @@ import {
   parseHouseReelProject,
   type EditRecipe,
   type HouseReelProject,
+  phraseOutputSpans,
   type PhraseEdl,
 } from "@cntnt/edit-recipe";
 import {
@@ -45,7 +46,7 @@ import {
 } from "./quietStretches.js";
 import { attachHouseReviewArtifacts } from "./houseReviewArtifacts.js";
 import { mergeHouseProjectIntoRecipe } from "./mergeHouseRecipe.js";
-import { clampShotsToClipProbe } from "./clampShotsToClipProbe.js";
+import { finalizeStoryboardShots } from "./finalizeStoryboardShots.js";
 import { buildOutputStoryboard, inferClipKindFromName } from "./storyboardTimeline.js";
 import { enrichVoiceMediaProbe } from "./voiceProbeDuration.js";
 import { computeEnergyRegionsAdaptive } from "./energyRegions.js";
@@ -76,6 +77,13 @@ import {
 const AUDIO_EXT = /\.(m4a|wav|mp3|aac)$/i;
 const VIDEO_EXT = /\.(mov|mp4|m4v|webm|mkv)$/i;
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|avif)$/i;
+
+function outputTimelineSecFromPhrases(phrases: PhraseEdl[]): number {
+  if (phrases.length === 0) return 0;
+  const spans = phraseOutputSpans(phrases);
+  const last = phrases[phrases.length - 1]!;
+  return spans[spans.length - 1]!.outEnd + last.gapAfter;
+}
 
 export interface HousePrepareAsset {
   name: string;
@@ -792,9 +800,17 @@ export async function prepareHouseReel(
     clips.length > 0
       ? buildOutputStoryboard(trimmedPhrases, clips, stills)
       : { shots: [] as HouseReelProject["shots"] };
+  const hookClip =
+    clips.find((c) => c.kind === "hook") ?? clips[0];
   const storyboard = {
     ...rawStoryboard,
-    shots: clampShotsToClipProbe(rawStoryboard.shots, clips),
+    shots: finalizeStoryboardShots(
+      rawStoryboard.shots,
+      clips,
+      outputTimelineSecFromPhrases(trimmedPhrases),
+      rawStoryboard.endCard,
+      hookClip,
+    ),
   };
 
   let styleFlavor = "soshl-house-default";

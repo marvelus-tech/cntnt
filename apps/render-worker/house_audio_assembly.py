@@ -26,6 +26,7 @@ BED_START_LEVEL = 0.30
 BED_FADE_IN_SEC = 0.15
 BED_FADE_OUT_SEC = 0.50
 BED_NOISE_HEADROOM_DB = 0.5
+VOICE_MASTER_END_FADE_SEC = 0.05
 
 WHOOSH_DURATION_SEC = 0.34
 WHOOSH_SEED = 7
@@ -280,6 +281,9 @@ def assemble_house_voice_master(
     master, whoosh_n = add_whooshes(master, cuts, whoosh_enabled, sr)
     report.stage5 = whoosh_enabled and whoosh_n > 0
     report.whoosh_count = whoosh_n
+    end_fade = int(VOICE_MASTER_END_FADE_SEC * sr)
+    if end_fade > 0 and len(master) > end_fade:
+        master[-end_fade:] *= _raised_cosine(end_fade, False)
     report.duration_sec = len(master) / sr
     peak = np.max(np.abs(master)) + 1e-12
     if peak > 1.0:
