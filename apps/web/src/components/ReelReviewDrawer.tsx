@@ -7,6 +7,7 @@ import styles from "./ReelReviewDrawer.module.css";
 interface ReelReviewDrawerProps {
   open: boolean;
   onClose: () => void;
+  onEditSources?: () => void;
   project: HouseReelProject;
   stubPipeline?: boolean;
   transcribe?: HouseTranscribeStubRow[];
@@ -15,6 +16,7 @@ interface ReelReviewDrawerProps {
 export function ReelReviewDrawer({
   open,
   onClose,
+  onEditSources,
   project,
   stubPipeline,
   transcribe,
@@ -50,16 +52,30 @@ export function ReelReviewDrawer({
       >
         <header className={styles.head}>
           <h2 id={titleId} className={styles.title}>
-            Tweak captions and cuts
+            Edit reel
           </h2>
-          <button
-            ref={closeRef}
-            type="button"
-            className={styles.close}
-            onClick={onClose}
-          >
-            Close
-          </button>
+          <div className={styles.headActions}>
+            {onEditSources ? (
+              <button
+                type="button"
+                className={styles.sourcesLink}
+                onClick={() => {
+                  onClose();
+                  onEditSources();
+                }}
+              >
+                Sources and brief
+              </button>
+            ) : null}
+            <button
+              ref={closeRef}
+              type="button"
+              className={styles.close}
+              onClick={onClose}
+            >
+              Close
+            </button>
+          </div>
         </header>
         <div className={styles.body}>
           <HouseReelReview

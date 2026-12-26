@@ -93,6 +93,7 @@ Response `200`:
 ```json
 {
   "balance": 100,
+  "billingAdmin": false,
   "ledger": [
     {
       "id": "cred_…",

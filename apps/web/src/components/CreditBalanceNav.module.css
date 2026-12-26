@@ -79,14 +79,18 @@
 }
 
 .empty {
-  background: color-mix(in srgb, #c44 8%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, #c44 35%, var(--border));
+  background: rgb(251 191 36 / 16%);
+  box-shadow: inset 0 0 0 1px rgb(180 83 9 / 42%);
+}
+
+.empty .amount {
+  color: rgb(120 53 15);
 }
 
 .empty .cta {
-  color: var(--danger, #b42318);
+  color: rgb(146 64 14);
 }
 
 .linkHome.empty .cta {
-  color: var(--danger, #b42318);
+  color: rgb(146 64 14);
 }

@@ -23,6 +23,7 @@ export interface BillingBalanceResponse {
   balanceReels?: number;
   freeWatermarkedTrialAvailable?: boolean;
   creatorMonthlyActive?: boolean;
+  billingAdmin?: boolean;
   catalog?: BillingCatalogResponse;
   ledger: LedgerRow[];
 }
@@ -43,6 +44,7 @@ export async function fetchBillingBalance(): Promise<BillingBalanceResponse> {
     balanceReels: data.balanceReels,
     freeWatermarkedTrialAvailable: data.freeWatermarkedTrialAvailable,
     creatorMonthlyActive: data.creatorMonthlyActive,
+    billingAdmin: Boolean(data.billingAdmin),
     catalog: data.catalog,
     ledger: data.ledger ?? [],
   };

@@ -6,6 +6,7 @@ import { PRODUCT_DISPLAY_NAME } from "../lib/brand";
 import styles from "./AppShell.module.css";
 import { CreditBalanceNav } from "./CreditBalanceNav";
 import { ProfileMenu } from "./ProfileMenu";
+import { FeedbackProvider } from "../context/FeedbackContext";
 import { SiteFooter } from "./SiteFooter";
 
 type NavVariant = "home" | "default";
@@ -91,6 +92,7 @@ export function AppShell() {
   };
 
   return (
+    <FeedbackProvider>
     <div className={styles.shell}>
       {isHomeHero ? (
         <header className={`${styles.header} ${styles.headerHome}`}>
@@ -133,5 +135,6 @@ export function AppShell() {
       </main>
       <SiteFooter />
     </div>
+    </FeedbackProvider>
   );
 }

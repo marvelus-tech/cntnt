@@ -9,11 +9,17 @@ import { Link } from "react-router-dom";
 import type { MediaJob } from "../hooks/useMediaJob";
 import { isExportDownloadReady } from "../lib/mediaJobState";
 import {
+  BILLING_SETTINGS_PATH,
   exportButtonCostLabel,
   formatExportMp4ButtonLabel,
   exportDurationSecondsFromRecipe,
   EXPORT_MAX_SECONDS,
 } from "../lib/creditsConfig";
+import {
+  BILLING_SKU_REEL_PACK,
+  STATIC_BILLING_CATALOG,
+} from "../lib/billingCatalog";
+import { canAffordReelExport } from "../lib/reelExportAffordance";
 import type { InsufficientCreditsError } from "../lib/api/insufficientCredits";
 import { mediaJobDownloadUrl } from "../lib/mediaJobDownload";
 import { exportReadyPosterStyle } from "../lib/runPoster";
@@ -55,6 +61,7 @@ interface ReelExportCardProps {
   exportError: string | null;
   exportInsufficientCredits?: InsufficientCreditsError | null;
   reelBalance?: number | null;
+  billingAdmin?: boolean;
   freeWatermarkedTrialAvailable?: boolean;
   exporting: boolean;
   startExport: (
@@ -91,6 +98,7 @@ export function ReelExportCard({
   exportError,
   exportInsufficientCredits = null,
   reelBalance = null,
+  billingAdmin = false,
   freeWatermarkedTrialAvailable = false,
   exporting,
   startExport,
@@ -127,7 +135,7 @@ export function ReelExportCard({
           </h2>
           {onBackToEdit ? (
             <button type="button" className={styles.textBtn} onClick={onBackToEdit}>
-              Edit brief
+              Edit
             </button>
           ) : null}
         </header>
@@ -189,7 +197,16 @@ export function ReelExportCard({
   const cannotAffordExport =
     exportCostLabel.kind === "reels" &&
     balanceKnown &&
-    reelBalance < reelsNeeded;
+    !canAffordReelExport(reelBalance, reelsNeeded, billingAdmin);
+  const reelPackPrice =
+    STATIC_BILLING_CATALOG.packs.find((p) => p.sku === BILLING_SKU_REEL_PACK)
+      ?.priceLabel ?? "$5";
+  const needsReelsPurchaseCta =
+    cannotAffordExport &&
+    !billingAdmin &&
+    Boolean(houseProject) &&
+    !exportReady &&
+    !exportInsufficientCredits;
   const durationForCap = exportDurationSecondsFromRecipe(recipe.durationSec);
   const overExportCap = durationForCap > EXPORT_MAX_SECONDS;
   const showExportShortfall =
@@ -207,8 +224,14 @@ export function ReelExportCard({
           </h2>
           <div className={styles.toolbarActions}>
             {onBackToEdit ? (
-              <button type="button" className={styles.textBtn} onClick={onBackToEdit}>
-                Edit brief
+              <button
+                type="button"
+                className={styles.textBtn}
+                onClick={() =>
+                  handleEditClick(Boolean(houseProject), setReviewOpen, onBackToEdit)
+                }
+              >
+                Edit
               </button>
             ) : null}
             {onRegenerate ? (
@@ -286,16 +309,6 @@ export function ReelExportCard({
                 : "Preview timed captions. Export renders your full reel with clips and audio."}
             </p>
 
-            {houseProject ? (
-              <button
-                type="button"
-                className={styles.reviewLink}
-                onClick={() => setReviewOpen(true)}
-              >
-                Tweak captions and cuts
-              </button>
-            ) : null}
-
             {exportBlocked ? (
               <p className={styles.errorBanner} role="alert">
                 {reelAnalyzeBlockedMessage ??
@@ -308,33 +321,45 @@ export function ReelExportCard({
             ) : null}
 
             <div className={styles.actions}>
-              <button
-                type="button"
-                className={styles.exportBtn}
-                disabled={
-                  exporting ||
-                  analyzingReel ||
-                  !recipe.houseProject ||
-                  exportBlocked ||
-                  cannotAffordExport ||
-                  overExportCap
-                }
-                onClick={() =>
-                  void startExport(recipe, { exportTier: DEFAULT_EXPORT_TIER })
-                }
-                aria-busy={exporting}
-                aria-describedby="reel-export-cost"
-              >
-                {exporting
-                  ? "Exporting…"
-                  : formatExportMp4ButtonLabel(exportCostLabel)}
-              </button>
+              {needsReelsPurchaseCta ? (
+                <Link
+                  className={styles.exportBtn}
+                  to={BILLING_SETTINGS_PATH}
+                  aria-describedby="reel-export-cost"
+                >
+                  Get reels to export · {reelPackPrice}
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  className={styles.exportBtn}
+                  disabled={
+                    exporting ||
+                    analyzingReel ||
+                    !recipe.houseProject ||
+                    exportBlocked ||
+                    cannotAffordExport ||
+                    overExportCap
+                  }
+                  onClick={() =>
+                    void startExport(recipe, { exportTier: DEFAULT_EXPORT_TIER })
+                  }
+                  aria-busy={exporting}
+                  aria-describedby="reel-export-cost"
+                >
+                  {exporting
+                    ? "Exporting…"
+                    : formatExportMp4ButtonLabel(exportCostLabel)}
+                </button>
+              )}
               <span id="reel-export-cost" className={styles.costBadge}>
-                {exportCostLabel.kind === "reels"
-                  ? `${reelsNeeded} reel${reelsNeeded === 1 ? "" : "s"}`
-                  : exportCostLabel.kind === "free_trial"
-                    ? "Watermarked"
-                    : "Included"}
+                {billingAdmin && cannotAffordExport && exportCostLabel.kind === "reels"
+                  ? "Owner export"
+                  : exportCostLabel.kind === "reels"
+                    ? `${reelsNeeded} reel${reelsNeeded === 1 ? "" : "s"}`
+                    : exportCostLabel.kind === "free_trial"
+                      ? "Watermarked"
+                      : "Included"}
               </span>
             </div>
 
@@ -345,13 +370,25 @@ export function ReelExportCard({
               </p>
             ) : null}
 
-            {showExportShortfall && balanceKnown ? (
+            {showExportShortfall &&
+            balanceKnown &&
+            !needsReelsPurchaseCta ? (
               <ReelExportInsufficientCredits
                 balanceReels={reelBalance ?? 0}
                 requiredReels={
                   exportInsufficientCredits?.required ?? reelsNeeded
                 }
                 error={exportInsufficientCredits}
+                previewReady={Boolean(houseProject)}
+              />
+            ) : null}
+
+            {needsReelsPurchaseCta ? (
+              <ReelExportInsufficientCredits
+                balanceReels={reelBalance ?? 0}
+                requiredReels={reelsNeeded}
+                previewReady
+                variant="ready"
               />
             ) : null}
 
@@ -383,6 +420,7 @@ export function ReelExportCard({
         <ReelReviewDrawer
           open={reviewOpen}
           onClose={() => setReviewOpen(false)}
+          onEditSources={onBackToEdit}
           project={houseProject}
           stubPipeline={reelStubPipeline}
           transcribe={reelTranscribe}
@@ -390,6 +428,18 @@ export function ReelExportCard({
       ) : null}
     </>
   );
+}
+
+function handleEditClick(
+  houseProject: boolean,
+  openReview: (open: boolean) => void,
+  onBackToEdit?: () => void,
+) {
+  if (houseProject) {
+    openReview(true);
+    return;
+  }
+  onBackToEdit?.();
 }
 
 /** Lightweight enter wrapper for motion without pulling a motion library. */

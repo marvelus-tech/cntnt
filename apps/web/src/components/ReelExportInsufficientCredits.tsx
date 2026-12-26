@@ -7,6 +7,8 @@ interface ReelExportInsufficientCreditsProps {
   balanceReels: number;
   requiredReels?: number;
   error?: InsufficientCreditsError | null;
+  previewReady?: boolean;
+  variant?: "default" | "ready";
 }
 
 function billingHref(buyUrl: string | undefined): string {
@@ -18,19 +20,31 @@ export function ReelExportInsufficientCredits({
   balanceReels,
   requiredReels = 1,
   error,
+  previewReady = false,
+  variant = "default",
 }: ReelExportInsufficientCreditsProps) {
   const href = billingHref(error?.buyUrl);
+  const isReady = variant === "ready" || (previewReady && !error);
+  const panelClass = isReady ? styles.panelReady : styles.panel;
 
-  const message =
-    error?.apiMessage ?? reelShortfallMessage(balanceReels, requiredReels);
+  const heading = isReady
+    ? "Your reel is ready"
+    : "Need more reels to export";
+
+  const message = isReady
+    ? "Add a reel to download your 1080p MP4. You stay on this page."
+    : (error?.apiMessage ??
+      reelShortfallMessage(balanceReels, requiredReels));
 
   return (
-    <div className={styles.panel} role="status" aria-live="polite">
-      <p className={styles.heading}>Need more reels to export</p>
+    <div className={panelClass} role="status" aria-live="polite">
+      <p className={styles.heading}>{heading}</p>
       <p className={styles.message}>{message}</p>
-      <Link className={styles.primaryCta} to={href}>
-        Reel packs on Billing
-      </Link>
+      {variant !== "ready" ? (
+        <Link className={styles.primaryCta} to={href}>
+          Reel packs on Billing
+        </Link>
+      ) : null}
     </div>
   );
 }
