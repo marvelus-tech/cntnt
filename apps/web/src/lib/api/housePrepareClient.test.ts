@@ -1,5 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { prepareHouseReelViaApi } from "./housePrepareClient";
+import {
+  prepareHouseReelViaApi,
+  sanitizeHousePrepareApiError,
+} from "./housePrepareClient";
+
+describe("sanitizeHousePrepareApiError", () => {
+  it("replaces raw Zod JSON with a short user message", () => {
+    const raw =
+      'invalid_type, expected number, received null on sources.voice.0.mediaProbe.width';
+    expect(sanitizeHousePrepareApiError(raw)).toMatch(/metadata|upload/i);
+    expect(sanitizeHousePrepareApiError(raw)).not.toContain("invalid_type");
+  });
+
+  it("passes through normal API errors", () => {
+    expect(sanitizeHousePrepareApiError("assets required (name + mime per upload)")).toBe(
+      "assets required (name + mime per upload)",
+    );
+  });
+});
 
 describe("prepareHouseReelViaApi HTTP errors", () => {
   it("maps HTML 504 bodies to a friendly timeout message", async () => {

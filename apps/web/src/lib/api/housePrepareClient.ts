@@ -40,6 +40,39 @@ export type PrepareError = Error & {
   analyzeBlocked?: boolean;
 };
 
+const MEDIA_PROBE_VALIDATION_USER_MESSAGE =
+  "We could not read media metadata from your upload. Try re-uploading your voice and clips, or use MP4/M4A when possible.";
+
+/** Hide raw Zod issue blobs from Studio while keeping them in API responses for logs. */
+export function sanitizeHousePrepareApiError(
+  apiError: string | undefined,
+): string | undefined {
+  const trimmed = apiError?.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.startsWith("[") && trimmed.includes("invalid_type")) {
+    console.warn("[studio] house prepare validation error", trimmed.slice(0, 500));
+    return MEDIA_PROBE_VALIDATION_USER_MESSAGE;
+  }
+  const lower = trimmed.toLowerCase();
+  if (
+    lower.includes("invalid_type") &&
+    lower.includes("received null") &&
+    lower.includes("mediaprobe")
+  ) {
+    console.warn("[studio] house prepare mediaProbe validation", trimmed.slice(0, 500));
+    return MEDIA_PROBE_VALIDATION_USER_MESSAGE;
+  }
+  if (
+    lower.includes("expected number") &&
+    lower.includes("received null") &&
+    (lower.includes("rotation") || lower.includes("width"))
+  ) {
+    console.warn("[studio] house prepare probe nulls", trimmed.slice(0, 500));
+    return MEDIA_PROBE_VALIDATION_USER_MESSAGE;
+  }
+  return trimmed;
+}
+
 function housePrepareFailureMessage(
   status: number,
   apiError: string | undefined,
@@ -49,7 +82,7 @@ function housePrepareFailureMessage(
   if (analyzeBlocked) {
     return apiError?.trim() || HOUSE_TRANSCRIBE_BLOCKED_MESSAGE;
   }
-  const trimmed = apiError?.trim();
+  const trimmed = sanitizeHousePrepareApiError(apiError);
   if (trimmed) return trimmed;
   if (status === 413) {
     return persistOnly

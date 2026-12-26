@@ -91,7 +91,12 @@ export {
   type ContactSheet,
   type ContactSheetTile,
   type DraftPreview,
+  mediaProbeSchema,
 } from "./houseReel.js";
+export {
+  coerceMediaProbeUnknown,
+  coerceModalMediaProbe,
+} from "./mediaProbeNormalize.js";
 export {
   HOUSE_EXPORT_FPS,
   HOUSE_PORTRAIT_HEIGHT,

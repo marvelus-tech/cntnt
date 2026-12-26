@@ -1,3 +1,5 @@
+import { coerceModalMediaProbe } from "@cntnt/edit-recipe";
+
 /**
  * Trigger Modal render worker when credentials are present.
  * Falls back to local-mock completion in dev/CI.
@@ -375,7 +377,7 @@ export async function probeMediaViaModal(
     if (body.status !== "ready" || !body.probe) {
       return { ok: false, error: body.error ?? "Modal probe failed" };
     }
-    return { ok: true, probe: body.probe };
+    return { ok: true, probe: coerceModalMediaProbe(body.probe) };
   } catch (e) {
     return {
       ok: false,

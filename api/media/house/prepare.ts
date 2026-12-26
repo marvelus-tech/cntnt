@@ -28,6 +28,7 @@ import {
 } from "../../_lib/modalClient.js";
 import type { MediaProbeResult } from "@cntnt/pipeline/reel/mediaIngest";
 import { voiceContainerNeedsDecode } from "@cntnt/pipeline/reel/audioExtract";
+import { formatHousePrepareError } from "../../_lib/housePrepareErrors.js";
 
 interface PrepareBody {
   assets?: HousePrepareAsset[];
@@ -279,7 +280,7 @@ export default async function handler(
       return;
     }
     res.status(400).json({
-      error: e instanceof Error ? e.message : "House prepare failed",
+      error: formatHousePrepareError(e),
     });
   }
 }

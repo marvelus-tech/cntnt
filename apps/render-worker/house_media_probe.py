@@ -108,7 +108,7 @@ def summarize_probe(logical_path: str, raw: dict[str, Any]) -> dict[str, Any]:
         codec = str(video["codec_name"])
     elif audio and audio.get("codec_name"):
         codec = str(audio["codec_name"])
-    return {
+    payload: dict[str, Any] = {
         "path": logical_path,
         "codec": codec,
         "width": video.get("width") if video else None,
@@ -126,6 +126,7 @@ def summarize_probe(logical_path: str, raw: dict[str, Any]) -> dict[str, Any]:
         "probeSource": "ffprobe",
         "ffprobe": slim,
     }
+    return {k: v for k, v in payload.items() if v is not None}
 
 
 def probe_file(logical_path: str, input_path: Path) -> dict[str, Any]:

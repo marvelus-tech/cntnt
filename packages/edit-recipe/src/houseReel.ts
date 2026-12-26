@@ -1,4 +1,17 @@
 import { z } from "zod";
+import { coerceMediaProbeUnknown } from "./mediaProbeNormalize.js";
+
+const mediaProbeOptionalNumber = z
+  .number()
+  .nullish()
+  .transform((v) => v ?? undefined);
+
+const mediaProbeOptionalInt = z
+  .number()
+  .int()
+  .nonnegative()
+  .nullish()
+  .transform((v) => v ?? undefined);
 
 /** Partial re-render segments (reference §12). */
 export const HOUSE_RENDER_SECTIONS = ["hook", "body", "end"] as const;
@@ -52,19 +65,25 @@ export const houseAudioAssemblySchema = z.object({
   notes: z.array(z.string()).max(8).optional(),
 });
 
-export const mediaProbeSchema = z.object({
-  codec: z.string(),
-  width: z.number().optional(),
-  height: z.number().optional(),
-  rotation: z.number().optional(),
-  fps: z.number().optional(),
-  durationSec: z.number().optional(),
-  audioSampleRate: z.number().optional(),
-  audioChannels: z.number().optional(),
-  audioStreamCount: z.number().int().nonnegative().optional(),
-  probeSource: z.enum(["ffprobe", "infer"]).optional(),
-  ffprobe: z.record(z.unknown()).optional(),
-});
+export const mediaProbeSchema = z.preprocess(
+  coerceMediaProbeUnknown,
+  z.object({
+    codec: z.string(),
+    width: mediaProbeOptionalNumber,
+    height: mediaProbeOptionalNumber,
+    rotation: mediaProbeOptionalNumber,
+    fps: mediaProbeOptionalNumber,
+    durationSec: mediaProbeOptionalNumber,
+    audioSampleRate: mediaProbeOptionalNumber,
+    audioChannels: mediaProbeOptionalNumber,
+    audioStreamCount: mediaProbeOptionalInt,
+    probeSource: z.enum(["ffprobe", "infer"]).nullish().transform((v) => v ?? undefined),
+    ffprobe: z
+      .record(z.unknown())
+      .nullish()
+      .transform((v) => v ?? undefined),
+  }),
+);
 
 export const voiceSourceSchema = z.object({
   id: z.string().min(1),
