@@ -19,7 +19,7 @@ export function isExportDownloadReady(job: MediaJob | null | undefined): boolean
   if (!job?.outputMp4Url) return false;
   if (job.status === "failed") return false;
   if (job.status === "queued" || job.status === "rendering") return false;
-  if (job.downloadReady === false) return false;
+  if (job.downloadReady !== true) return false;
   return true;
 }
 
@@ -57,5 +57,6 @@ export function mergeMediaJobs(
     ...prev,
     ...incoming,
     outputMp4Url: incoming.outputMp4Url ?? prev.outputMp4Url,
+    downloadReady: incoming.downloadReady ?? prev.downloadReady,
   };
 }

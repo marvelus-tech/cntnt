@@ -20,6 +20,7 @@ describe("media job download", () => {
         recipe: { schemaVersion: "1.0.0", durationSec: 1 },
         outputMp4Url:
           "https://abc.public.blob.vercel-storage.com/media-outputs/mj_1.mp4",
+        downloadReady: true,
       }),
       true,
     );

@@ -1,3 +1,9 @@
+import type { EditRecipe } from "@cntnt/edit-recipe";
+import {
+  mainVoiceProbeDurationSec,
+  resolveHouseRecipeDurationSec,
+} from "@cntnt/pipeline";
+
 /**
  * Keep pricing bands in sync with `api/_lib/reels.ts` and `api/_lib/credits.ts`.
  */
@@ -33,8 +39,27 @@ export function reelsRequiredForDuration(durationSec: number): number {
   return 2;
 }
 
-export function exportDurationSecondsFromRecipe(durationSec?: number): number {
-  if (typeof durationSec === "number" && durationSec > 0) return durationSec;
+export function exportDurationSecondsFromRecipe(
+  recipeOrDurationSec?: EditRecipe | number,
+): number {
+  if (typeof recipeOrDurationSec === "number") {
+    if (recipeOrDurationSec > 0) return recipeOrDurationSec;
+    return EXPORT_MAX_SECONDS;
+  }
+  const recipe = recipeOrDurationSec;
+  const house = recipe?.houseProject;
+  if (house?.phrases?.length) {
+    return resolveHouseRecipeDurationSec(
+      house.phrases,
+      mainVoiceProbeDurationSec(house),
+      EXPORT_MAX_SECONDS,
+    );
+  }
+  if (typeof recipe?.durationSec === "number" && recipe.durationSec > 0) {
+    return recipe.durationSec;
+  }
+  const preview = house?.draftPreview?.durationSec;
+  if (typeof preview === "number" && preview > 0) return preview;
   return EXPORT_MAX_SECONDS;
 }
 

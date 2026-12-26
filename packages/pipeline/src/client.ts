@@ -38,6 +38,11 @@ export {
   type HouseProjectPersistResult,
 } from "./reel/houseProjectPatch.js";
 export { mergeHouseProjectIntoRecipe } from "./reel/mergeHouseRecipe.js";
+export {
+  mainVoiceProbeDurationSec,
+  resolveHouseRecipeDurationSec,
+} from "./reel/houseExportDuration.js";
+export { END_HOLD_SEC, outputTimelineDurationSec } from "./reel/buildCaptionPlan.js";
 export type { CutListRow } from "./reel/cutList.js";
 export {
   buildStubPipelineNotice,

@@ -113,6 +113,18 @@ export default async function handler(
     );
   }
 
+  const resolvedDurationSec = exportDurationSeconds(recipeForRender);
+  if (
+    recipeForRender.houseProject?.phrases?.length &&
+    recipeForRender.durationSec !== resolvedDurationSec
+  ) {
+    recipeForRender = {
+      ...recipeForRender,
+      durationSec: resolvedDurationSec,
+    };
+    await updateMediaJob(id, { recipe: recipeForRender }, process.env);
+  }
+
   const durationSec = exportDurationSeconds(recipeForRender);
   if (durationSec > EXPORT_MAX_SECONDS) {
     res.status(400).json({

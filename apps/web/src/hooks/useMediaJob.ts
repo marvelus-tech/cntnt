@@ -6,7 +6,7 @@ import type {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
-  EXPORT_MAX_SECONDS,
+  exportDurationSecondsFromRecipe,
   reelsRequiredForDuration,
 } from "../lib/creditsConfig";
 import {
@@ -162,7 +162,7 @@ export function useMediaJob() {
               stopPoll();
               return;
             }
-            if (data.job.status === "succeeded") {
+            if (isExportDownloadReady(data.job)) {
               stopPoll();
             }
           } catch {
@@ -311,7 +311,7 @@ export function useMediaJob() {
           "master";
         const recipeForJob = parseRecipeForExport(recipe, exportTier);
         const fallbackReels = reelsRequiredForDuration(
-          recipeForJob.durationSec ?? EXPORT_MAX_SECONDS,
+          exportDurationSecondsFromRecipe(recipeForJob),
         );
         const createRes = await fetch("/api/media/jobs", {
           method: "POST",

@@ -188,8 +188,9 @@ export function ReelExportCard({
 
   const exportReady = isExportDownloadReady(job);
   const poster = exportReadyPosterStyle();
+  const exportDurationSec = exportDurationSecondsFromRecipe(recipe);
   const exportCostLabel = exportButtonCostLabel({
-    durationSec: recipe.durationSec,
+    durationSec: exportDurationSec,
     freeWatermarkedTrialAvailable,
   });
   const reelsNeeded =
@@ -208,7 +209,7 @@ export function ReelExportCard({
     Boolean(houseProject) &&
     !exportReady &&
     !exportInsufficientCredits;
-  const durationForCap = exportDurationSecondsFromRecipe(recipe.durationSec);
+  const durationForCap = exportDurationSec;
   const overExportCap = durationForCap > EXPORT_MAX_SECONDS;
   const showExportShortfall =
     Boolean(exportInsufficientCredits) || cannotAffordExport;
@@ -223,29 +224,31 @@ export function ReelExportCard({
           <h2 id="reel-heading" className={styles.toolbarTitle}>
             Export
           </h2>
-          <div className={styles.toolbarActions}>
-            {onBackToEdit ? (
-              <button
-                type="button"
-                className={styles.textBtn}
-                onClick={() =>
-                  handleEditClick(Boolean(houseProject), setReviewOpen, onBackToEdit)
-                }
-              >
-                Edit
-              </button>
-            ) : null}
-            {onRegenerate ? (
-              <button
-                type="button"
-                className={styles.textBtn}
-                onClick={() => void onRegenerate()}
-                disabled={!canRegenerate || regenerating}
-              >
-                {regenerating ? "Refreshing…" : "Refresh captions"}
-              </button>
-            ) : null}
-          </div>
+          {!exportReady ? (
+            <div className={styles.toolbarActions}>
+              {onBackToEdit ? (
+                <button
+                  type="button"
+                  className={styles.textBtn}
+                  onClick={() =>
+                    handleEditClick(Boolean(houseProject), setReviewOpen, onBackToEdit)
+                  }
+                >
+                  Edit
+                </button>
+              ) : null}
+              {onRegenerate ? (
+                <button
+                  type="button"
+                  className={styles.textBtn}
+                  onClick={() => void onRegenerate()}
+                  disabled={!canRegenerate || regenerating}
+                >
+                  {regenerating ? "Refreshing…" : "Refresh captions"}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
         </header>
 
         {exportReady ? (
@@ -469,12 +472,12 @@ function showExportCostBadge(
   billingAdmin: boolean,
   cannotAffordExport: boolean,
 ): boolean {
+  if (exportCostLabel.kind === "reels") return false;
   if (exportCostLabel.kind === "free_trial" || exportCostLabel.kind === "repeat") {
     return true;
   }
   if (billingAdmin && cannotAffordExport) return true;
-  if (exportCostLabel.kind === "reels" && reelsNeeded === 1) return false;
-  return exportCostLabel.kind === "reels";
+  return false;
 }
 
 function handleEditClick(

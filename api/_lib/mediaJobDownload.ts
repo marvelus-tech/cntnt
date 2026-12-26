@@ -14,7 +14,7 @@ export function isJobDownloadable(
   if (!job?.outputMp4Url) return false;
   if (job.status === "failed") return false;
   if (job.status === "queued" || job.status === "rendering") return false;
-  if (job.downloadReady === false) return false;
+  if (job.downloadReady !== true) return false;
   return isTrustedStudioBlobUrl(job.outputMp4Url);
 }
 

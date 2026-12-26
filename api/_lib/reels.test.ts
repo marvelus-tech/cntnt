@@ -47,6 +47,54 @@ describe("wallet and credits mapping", () => {
   });
 });
 
+describe("exportDurationSeconds", () => {
+  it("uses house phrase clock over stale recipe.durationSec cap", () => {
+    const recipe = {
+      ...baseRecipe,
+      durationSec: 60,
+      houseProject: {
+        schemaVersion: "1.0.0",
+        brand: {
+          name: "R",
+          handle: "@r",
+          textColor: "#fff",
+          accent: "#0f0",
+          ink: "#000",
+        },
+        sources: { voice: [], clips: [], stills: [] },
+        phrases: [
+          {
+            id: "p1",
+            src: "main",
+            s: 0,
+            e: 3,
+            gapAfter: 0.1,
+            text: "a",
+            kind: "hook",
+            approved: true,
+          },
+          {
+            id: "p2",
+            src: "main",
+            s: 3.1,
+            e: 6,
+            gapAfter: 0.1,
+            text: "b",
+            kind: "line",
+            approved: true,
+          },
+        ],
+        shots: [],
+        captions: [],
+        cutListApproved: false,
+      },
+    } as EditRecipe;
+    const d = exportDurationSeconds(recipe);
+    assert.ok(d < 20);
+    assert.equal(reelsRequiredForDuration(d), 1);
+  });
+});
+
 describe("freeWatermarkedTrialEligible", () => {
   it("allows only full exports up to 30s", () => {
     assert.equal(freeWatermarkedTrialEligible(baseRecipe), true);

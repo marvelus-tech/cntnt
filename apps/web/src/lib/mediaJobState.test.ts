@@ -10,7 +10,20 @@ function job(partial: Partial<MediaJob> & Pick<MediaJob, "id" | "status">): Medi
 }
 
 describe("isExportDownloadReady", () => {
-  it("is true for succeeded jobs with output URL", () => {
+  it("is true for succeeded jobs when downloadReady is set", () => {
+    expect(
+      isExportDownloadReady(
+        job({
+          id: "mj_1",
+          status: "succeeded",
+          outputMp4Url: "https://blob/out.mp4",
+          downloadReady: true,
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  it("is false without downloadReady even when output URL exists", () => {
     expect(
       isExportDownloadReady(
         job({
@@ -19,19 +32,7 @@ describe("isExportDownloadReady", () => {
           outputMp4Url: "https://blob/out.mp4",
         }),
       ),
-    ).toBe(true);
-  });
-
-  it("is true for draft jobs that already have an output URL", () => {
-    expect(
-      isExportDownloadReady(
-        job({
-          id: "mj_1",
-          status: "draft",
-          outputMp4Url: "https://blob/out.mp4",
-        }),
-      ),
-    ).toBe(true);
+    ).toBe(false);
   });
 
   it("is false while render is in flight", () => {
@@ -62,6 +63,7 @@ describe("mergeMediaJobs", () => {
       id: "mj_1",
       status: "succeeded",
       outputMp4Url: "https://blob/out.mp4",
+      downloadReady: true,
     });
     const incoming = job({
       id: "mj_1",
@@ -77,6 +79,7 @@ describe("mergeMediaJobs", () => {
       id: "mj_1",
       status: "succeeded",
       outputMp4Url: "https://blob/out.mp4",
+      downloadReady: true,
     });
     const incoming = job({
       id: "mj_1",
