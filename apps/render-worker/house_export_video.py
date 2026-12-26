@@ -1,9 +1,12 @@
 """Per-shot ffmpeg decode + concat for house export."""
 from __future__ import annotations
 
+import logging
 import subprocess
 from pathlib import Path
 from typing import Any
+
+log = logging.getLogger(__name__)
 
 from house_media_probe import run_ffprobe_json
 from visual_look import COLOR_GRADE_FILTERS
@@ -159,23 +162,25 @@ def render_shot_segment(
     speed = 1.0
     source_t = dur
 
+    shot_idx = shot.get("_shot_idx")
     if stype == "hook" and hook:
         if not isinstance(body_grade, str):
             hook_grade = hook.get("grade")
             if isinstance(hook_grade, dict):
                 grade = hook_grade
         ss = float(hook.get("in", 0))
-        src_span = float(hook.get("out", ss + 1)) - ss
+        src_span = max(0.05, float(hook.get("out", ss + 1)) - ss)
         if hook.get("speed"):
-            speed = float(hook["speed"])
+            speed = max(1.0, float(hook["speed"]))
             source_t = dur * speed
         else:
-            source_t = src_span
-            speed = source_t / dur if dur > 0 else 1.0
+            # Never slow-mo-stretch a short hook in/out span to fill a long shot slot.
+            speed = 1.0
+            source_t = min(dur, src_span)
         input_path = _clip_path(clip_id, hook.get("clip"), local_clips)
     elif stype == "sr":
         speed = float(shot.get("speed", 1))
-        source_t = dur * speed
+        source_t = dur * abs(speed) if speed != 0 else dur
         input_path = _clip_path(clip_id, None, local_clips)
     else:
         speed = 1.0
@@ -208,6 +213,19 @@ def render_shot_segment(
     vf = (
         f"{rot_prefix}{trim_chain}{speed_chain},{scale_crop_fps},"
         f"{grade_vf},{LIMITED_YUV420P_FILTER}"
+    )
+    log.info(
+        "house_shot_render shot_idx=%s type=%s clip=%s t0=%.3f t1=%.3f "
+        "ss_in=%.3f source_t=%.3f speed=%.3f vf=%s",
+        shot_idx,
+        stype,
+        clip_id or (hook.get("clip") if hook else None),
+        t0,
+        t1,
+        ss_in,
+        source_t,
+        speed,
+        vf[:240],
     )
     cmd: list[str] = [
         "ffmpeg",
@@ -283,7 +301,7 @@ def render_timeline_video(
             seg_paths.append(gap_path)
         seg_path = segments_dir / f"shot_{i}.mp4"
         render_shot_segment(
-            {**shot, "t0": t0, "t1": t1},
+            {**shot, "t0": t0, "t1": t1, "_shot_idx": i},
             hook if isinstance(hook, dict) else None,
             local_clips,
             body_grade,
@@ -430,7 +448,18 @@ def _fill_gap_segment(
     if not pool:
         _ink_slate(duration, out_path, crf, preset)
         return
-    pick = pool[int(timeline_cursor) % len(pool)]
+    usage: dict[str, float] = {}
+    for row in house.get("shots") or []:
+        if not isinstance(row, dict) or not row.get("clip"):
+            continue
+        cid = str(row["clip"])
+        st0 = float(row.get("t0", 0))
+        st1 = float(row.get("t1", st0))
+        usage[cid] = usage.get(cid, 0.0) + max(0.0, st1 - st0)
+    pick = min(
+        pool,
+        key=lambda row: usage.get(str(row.get("id")), 0.0),
+    )
     clip_id = str(pick.get("id"))
     ss = (timeline_cursor * 0.7) % 2.5
     try:

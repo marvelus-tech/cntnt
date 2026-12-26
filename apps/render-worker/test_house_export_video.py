@@ -148,6 +148,62 @@ class HouseExportVideoSmoke(unittest.TestCase):
         }
         return len(unique) / float(samples)
 
+    def test_render_hook_long_slot_keeps_speed_one(self) -> None:
+        work = Path("/tmp/house_export_hook_speed")
+        work.mkdir(parents=True, exist_ok=True)
+        src = work / "src_hook.mp4"
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc=size=720x1280:rate=60:duration=6",
+                "-c:v",
+                "libx264",
+                "-pix_fmt",
+                "yuv420p",
+                str(src),
+            ],
+            check=True,
+            capture_output=True,
+        )
+        out = work / "hook_long.mp4"
+        with unittest.mock.patch(
+            "house_export_video.subprocess.run",
+            wraps=subprocess.run,
+        ) as run_mock:
+            render_shot_segment(
+                {"t0": 0, "t1": 10.53, "type": "hook", "clip": "C1"},
+                {"in": 0.25, "out": 5.15, "clip": "src_hook.mp4"},
+                {"C1": src},
+                "natural",
+                out,
+                crf=28,
+                preset="ultrafast",
+            )
+        cmd = list(run_mock.call_args.args[0])
+        vf_str = cmd[cmd.index("-vf") + 1]
+        self.assertNotIn("setpts=PTS/0.", vf_str)
+        self.assertNotRegex(vf_str, r"setpts=PTS/0\.[0-9]")
+
+        render_shot_segment(
+            {"t0": 0, "t1": 2.0, "type": "hook", "clip": "C1"},
+            {"in": 0.25, "out": 5.15, "clip": "src_hook.mp4"},
+            {"C1": src},
+            "natural",
+            out,
+            crf=28,
+            preset="ultrafast",
+        )
+        ratio = self._distinct_frame_ratio(out, samples=24)
+        self.assertGreaterEqual(
+            ratio,
+            0.65,
+            f"hook should stay ~30fps cadence, distinct ratio={ratio:.2f}",
+        )
+
     def test_render_shot_segment_60fps_hevc_low_duplicate_frames(self) -> None:
         work = Path("/tmp/house_export_60fps_hevc")
         work.mkdir(parents=True, exist_ok=True)
