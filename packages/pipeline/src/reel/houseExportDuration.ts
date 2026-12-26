@@ -8,7 +8,9 @@ export function mainVoiceProbeDurationSec(
   const main =
     house.sources.voice.find((v) => v.id === "main") ??
     house.sources.voice[0];
-  const d = main?.mediaProbe?.durationSec;
+  const probe = main?.mediaProbe;
+  if (!probe || probe.probeSource === "infer") return undefined;
+  const d = probe.durationSec;
   if (typeof d !== "number" || !Number.isFinite(d) || d <= 0) return undefined;
   return d;
 }

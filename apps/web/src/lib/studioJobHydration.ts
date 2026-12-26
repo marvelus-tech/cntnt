@@ -36,6 +36,12 @@ export function isExportJobRestoreActive(
   const id = jobId!.trim();
   if (!opts.job || opts.job.id !== id) return true;
   if (opts.hasRecipeInUi || isExportDownloadReady(opts.job)) return false;
+  if (
+    opts.job.status === "succeeded" &&
+    opts.job.outputMp4Url?.trim()
+  ) {
+    return false;
+  }
   return opts.job.status !== "failed";
 }
 

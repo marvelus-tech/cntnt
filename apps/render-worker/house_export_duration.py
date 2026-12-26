@@ -41,6 +41,8 @@ def main_voice_probe_duration_sec(house: dict[str, Any]) -> float | None:
     if not isinstance(main, dict):
         return None
     probe = main.get("mediaProbe") or {}
+    if probe.get("probeSource") == "infer":
+        return None
     d = probe.get("durationSec")
     try:
         val = float(d)

@@ -59,6 +59,21 @@ describe("studioJobHydration", () => {
     ).toBe(true);
   });
 
+  it("ends restore when succeeded job has output without downloadReady yet", () => {
+    expect(
+      isExportJobRestoreActive("mj_1", {
+        resumePending: false,
+        job: {
+          id: "mj_1",
+          status: "succeeded",
+          outputMp4Url: "https://blob/out.mp4",
+        },
+        loadError: null,
+        hasRecipeInUi: false,
+      }),
+    ).toBe(false);
+  });
+
   it("treats succeeded job with output as download-ready after reload", () => {
     expect(
       isExportDownloadReady({

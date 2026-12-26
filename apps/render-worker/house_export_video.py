@@ -5,6 +5,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from house_media_probe import run_ffprobe_json
 from visual_look import COLOR_GRADE_FILTERS
 
 WIDTH = 1080
@@ -89,6 +90,36 @@ def _video_grade_filter(grade: dict[str, Any] | str | None) -> str:
     return COLOR_GRADE_FILTERS["natural"]
 
 
+def _probe_duration_sec(path: Path) -> float | None:
+    try:
+        raw = run_ffprobe_json(path)
+        fmt = raw.get("format") or {}
+        d = fmt.get("duration")
+        if d is None:
+            return None
+        val = float(d)
+        return val if val > 0.05 else None
+    except (OSError, ValueError, TypeError, subprocess.CalledProcessError):
+        return None
+
+
+def _clamp_seek_and_span(
+    ss: float, source_t: float, input_path: Path
+) -> tuple[float, float]:
+    dur = _probe_duration_sec(input_path)
+    if dur is None:
+        return ss, source_t
+    ss = max(0.0, ss)
+    source_t = max(0.05, source_t)
+    # Bogus EOF seeks from failed probes: restart from head when near tail.
+    if ss >= dur - 0.05:
+        ss = 0.0
+    if ss + source_t > dur:
+        ss = max(0.0, dur - source_t)
+    source_t = min(source_t, max(0.05, dur - ss))
+    return ss, source_t
+
+
 def _clip_path(
     clip_id: str | None,
     file_hint: str | None,
@@ -158,16 +189,26 @@ def render_shot_segment(
     rot = _rotation_filter(
         _clip_rotation(clip_id, str(input_path.name), house_ctx)
     )
-    vf_prefix = f"{rot}{PORTRAIT_VF_PREFIX}" if rot else PORTRAIT_VF_PREFIX
     grade_vf = _video_grade_filter(grade)
-    vf = f"{vf_prefix},{grade_vf},{LIMITED_YUV420P_FILTER}"
-    if abs(speed - 1.0) > 1e-3:
-        vf = f"{vf_prefix},setpts=PTS/{speed},{grade_vf},{LIMITED_YUV420P_FILTER}"
 
-    ss_in = max(0.0, ss)
-    # iPhone HEVC: coarse seek before demux + fine trim after decode keeps motion smooth.
+    ss_in, source_t = _clamp_seek_and_span(max(0.0, ss), source_t, input_path)
+    # HEVC .mov: coarse demuxer seek + filter trim (not a second -ss) keeps 30fps cadence.
     coarse = max(0.0, ss_in - 0.45)
-    fine = ss_in - coarse
+    trim_start = ss_in - coarse
+    trim_end = trim_start + max(0.05, source_t)
+    trim_chain = f"trim=start={trim_start}:end={trim_end},setpts=PTS-STARTPTS"
+    scale_crop_fps = (
+        f"scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase:out_range=tv,"
+        f"crop={WIDTH}:{HEIGHT},fps={FPS}"
+    )
+    speed_chain = (
+        f",setpts=PTS/{speed}" if abs(speed - 1.0) > 1e-3 else ""
+    )
+    rot_prefix = rot if rot else ""
+    vf = (
+        f"{rot_prefix}{trim_chain}{speed_chain},{scale_crop_fps},"
+        f"{grade_vf},{LIMITED_YUV420P_FILTER}"
+    )
     cmd: list[str] = [
         "ffmpeg",
         "-y",
@@ -180,12 +221,9 @@ def render_shot_segment(
     ]
     if coarse > 1e-3:
         cmd += ["-ss", str(coarse)]
-    cmd += ["-i", str(input_path)]
-    if fine > 1e-3:
-        cmd += ["-ss", str(fine)]
     cmd += [
-        "-t",
-        str(max(0.05, source_t)),
+        "-i",
+        str(input_path),
         "-vf",
         vf,
         "-an",

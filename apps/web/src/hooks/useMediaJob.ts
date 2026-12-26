@@ -139,7 +139,8 @@ export function useMediaJob() {
       if (
         terminal ||
         isExportDownloadReady(next) ||
-        next.status === "failed"
+        next.status === "failed" ||
+        next.status === "succeeded"
       ) {
         setExporting(false);
       }
@@ -179,7 +180,9 @@ export function useMediaJob() {
       setJobResumePending(true);
       setError(null);
       try {
-        const res = await fetch(`/api/media/jobs/${id}`);
+        const res = await fetch(
+          `/api/media/jobs/${id}?consistent=1`,
+        );
         const data = (await res.json()) as {
           job?: MediaJobApiPayload;
           error?: string;
@@ -188,7 +191,10 @@ export function useMediaJob() {
           throw new Error(data.error ?? "Job not found");
         }
         applyJob(data.job, undefined, data.job.recipe);
-        if (isExportDownloadReady(data.job)) {
+        if (
+          isExportDownloadReady(data.job) ||
+          (data.job.status === "succeeded" && data.job.outputMp4Url)
+        ) {
           setExporting(false);
           return;
         }

@@ -44,7 +44,9 @@ import {
 } from "./quietStretches.js";
 import { attachHouseReviewArtifacts } from "./houseReviewArtifacts.js";
 import { mergeHouseProjectIntoRecipe } from "./mergeHouseRecipe.js";
+import { clampShotsToClipProbe } from "./clampShotsToClipProbe.js";
 import { buildOutputStoryboard, inferClipKindFromName } from "./storyboardTimeline.js";
+import { enrichVoiceMediaProbe } from "./voiceProbeDuration.js";
 import { computeEnergyRegionsAdaptive } from "./energyRegions.js";
 import {
   buildPhrasesFromEnergyTranscript,
@@ -646,11 +648,15 @@ export async function prepareHouseReel(
         }
       }
 
+      const voiceWavForProbe =
+        audioBytesByPath.get(wavTarget) ?? audioBytesByPath.get(path);
       voice.push({
         id: takeId,
         file: path,
         gainDb: takeId === "main" ? 8 : 10,
-        mediaProbe: mediaProbeForSource(probe),
+        mediaProbe: mediaProbeForSource(
+          enrichVoiceMediaProbe(probe, voiceWavForProbe),
+        ),
         quietStretches,
         quiet: quietStretches?.length
           ? pickStage1NoiseProfileWindow(
@@ -778,10 +784,14 @@ export async function prepareHouseReel(
   const trimResult = trimPhrasesToTargetReelDuration(phrases);
   const trimmedPhrases = trimResult.phrases;
 
-  const storyboard =
+  const rawStoryboard =
     clips.length > 0
       ? buildOutputStoryboard(trimmedPhrases, clips, stills)
       : { shots: [] as HouseReelProject["shots"] };
+  const storyboard = {
+    ...rawStoryboard,
+    shots: clampShotsToClipProbe(rawStoryboard.shots, clips),
+  };
 
   let styleFlavor = "soshl-house-default";
   let styleFlavorSource: HouseReelProject["styleFlavorSource"] = explicitBrand

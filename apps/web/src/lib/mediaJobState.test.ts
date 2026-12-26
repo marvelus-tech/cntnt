@@ -74,6 +74,22 @@ describe("mergeMediaJobs", () => {
     expect(merged.outputMp4Url).toBe("https://blob/out.mp4");
   });
 
+  it("preserves downloadReady when a later payload omits it", () => {
+    const prev = job({
+      id: "mj_1",
+      status: "succeeded",
+      outputMp4Url: "https://blob/out.mp4",
+      downloadReady: true,
+    });
+    const incoming = job({
+      id: "mj_1",
+      status: "succeeded",
+      outputMp4Url: "https://blob/out.mp4",
+    });
+    const merged = mergeMediaJobs(prev, incoming);
+    expect(merged.downloadReady).toBe(true);
+  });
+
   it("preserves outputMp4Url when a later payload omits it", () => {
     const prev = job({
       id: "mj_1",

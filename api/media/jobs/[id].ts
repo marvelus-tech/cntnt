@@ -17,7 +17,9 @@ export default async function handler(
     return;
   }
 
-  const job = await getMediaJob(id, process.env);
+  const consistent =
+    req.query.consistent === "1" || req.query.consistent === "true";
+  const job = await getMediaJob(id, process.env, { consistent });
   if (!job) {
     res.status(404).json({ error: "Job not found" });
     return;
