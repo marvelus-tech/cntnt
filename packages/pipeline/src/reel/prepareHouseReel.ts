@@ -1,4 +1,5 @@
 import {
+  coerceModalMediaProbe,
   houseBrandColors,
   houseGradeHints,
   houseWhooshCutTimes,
@@ -187,7 +188,10 @@ function classifyAsset(asset: HousePrepareAsset): "voice" | "clip" | "still" | "
 function mediaProbeForSource(probe: MediaProbeResult): Omit<MediaProbeResult, "path"> {
   const { path, ...rest } = probe;
   void path;
-  return rest;
+  return coerceModalMediaProbe(rest as Record<string, unknown>) as Omit<
+    MediaProbeResult,
+    "path"
+  >;
 }
 
 async function resolveAssetProbe(

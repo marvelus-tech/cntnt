@@ -51,6 +51,34 @@ class HouseMediaProbeTest(unittest.TestCase):
         summary = probe_file("broll/sample.mp4", sample)
         self.assertEqual(summary["probeSource"], "ffprobe")
         self.assertIsNotNone(summary.get("durationSec"))
+        self.assertNotIn("rotation", summary)
+
+    def test_audio_only_probe_omits_null_video_keys(self) -> None:
+        work = Path("/tmp/house_media_probe_audio_test")
+        work.mkdir(parents=True, exist_ok=True)
+        sample = work / "voice.mp3"
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=220:duration=0.25",
+                "-c:a",
+                "libmp3lame",
+                str(sample),
+            ],
+            check=True,
+            capture_output=True,
+        )
+        summary = probe_file("voice/voiceover-spoken.mp3", sample)
+        self.assertEqual(summary["codec"], "mp3")
+        self.assertNotIn("width", summary)
+        self.assertNotIn("height", summary)
+        self.assertNotIn("rotation", summary)
+        self.assertNotIn("fps", summary)
+        self.assertIsNotNone(summary.get("durationSec"))
 
 
 if __name__ == "__main__":
