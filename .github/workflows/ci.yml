@@ -25,7 +25,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y ffmpeg
           pip install scipy pyloudnorm numpy pillow
-          cd apps/render-worker && python3 -m unittest test_house_audio_dsp.py test_house_audio_assembly.py test_house_audio_master.py test_house_export_qa.py test_house_export_captions.py test_house_export_video.py test_house_ffmpeg.py test_house_rnnoise.py test_house_export_watermark.py
+          cd apps/render-worker && python3 -m unittest test_modal_local_python_sources.py test_house_audio_dsp.py test_house_audio_assembly.py test_house_audio_master.py test_house_export_qa.py test_house_export_captions.py test_house_export_video.py test_house_ffmpeg.py test_house_rnnoise.py test_house_export_watermark.py test_house_export_multiclip.py
 
       - name: Lint
         run: npm run lint
