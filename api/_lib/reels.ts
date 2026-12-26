@@ -1,5 +1,9 @@
 import { createHash } from "node:crypto";
 import type { EditRecipe } from "@cntnt/edit-recipe";
+import {
+  mainVoiceProbeDurationSec,
+  resolveHouseRecipeDurationSec,
+} from "@cntnt/pipeline";
 
 /** Legacy wallet credits per one reel export band (≤30s). */
 export const LEGACY_CREDITS_PER_REEL = 35;
@@ -25,10 +29,18 @@ export function creditsForReels(reels: number): number {
 }
 
 export function exportDurationSeconds(recipe: EditRecipe): number {
+  const house = recipe.houseProject;
+  if (house?.phrases?.length) {
+    return resolveHouseRecipeDurationSec(
+      house.phrases,
+      mainVoiceProbeDurationSec(house),
+      EXPORT_MAX_SECONDS,
+    );
+  }
   if (typeof recipe.durationSec === "number" && recipe.durationSec > 0) {
     return recipe.durationSec;
   }
-  const preview = recipe.houseProject?.draftPreview?.durationSec;
+  const preview = house?.draftPreview?.durationSec;
   if (typeof preview === "number" && preview > 0) return preview;
   return EXPORT_MAX_SECONDS;
 }

@@ -80,13 +80,47 @@ export async function createMediaJob(
   return writeJob(job, env);
 }
 
+const JOB_BLOB_READ_RETRIES = 6;
+const JOB_BLOB_READ_RETRY_MS = 180;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export async function getMediaJob(
   id: string,
   env: NodeJS.ProcessEnv = process.env,
+  options?: { consistent?: boolean },
 ): Promise<MediaJob | undefined> {
   if (hasBlobToken(env)) {
-    const fromBlob = await readJobFromBlob(id);
-    if (fromBlob) return fromBlob;
+    const attempts = options?.consistent ? JOB_BLOB_READ_RETRIES : 1;
+    let last: MediaJob | undefined;
+    for (let attempt = 0; attempt < attempts; attempt += 1) {
+      if (attempt > 0) {
+        await sleep(JOB_BLOB_READ_RETRY_MS * attempt);
+      }
+      const fromBlob = await readJobFromBlob(id);
+      if (fromBlob) {
+        last = fromBlob;
+        if (
+          !options?.consistent ||
+          (fromBlob.status === "succeeded" &&
+            fromBlob.downloadReady === true &&
+            fromBlob.outputMp4Url)
+        ) {
+          return fromBlob;
+        }
+        if (
+          fromBlob.status === "failed" ||
+          fromBlob.status === "draft" ||
+          fromBlob.status === "queued" ||
+          fromBlob.status === "rendering"
+        ) {
+          return fromBlob;
+        }
+      }
+    }
+    if (last) return last;
   }
   return memoryStore.get(id);
 }

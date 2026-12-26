@@ -8,6 +8,7 @@ from typing import Any
 from house_export_audio import build_master_audio
 from house_export_captions import pipe_overlay_video
 from house_export_media import materialize_clips
+from house_export_duration import resolve_duration_from_recipe
 from house_export_video import mux_av, render_timeline_video
 
 
@@ -17,7 +18,7 @@ def export_house_recipe(recipe: dict[str, Any], work: Path) -> tuple[Path, dict[
         raise ValueError("recipe.houseProject required for house export")
 
     token = os.environ.get("BLOB_READ_WRITE_TOKEN", "").strip() or None
-    duration = float(recipe.get("durationSec", 60))
+    duration = resolve_duration_from_recipe(recipe)
     tier = recipe.get("houseExportTier") or (house.get("exportProfile") or {}).get(
         "tier", "master"
     )

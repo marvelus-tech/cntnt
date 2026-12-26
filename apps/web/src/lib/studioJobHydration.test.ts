@@ -43,6 +43,7 @@ describe("studioJobHydration", () => {
           id: "mj_1",
           status: "succeeded",
           outputMp4Url: "https://blob/out.mp4",
+          downloadReady: true,
         },
         loadError: null,
         hasRecipeInUi: false,
@@ -64,6 +65,7 @@ describe("studioJobHydration", () => {
         id: "mj_08e0732a-9de",
         status: "succeeded",
         outputMp4Url: "https://blob.example/out.mp4",
+        downloadReady: true,
       }),
     ).toBe(true);
   });

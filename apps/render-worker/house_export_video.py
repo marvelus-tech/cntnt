@@ -164,15 +164,26 @@ def render_shot_segment(
     if abs(speed - 1.0) > 1e-3:
         vf = f"{vf_prefix},setpts=PTS/{speed},{grade_vf},{LIMITED_YUV420P_FILTER}"
 
-    cmd = [
+    ss_in = max(0.0, ss)
+    # iPhone HEVC: coarse seek before demux + fine trim after decode keeps motion smooth.
+    coarse = max(0.0, ss_in - 0.45)
+    fine = ss_in - coarse
+    cmd: list[str] = [
         "ffmpeg",
         "-y",
         "-fflags",
-        "+genpts",
-        "-i",
-        str(input_path),
-        "-ss",
-        str(max(0.0, ss)),
+        "+genpts+discardcorrupt",
+        "-probesize",
+        "32M",
+        "-analyzeduration",
+        "32M",
+    ]
+    if coarse > 1e-3:
+        cmd += ["-ss", str(coarse)]
+    cmd += ["-i", str(input_path)]
+    if fine > 1e-3:
+        cmd += ["-ss", str(fine)]
+    cmd += [
         "-t",
         str(max(0.05, source_t)),
         "-vf",

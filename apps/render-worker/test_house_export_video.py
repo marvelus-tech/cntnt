@@ -71,7 +71,7 @@ class HouseExportVideoSmoke(unittest.TestCase):
         self.assertEqual(stream["height"], 1920)
         self.assertEqual(stream["codec_name"], "h264")
 
-    def test_render_shot_segment_seeks_after_input(self) -> None:
+    def test_render_shot_segment_uses_hybrid_seek_for_trim(self) -> None:
         work = Path("/tmp/house_export_seek_order")
         work.mkdir(parents=True, exist_ok=True)
         src = work / "src_seek.mp4"
@@ -98,7 +98,7 @@ class HouseExportVideoSmoke(unittest.TestCase):
             wraps=subprocess.run,
         ) as run_mock:
             render_shot_segment(
-                {"t0": 0, "t1": 1, "type": "vid", "clip": "C1", "ss": 0.25},
+                {"t0": 0, "t1": 1, "type": "vid", "clip": "C1", "ss": 1.0},
                 None,
                 {"C1": src},
                 "natural",
@@ -108,8 +108,10 @@ class HouseExportVideoSmoke(unittest.TestCase):
             )
         cmd = list(run_mock.call_args.args[0])
         i_idx = cmd.index("-i")
-        ss_idx = cmd.index("-ss")
-        self.assertGreater(ss_idx, i_idx)
+        ss_indices = [i for i, tok in enumerate(cmd) if tok == "-ss"]
+        self.assertGreaterEqual(len(ss_indices), 1)
+        self.assertTrue(any(idx < i_idx for idx in ss_indices))
+        self.assertTrue(any(idx > i_idx for idx in ss_indices))
 
     def test_render_shot_segment_normalizes_yuvj420p_to_limited_yuv420p(self) -> None:
         work = Path("/tmp/house_export_yuvj_smoke")

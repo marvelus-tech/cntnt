@@ -32,6 +32,19 @@ def recipe_source_urls(recipe: dict[str, Any]) -> dict[str, str]:
         if isinstance(u, str) and u.startswith("https://"):
             urls["__primaryVideo__"] = u
     house = recipe.get("houseProject") or {}
+    for row in (house.get("sources") or {}).get("clips") or []:
+        if not isinstance(row, dict):
+            continue
+        cid = str(row.get("id") or "")
+        fpath = str(row.get("file") or "")
+        if cid and fpath and fpath in urls:
+            urls[cid] = urls[fpath]
+        elif cid and fpath:
+            base = fpath.split("/")[-1]
+            for key, url in list(urls.items()):
+                if key.endswith(base) and base:
+                    urls[cid] = url
+                    break
     for row in (house.get("sources") or {}).get("voice") or []:
         if not isinstance(row, dict):
             continue

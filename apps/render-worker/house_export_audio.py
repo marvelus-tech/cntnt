@@ -111,7 +111,9 @@ def build_master_audio(
 ) -> tuple[Path, dict[str, Any]]:
     house = recipe.get("houseProject") or {}
     phrases = house.get("phrases") or []
-    duration = float(recipe.get("durationSec", 60))
+    from house_export_duration import resolve_duration_from_recipe
+
+    duration = resolve_duration_from_recipe(recipe)
     urls = recipe_source_urls(recipe)
     takes_in: list[dict[str, Any]] = []
     for row in (house.get("sources") or {}).get("voice") or []:

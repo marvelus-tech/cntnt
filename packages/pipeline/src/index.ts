@@ -107,6 +107,10 @@ export {
 } from "./reel/buildDraftPreview.js";
 export { attachHouseReviewArtifacts } from "./reel/houseReviewArtifacts.js";
 export {
+  mainVoiceProbeDurationSec,
+  resolveHouseRecipeDurationSec,
+} from "./reel/houseExportDuration.js";
+export {
   buildPhrasesFromEnergyTranscript,
   buildPhrasesFromTranscript,
   cleanTranscriptWords,

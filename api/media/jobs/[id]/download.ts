@@ -23,7 +23,7 @@ export default async function handler(
     return;
   }
 
-  const job = await getMediaJob(id, process.env);
+  const job = await getMediaJob(id, process.env, { consistent: true });
   if (!isJobDownloadable(job)) {
     res.status(404).json({ error: "Export not ready" });
     return;
