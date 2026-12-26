@@ -6,6 +6,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from ffprobe_entries import FFPROBE_FORMAT_SHOW_ENTRIES, FFPROBE_STREAM_SHOW_ENTRIES
+
 
 def run_ffprobe_json(input_path: Path) -> dict[str, Any]:
     cmd = [
@@ -13,10 +15,9 @@ def run_ffprobe_json(input_path: Path) -> dict[str, Any]:
         "-v",
         "error",
         "-show_entries",
-        "stream=index,codec_type,codec_name,width,height,r_frame_rate,avg_frame_rate,"
-        "sample_rate,channels,rotation:side_data:rotation",
+        FFPROBE_STREAM_SHOW_ENTRIES,
         "-show_entries",
-        "format=duration,format_name,size,bit_rate",
+        FFPROBE_FORMAT_SHOW_ENTRIES,
         "-show_streams",
         "-show_format",
         "-of",

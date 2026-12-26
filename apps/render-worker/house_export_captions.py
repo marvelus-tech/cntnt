@@ -13,7 +13,11 @@ from typing import Any
 
 from PIL import Image, ImageDraw, ImageFont
 
-from house_export_video import H264_LIMITED_RANGE_ARGS, LIMITED_YUV420P_FILTER
+from house_export_video import (
+    H264_LIMITED_RANGE_ARGS,
+    LIMITED_YUV420P_FILTER,
+    _probe_duration_sec,
+)
 from visual_look import (
     ACCENT_RGB,
     INDIE_STROKE_RGBA,
@@ -372,7 +376,11 @@ def pipe_overlay_video(
     visual: dict[str, Any] | None = None,
 ) -> None:
     """Decode base, composite RGBA caption frames, re-encode H.264."""
-    n_frames = max(1, int(math.ceil(duration_sec * FPS)))
+    base_duration = _probe_duration_sec(base_mp4)
+    effective_sec = duration_sec
+    if base_duration is not None and base_duration > 0.05:
+        effective_sec = min(duration_sec, base_duration)
+    n_frames = max(1, int(math.ceil(effective_sec * FPS)))
     stderr_f = tempfile.TemporaryFile(mode="w+b")
     try:
         enc = subprocess.Popen(
@@ -411,7 +419,7 @@ def pipe_overlay_video(
                 "-movflags",
                 "+faststart",
                 "-t",
-                str(max(0.05, duration_sec)),
+                str(max(0.05, effective_sec)),
                 str(out_mp4),
             ],
             stdin=subprocess.PIPE,

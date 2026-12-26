@@ -71,7 +71,7 @@ class HouseExportVideoSmoke(unittest.TestCase):
         self.assertEqual(stream["height"], 1920)
         self.assertEqual(stream["codec_name"], "h264")
 
-    def test_render_shot_segment_uses_hybrid_seek_for_trim(self) -> None:
+    def test_render_shot_segment_uses_trim_filter_not_second_ss(self) -> None:
         work = Path("/tmp/house_export_seek_order")
         work.mkdir(parents=True, exist_ok=True)
         src = work / "src_seek.mp4"
@@ -108,10 +108,134 @@ class HouseExportVideoSmoke(unittest.TestCase):
             )
         cmd = list(run_mock.call_args.args[0])
         i_idx = cmd.index("-i")
+        vf_idx = cmd.index("-vf")
+        vf = cmd[vf_idx + 1]
         ss_indices = [i for i, tok in enumerate(cmd) if tok == "-ss"]
         self.assertGreaterEqual(len(ss_indices), 1)
-        self.assertTrue(any(idx < i_idx for idx in ss_indices))
-        self.assertTrue(any(idx > i_idx for idx in ss_indices))
+        self.assertTrue(all(idx < i_idx for idx in ss_indices))
+        self.assertIn("trim=start=", vf)
+
+    def _distinct_frame_ratio(self, path: Path, samples: int = 20) -> float:
+        proc = subprocess.run(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-i",
+                str(path),
+                "-vf",
+                f"fps={samples},scale=64:64,format=gray",
+                "-frames:v",
+                str(samples),
+                "-f",
+                "rawvideo",
+                "-pix_fmt",
+                "gray",
+                "-",
+            ],
+            capture_output=True,
+            check=True,
+        )
+        data = proc.stdout
+        if not data:
+            return 0.0
+        frame_size = len(data) // samples
+        if frame_size <= 0:
+            return 0.0
+        unique = {
+            data[i : i + frame_size]
+            for i in range(0, frame_size * samples, frame_size)
+        }
+        return len(unique) / float(samples)
+
+    def test_render_shot_segment_60fps_hevc_low_duplicate_frames(self) -> None:
+        work = Path("/tmp/house_export_60fps_hevc")
+        work.mkdir(parents=True, exist_ok=True)
+        src = work / "src_60fps.mp4"
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc=size=720x1280:rate=60:duration=2",
+                "-c:v",
+                "libx264",
+                "-pix_fmt",
+                "yuv420p",
+                str(src),
+            ],
+            check=True,
+            capture_output=True,
+        )
+        out = work / "shot_60fps.mp4"
+
+        render_shot_segment(
+            {"t0": 0, "t1": 1, "type": "vid", "clip": "C1", "ss": 0.2},
+            None,
+            {"C1": src},
+            "natural",
+            out,
+            crf=28,
+            preset="ultrafast",
+        )
+        ratio = self._distinct_frame_ratio(out)
+        self.assertGreaterEqual(
+            ratio,
+            0.7,
+            f"expected smooth 30fps cadence, distinct frame ratio={ratio:.2f}",
+        )
+
+    def test_render_shot_segment_clamps_past_eof(self) -> None:
+        work = Path("/tmp/house_export_clamp_eof")
+        work.mkdir(parents=True, exist_ok=True)
+        src = work / "short.mp4"
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc=size=480x640:rate=30:duration=0.4",
+                "-c:v",
+                "libx264",
+                "-pix_fmt",
+                "yuv420p",
+                str(src),
+            ],
+            check=True,
+            capture_output=True,
+        )
+        out = work / "shot_clamped.mp4"
+        render_shot_segment(
+            {"t0": 0, "t1": 0.35, "type": "vid", "clip": "C1", "ss": 5.0},
+            None,
+            {"C1": src},
+            "natural",
+            out,
+            crf=28,
+            preset="ultrafast",
+        )
+        probe = subprocess.run(
+            [
+                "ffprobe",
+                "-v",
+                "error",
+                "-show_entries",
+                "format=duration",
+                "-of",
+                "default=nokey=1:noprint_wrappers=1",
+                str(out),
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        duration = float(probe.stdout.strip())
+        self.assertGreaterEqual(duration, 0.08)
+        self.assertLessEqual(duration, 0.45)
 
     def test_render_shot_segment_normalizes_yuvj420p_to_limited_yuv420p(self) -> None:
         work = Path("/tmp/house_export_yuvj_smoke")

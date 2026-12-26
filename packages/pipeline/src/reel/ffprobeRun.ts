@@ -6,6 +6,29 @@ import type { MediaProbeResult } from "./mediaIngest.js";
 import { parseFfprobeJson } from "./ffprobeParse.js";
 import { probeMediaMetadata } from "./mediaIngest.js";
 
+/** Stream keys for -show_entries (rotation is read from full -show_streams JSON). */
+export const FFPROBE_STREAM_SHOW_ENTRIES =
+  "stream=index,codec_type,codec_name,width,height,r_frame_rate,avg_frame_rate,sample_rate,channels";
+
+export const FFPROBE_FORMAT_SHOW_ENTRIES =
+  "format=duration,format_name,size,bit_rate";
+
+export function buildFfprobeJsonArgs(inputPath: string): string[] {
+  return [
+    "-v",
+    "error",
+    "-show_entries",
+    FFPROBE_STREAM_SHOW_ENTRIES,
+    "-show_entries",
+    FFPROBE_FORMAT_SHOW_ENTRIES,
+    "-show_streams",
+    "-show_format",
+    "-of",
+    "json",
+    inputPath,
+  ];
+}
+
 export async function commandExists(cmd: string): Promise<boolean> {
   return new Promise((resolve) => {
     const child = spawn(cmd, ["-version"], { stdio: "ignore" });
@@ -37,19 +60,7 @@ export async function runLocalFfprobe(
 }
 
 async function execFfprobeJson(inputPath: string): Promise<Record<string, unknown> | undefined> {
-  const args = [
-    "-v",
-    "error",
-    "-show_entries",
-    "stream=index,codec_type,codec_name,width,height,r_frame_rate,avg_frame_rate,sample_rate,channels,rotation:side_data:rotation",
-    "-show_entries",
-    "format=duration,format_name,size,bit_rate",
-    "-show_streams",
-    "-show_format",
-    "-of",
-    "json",
-    inputPath,
-  ];
+  const args = buildFfprobeJsonArgs(inputPath);
   const stdout = await execFileCapture("ffprobe", args);
   if (!stdout) return undefined;
   return JSON.parse(stdout) as Record<string, unknown>;

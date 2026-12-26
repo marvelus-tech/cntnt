@@ -674,7 +674,14 @@ export function GeneratePage() {
   });
 
   const pageGenerating = generating.active && inResults;
-  const restoreBackdropActive = exportJobRestoreActive && inResults;
+  const restoreBackdropActive =
+    exportJobRestoreActive &&
+    inResults &&
+    !isExportDownloadReady(mediaJob.job) &&
+    (mediaJob.jobResumePending ||
+      mediaJob.job?.status === "draft" ||
+      mediaJob.job?.status === "queued" ||
+      mediaJob.job?.status === "rendering");
 
   function makeAnother() {
     mediaJob.reset();

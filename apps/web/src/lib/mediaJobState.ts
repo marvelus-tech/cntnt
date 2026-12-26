@@ -48,6 +48,7 @@ export function mergeMediaJobs(
         ...incoming,
         status: prev.status,
         outputMp4Url: prev.outputMp4Url,
+        downloadReady: true,
         error: prev.status === "succeeded" ? undefined : incoming.error,
       };
     }
@@ -57,6 +58,9 @@ export function mergeMediaJobs(
     ...prev,
     ...incoming,
     outputMp4Url: incoming.outputMp4Url ?? prev.outputMp4Url,
-    downloadReady: incoming.downloadReady ?? prev.downloadReady,
+    downloadReady:
+      prevReady && incoming.downloadReady !== true
+        ? true
+        : (incoming.downloadReady ?? prev.downloadReady),
   };
 }
