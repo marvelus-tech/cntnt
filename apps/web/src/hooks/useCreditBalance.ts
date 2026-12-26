@@ -7,6 +7,7 @@ export function useCreditBalance(authenticated: boolean, loading: boolean) {
   const [balanceReels, setBalanceReels] = useState<number | null>(null);
   const [freeWatermarkedTrialAvailable, setFreeWatermarkedTrialAvailable] =
     useState(false);
+  const [billingAdmin, setBillingAdmin] = useState(false);
   const [balanceLoading, setBalanceLoading] = useState(false);
 
   const reload = useCallback(async () => {
@@ -14,6 +15,7 @@ export function useCreditBalance(authenticated: boolean, loading: boolean) {
       setBalance(null);
       setBalanceReels(null);
       setFreeWatermarkedTrialAvailable(false);
+      setBillingAdmin(false);
       return;
     }
     setBalanceLoading(true);
@@ -28,10 +30,12 @@ export function useCreditBalance(authenticated: boolean, loading: boolean) {
       setFreeWatermarkedTrialAvailable(
         Boolean(data.freeWatermarkedTrialAvailable),
       );
+      setBillingAdmin(Boolean(data.billingAdmin));
     } catch {
       setBalance(null);
       setBalanceReels(null);
       setFreeWatermarkedTrialAvailable(false);
+      setBillingAdmin(false);
     } finally {
       setBalanceLoading(false);
     }
@@ -46,6 +50,7 @@ export function useCreditBalance(authenticated: boolean, loading: boolean) {
     balance,
     balanceReels,
     freeWatermarkedTrialAvailable,
+    billingAdmin,
     balanceLoading,
     reloadBalance: reload,
   };

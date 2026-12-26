@@ -1,9 +1,26 @@
-.panel {
+.panel,
+.panelReady {
   margin: 0.75rem 0 0;
   padding: 0.85rem 0.95rem;
   border-radius: var(--radius-md);
+}
+
+.panel {
   border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
   background: color-mix(in srgb, var(--accent) 6%, var(--bg-elevated));
+}
+
+.panelReady {
+  border: 1px solid rgb(180 83 9 / 45%);
+  background: rgb(251 191 36 / 14%);
+}
+
+.panelReady .heading {
+  color: rgb(120 53 15);
+}
+
+.panelReady .message {
+  color: rgb(92 42 12 / 88%);
 }
 
 .heading {

@@ -18,6 +18,29 @@ describe("formatUploadingFileStatus", () => {
 });
 
 describe("StudioUploadProgressTracker", () => {
+  it("uses stable file order when uploads finish out of order", () => {
+    const first = mockFile("clip1.mov", 200);
+    const second = mockFile("clip2.mov", 400);
+    const third = mockFile("voiceover.mp3", 100);
+    const lines: string[] = [];
+    const tracker = new StudioUploadProgressTracker(
+      [first, second, third],
+      new Map(),
+      (info) => {
+        lines.push(info.statusLine);
+      },
+    );
+    tracker.reportFileBytes(second, 200);
+    tracker.reportFileBytes(third, 50);
+    expect(lines.at(-1)).toContain("clip1.mov (1 of 3)");
+    tracker.markFileBytesComplete(first);
+    expect(lines.at(-1)).toContain("clip2.mov (2 of 3)");
+    tracker.markFileBytesComplete(second);
+    tracker.markFileBytesComplete(third);
+    expect(lines.at(-1)).toContain("(3 of 3)");
+    tracker.stop();
+  });
+
   it("keeps percent monotonic across files", () => {
     const a = mockFile("a.mov", 100);
     const b = mockFile("b.mov", 300);

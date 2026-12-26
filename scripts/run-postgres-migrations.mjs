@@ -18,6 +18,7 @@ const MIGRATION_FILES = [
   "003_reels_export_trial.sql",
   "004_margin_guardrails.sql",
   "005_stripe_subscriptions.sql",
+  "006_user_feedback.sql",
 ];
 
 const TRACKED_TABLES = [
@@ -32,6 +33,7 @@ const TRACKED_TABLES = [
   "margin_free_watermarked_emails",
   "margin_global_daily_counters",
   "stripe_subscriptions",
+  "user_feedback",
 ];
 
 /** @param {import("@neondatabase/serverless").Pool} pool */

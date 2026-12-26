@@ -45,6 +45,23 @@
   letter-spacing: -0.02em;
 }
 
+.headActions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.sourcesLink {
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .close {
   padding: 0.35rem 0.6rem;
   border: 1px solid var(--border);

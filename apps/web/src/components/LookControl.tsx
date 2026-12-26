@@ -10,6 +10,7 @@ import {
   type StylePackId,
   type VisualLook,
 } from "@cntnt/edit-recipe";
+import { useEffect, useId, useRef, useState } from "react";
 import styles from "./LookControl.module.css";
 import {
   LOOK_STYLE_PACK_HERO_SRC,
@@ -30,6 +31,32 @@ export function LookControl({
   onColorGrade,
   onAccent,
 }: LookControlProps) {
+  const accentPopoverId = useId();
+  const [accentOpen, setAccentOpen] = useState(false);
+  const accentAnchorRef = useRef<HTMLDivElement>(null);
+  const activeAccent = ACCENT_SWATCHES[look.accentColor];
+
+  useEffect(() => {
+    if (!accentOpen) return;
+    const onPointer = (e: MouseEvent | TouchEvent) => {
+      const target = e.target;
+      if (!(target instanceof Node)) return;
+      if (accentAnchorRef.current?.contains(target)) return;
+      setAccentOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAccentOpen(false);
+    };
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("touchstart", onPointer);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("touchstart", onPointer);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [accentOpen]);
+
   return (
     <section className={styles.look} aria-label="Look">
       <div className={styles.head}>
@@ -118,33 +145,53 @@ export function LookControl({
             );
           })}
         </div>
-      </div>
-
-      <div className={styles.row}>
-        <span className={styles.rowLabel} id="look-accent-label">
-          Accent
-        </span>
-        <div
-          className={styles.swatches}
-          role="radiogroup"
-          aria-labelledby="look-accent-label"
-        >
-          {(Object.keys(ACCENT_SWATCHES) as AccentColorId[]).map((id) => {
-            const swatch = ACCENT_SWATCHES[id];
-            const selected = look.accentColor === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                aria-label={swatch.label}
-                className={selected ? styles.swatchOn : styles.swatch}
-                style={{ background: swatch.hex }}
-                onClick={() => onAccent(id)}
-              />
-            );
-          })}
+        <div className={styles.accentAnchor} ref={accentAnchorRef}>
+          <span className={styles.rowLabelInline} id="look-accent-label">
+            Accent
+          </span>
+          <button
+            type="button"
+            className={styles.accentTrigger}
+            aria-expanded={accentOpen}
+            aria-controls={accentPopoverId}
+            aria-labelledby="look-accent-label"
+            onClick={() => setAccentOpen((v) => !v)}
+          >
+            <span
+              className={styles.accentSwatchActive}
+              style={{ background: activeAccent.hex }}
+              aria-hidden
+            />
+            <span className={styles.accentTriggerText}>{activeAccent.label}</span>
+          </button>
+          {accentOpen ? (
+            <div
+              id={accentPopoverId}
+              className={styles.accentPopover}
+              role="radiogroup"
+              aria-labelledby="look-accent-label"
+            >
+              {(Object.keys(ACCENT_SWATCHES) as AccentColorId[]).map((id) => {
+                const swatch = ACCENT_SWATCHES[id];
+                const selected = look.accentColor === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    aria-label={swatch.label}
+                    className={selected ? styles.swatchOn : styles.swatch}
+                    style={{ background: swatch.hex }}
+                    onClick={() => {
+                      onAccent(id);
+                      setAccentOpen(false);
+                    }}
+                  />
+                );
+              })}
+            </div>
+          ) : null}
         </div>
       </div>
     </section>

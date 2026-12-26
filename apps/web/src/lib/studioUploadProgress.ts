@@ -26,8 +26,6 @@ export class StudioUploadProgressTracker {
   private maxDisplayPercent = 0;
   private processingPercent = STUDIO_UPLOAD_BYTE_WEIGHT * 100;
   private processingTimer: ReturnType<typeof setInterval> | null = null;
-  private lastActiveKey: string | null = null;
-
   constructor(
     private readonly blobFiles: File[],
     private readonly extraBytesByKey: Map<string, number>,
@@ -48,7 +46,6 @@ export class StudioUploadProgressTracker {
     const cap = file.size + extra;
     const clamped = Math.min(Math.max(0, loaded), cap);
     this.loadedByKey.set(key, clamped);
-    this.lastActiveKey = key;
     this.emitUpload();
   }
 
@@ -105,13 +102,16 @@ export class StudioUploadProgressTracker {
     const percent = ratio * STUDIO_UPLOAD_BYTE_WEIGHT * 100;
     this.maxDisplayPercent = Math.max(this.maxDisplayPercent, percent);
 
-    const active = this.pickActiveFile(completedFiles);
-    const fileIndex = Math.min(completedFiles + 1, this.blobFiles.length);
-    const statusLine = formatUploadingFileStatus(
-      active.name,
-      fileIndex,
-      this.blobFiles.length,
-    );
+    const { file: active, indexOneBased } = this.activeUploadSlot();
+    const allComplete =
+      this.blobFiles.length > 0 && completedFiles >= this.blobFiles.length;
+    const statusLine = allComplete
+      ? `Finishing uploads (${this.blobFiles.length} of ${this.blobFiles.length})…`
+      : formatUploadingFileStatus(
+          active.name,
+          indexOneBased,
+          this.blobFiles.length,
+        );
 
     this.publish({
       phase: "upload",
@@ -132,14 +132,19 @@ export class StudioUploadProgressTracker {
     });
   }
 
-  private pickActiveFile(completedFiles: number): File {
-    if (this.lastActiveKey) {
-      const match = this.blobFiles.find(
-        (f) => studioFileKey(f) === this.lastActiveKey,
-      );
-      if (match) return match;
+  /** First incomplete file in upload order (stable under concurrent uploads). */
+  private activeUploadSlot(): { file: File; indexOneBased: number } {
+    for (let i = 0; i < this.blobFiles.length; i += 1) {
+      const file = this.blobFiles[i]!;
+      const key = studioFileKey(file);
+      const cap = file.size + (this.extraBytesByKey.get(key) ?? 0);
+      const part = this.loadedByKey.get(key) ?? 0;
+      if (part < cap) {
+        return { file, indexOneBased: i + 1 };
+      }
     }
-    return this.blobFiles[completedFiles] ?? this.blobFiles[0]!;
+    const last = this.blobFiles[this.blobFiles.length - 1]!;
+    return { file: last, indexOneBased: this.blobFiles.length };
   }
 
   private publish(info: StudioUploadUiUpdate): void {

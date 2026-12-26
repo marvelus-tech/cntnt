@@ -54,6 +54,7 @@ import {
   loadStudioDraft,
   saveStudioDraft,
 } from "../lib/studioDraft";
+import { isStudioDraftRestorable } from "../lib/studioDraftRestorable";
 import { useMediaJob } from "../hooks/useMediaJob";
 import {
   generateResultFromExportJob,
@@ -155,6 +156,7 @@ export function GeneratePage() {
   const { session } = useAppSession();
   const {
     balanceReels,
+    billingAdmin,
     freeWatermarkedTrialAvailable,
     reloadBalance,
   } = useCreditBalance(
@@ -205,6 +207,10 @@ export function GeneratePage() {
       const draft = await loadStudioDraft();
       if (!draft) return;
       if (result || files.length || brief.trim()) return;
+      if (!isStudioDraftRestorable(draft.meta, draft.files)) {
+        clearStudioDraft();
+        return;
+      }
       setDraftBanner({ savedAt: draft.meta.savedAt });
     })();
   }, [brief, files.length, jobIdParam, result]);
@@ -288,10 +294,27 @@ export function GeneratePage() {
 
   useEffect(() => {
     const t = window.setTimeout(() => {
-      void saveStudioDraft({ brief, files, stylePack, result });
+      void saveStudioDraft({
+        brief,
+        files,
+        stylePack,
+        result,
+        previewBlobUrlsByFileName: reelPreviewBlobUrls,
+        jobId: mediaJob.job?.id ?? jobIdParam,
+        studioPhase,
+      });
     }, 600);
     return () => window.clearTimeout(t);
-  }, [brief, files, stylePack, result]);
+  }, [
+    brief,
+    files,
+    stylePack,
+    result,
+    reelPreviewBlobUrls,
+    mediaJob.job?.id,
+    jobIdParam,
+    studioPhase,
+  ]);
 
   useEffect(() => {
     if (!error) return;
@@ -475,18 +498,45 @@ export function GeneratePage() {
 
   async function resumeDraft() {
     const draft = await loadStudioDraft();
-    if (!draft) return;
+    if (!draft || !isStudioDraftRestorable(draft.meta, draft.files)) {
+      clearStudioDraft();
+      setDraftBanner(null);
+      return;
+    }
     setBrief(draft.meta.brief);
     if (draft.files.length) setFiles(draft.files);
+    if (draft.meta.previewBlobUrlsByFileName) {
+      setReelPreviewBlobUrls(draft.meta.previewBlobUrlsByFileName);
+    }
     if (draft.meta.result) {
       setResult(draft.meta.result);
       setCaptionVariants(draft.meta.result.outputs);
-      setStudioPhase("results");
-      setMobileStep(draft.meta.result.recipe ? 4 : 3);
+      const phase = draft.meta.studioPhase ?? "results";
+      setStudioPhase(phase === "drafting" ? "drafting" : "results");
+      const step =
+        phase === "results"
+          ? draft.meta.result.recipe?.houseProject
+            ? 4
+            : draft.meta.result.recipe
+              ? 4
+              : 3
+          : 1;
+      setMobileStep(step);
       const saved = resolveVisualLook(draft.meta.result.recipe?.visual);
       setLook(saved);
       setLookOverrides(overridesFromVisual(draft.meta.result.recipe?.visual));
       lookTouchedRef.current = false;
+    } else if (draft.meta.studioPhase === "drafting") {
+      setStudioPhase("drafting");
+      setMobileStep(1);
+    }
+    if (draft.meta.jobId) {
+      const next = new URLSearchParams(searchParams);
+      next.set("jobId", draft.meta.jobId);
+      if (draft.meta.result?.recipe?.houseProject) {
+        next.set("step", "4");
+      }
+      setSearchParams(next, { replace: true });
     }
     setDraftBanner(null);
   }
@@ -957,6 +1007,7 @@ export function GeneratePage() {
                       exportError={mediaJob.error}
                       exportInsufficientCredits={mediaJob.insufficientCredits}
                       reelBalance={balanceReels}
+                      billingAdmin={billingAdmin}
                       freeWatermarkedTrialAvailable={freeWatermarkedTrialAvailable}
                       exporting={mediaJob.exporting}
                       startExport={async (...args) => {

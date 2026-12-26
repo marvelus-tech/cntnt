@@ -6,6 +6,7 @@ import {
   TOPUP_MINI_CREDITS,
   getWalletBalance,
   getWalletReelBalance,
+  isBillingAdmin,
 } from "./credits.js";
 import {
   BILLING_SKU_CREATOR_TOPUP,
@@ -287,6 +288,7 @@ export async function handleBillingBalance(
       legacyReelsFromCredits: walletReelsFromCredits(balance),
       freeWatermarkedTrialAvailable: trial.available,
       creatorMonthlyActive,
+      billingAdmin: isBillingAdmin(session.email, process.env),
       catalog: publicCatalogPayload(),
       ledger,
     });

@@ -15,6 +15,9 @@ export interface StudioDraftMeta {
   notPersistedFileNames: string[];
   savedAt: string;
   result: GenerateResult | null;
+  previewBlobUrlsByFileName?: Record<string, string>;
+  jobId?: string;
+  studioPhase?: "drafting" | "results";
 }
 
 interface StoredDraft extends StudioDraftMeta {
@@ -92,6 +95,9 @@ export async function saveStudioDraft(input: {
   files: File[];
   stylePack: StylePack | null;
   result: GenerateResult | null;
+  previewBlobUrlsByFileName?: Record<string, string>;
+  jobId?: string | null;
+  studioPhase?: "drafting" | "results";
 }): Promise<void> {
   const notPersistedFileNames = input.files
     .filter((f) => !shouldPersistInDraft(f))
@@ -104,6 +110,9 @@ export async function saveStudioDraft(input: {
     notPersistedFileNames,
     savedAt: new Date().toISOString(),
     result: input.result,
+    previewBlobUrlsByFileName: input.previewBlobUrlsByFileName ?? {},
+    jobId: input.jobId?.trim() || undefined,
+    studioPhase: input.studioPhase,
   };
   sessionStorage.setItem(DRAFT_KEY, JSON.stringify(meta));
   if (input.files.length) {
@@ -129,6 +138,9 @@ export async function loadStudioDraft(): Promise<{
         notPersistedFileNames: meta.notPersistedFileNames ?? [],
         savedAt: meta.savedAt,
         result: meta.result,
+        previewBlobUrlsByFileName: meta.previewBlobUrlsByFileName ?? {},
+        jobId: meta.jobId,
+        studioPhase: meta.studioPhase,
       },
       files,
     };
