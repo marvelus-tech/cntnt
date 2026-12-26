@@ -9,12 +9,14 @@ interface CreditBalanceNavProps {
   balance: number;
   balanceReels?: number | null;
   variant: NavVariant;
+  billingAdmin?: boolean;
 }
 
 export function CreditBalanceNav({
   balance,
   balanceReels,
   variant,
+  billingAdmin = false,
 }: CreditBalanceNavProps) {
   const reels =
     typeof balanceReels === "number"
@@ -32,7 +34,7 @@ export function CreditBalanceNav({
     .filter(Boolean)
     .join(" ");
 
-  const showCta = state === "low" || state === "empty";
+  const showCta = !billingAdmin && (state === "low" || state === "empty");
 
   return (
     <Link

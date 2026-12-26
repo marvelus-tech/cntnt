@@ -267,20 +267,21 @@ export function refineEndCard(
   const total = outputTimelineDurationSec(phrases);
   const spans = phraseOutputSpans(phrases);
   const outroIdx = phrases.findIndex((p) => p.kind === "outro");
+  const trailingOutro = outroIdx >= 0 && outroIdx === phrases.length - 1;
 
   let start: number;
+  let hold = draft?.hold ?? END_HOLD_SEC;
   if (draft?.start != null) {
     start = draft.start;
-  } else if (outroIdx >= 0) {
+  } else if (trailingOutro) {
     start = spans[outroIdx]!.outStart;
   } else {
-    const hold = draft?.hold ?? END_HOLD_SEC;
     start = Math.max(0, total - hold);
   }
+  start = Math.max(start, Math.max(0, total - hold));
 
   start = round2(Math.min(Math.max(start, 0), total - 0.25));
 
-  let hold = draft?.hold ?? END_HOLD_SEC;
   hold = round2(Math.min(2.5, Math.max(0.5, total - start)));
   if (hold < 0.5) {
     hold = 0.5;

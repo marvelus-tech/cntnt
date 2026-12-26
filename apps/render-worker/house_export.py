@@ -52,7 +52,7 @@ def export_house_recipe(recipe: dict[str, Any], work: Path) -> tuple[Path, dict[
     )
 
     muxed = work / "muxed.mp4"
-    mux_av(video_base, audio_wav, muxed, encode)
+    mux_av(video_base, audio_wav, muxed, encode, duration_sec=duration)
 
     captions = house.get("captions") or []
     end_card = house.get("endCard")

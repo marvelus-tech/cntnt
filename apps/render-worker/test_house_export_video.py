@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import subprocess
 import unittest
+import unittest.mock
 from pathlib import Path
 
 from house_export_video import (
@@ -69,6 +70,46 @@ class HouseExportVideoSmoke(unittest.TestCase):
         self.assertEqual(stream["width"], 1080)
         self.assertEqual(stream["height"], 1920)
         self.assertEqual(stream["codec_name"], "h264")
+
+    def test_render_shot_segment_seeks_after_input(self) -> None:
+        work = Path("/tmp/house_export_seek_order")
+        work.mkdir(parents=True, exist_ok=True)
+        src = work / "src_seek.mp4"
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc=size=720x1280:rate=30:duration=3",
+                "-c:v",
+                "libx264",
+                "-pix_fmt",
+                "yuv420p",
+                str(src),
+            ],
+            check=True,
+            capture_output=True,
+        )
+        out = work / "shot_seek.mp4"
+        with unittest.mock.patch(
+            "house_export_video.subprocess.run",
+            wraps=subprocess.run,
+        ) as run_mock:
+            render_shot_segment(
+                {"t0": 0, "t1": 1, "type": "vid", "clip": "C1", "ss": 0.25},
+                None,
+                {"C1": src},
+                "natural",
+                out,
+                crf=28,
+                preset="ultrafast",
+            )
+        cmd = list(run_mock.call_args.args[0])
+        i_idx = cmd.index("-i")
+        ss_idx = cmd.index("-ss")
+        self.assertGreater(ss_idx, i_idx)
 
     def test_render_shot_segment_normalizes_yuvj420p_to_limited_yuv420p(self) -> None:
         work = Path("/tmp/house_export_yuvj_smoke")

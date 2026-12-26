@@ -2,12 +2,14 @@ import {
   houseBrandColors,
   houseGradeHints,
   parseEditRecipe,
-  phraseOutputSpans,
   type EditRecipe,
   type HouseReelProject,
-  type PhraseEdl,
 } from "@cntnt/edit-recipe";
 import { MAX_EXPORT_SECONDS } from "../studioLimits.js";
+import {
+  mainVoiceProbeDurationSec,
+  resolveHouseRecipeDurationSec,
+} from "./houseExportDuration.js";
 
 function carryVisualLook(
   visual: NonNullable<EditRecipe["visual"]>,
@@ -22,12 +24,6 @@ function carryVisualLook(
   };
 }
 
-function durationFromPhrases(phrases: PhraseEdl[]): number {
-  const spans = phraseOutputSpans(phrases);
-  if (spans.length === 0) return 12;
-  const last = spans[spans.length - 1]!;
-  return Math.ceil(last.outEnd + 1.1);
-}
 
 function kineticWordsFromCaptionBlock(
   block: HouseReelProject["captions"][number],
@@ -203,9 +199,9 @@ export function mergeHouseProjectIntoRecipe(
   houseProject: HouseReelProject,
   options?: { clipSourceUrls?: Map<string, string> },
 ): EditRecipe {
-  const minDuration = durationFromPhrases(houseProject.phrases);
-  const durationSec = Math.min(
-    Math.max(recipe.durationSec, minDuration),
+  const durationSec = resolveHouseRecipeDurationSec(
+    houseProject.phrases,
+    mainVoiceProbeDurationSec(houseProject),
     MAX_EXPORT_SECONDS,
   );
   const textLayers = syncHouseTextLayers(recipe, houseProject, durationSec);

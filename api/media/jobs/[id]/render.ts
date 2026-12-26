@@ -24,6 +24,7 @@ import {
 import { mergeRenderIntoManifest } from "@cntnt/pipeline";
 import { triggerModalRender } from "../../../_lib/modalClient.js";
 import { uploadMp4FromBase64 } from "../../../_lib/uploadMp4Blob.js";
+import { assertExportArtifactReachable } from "../../../_lib/mediaJobDownload.js";
 import type { Principal } from "../../../_lib/resolvePrincipal.js";
 
 async function refundBilledRender(
@@ -229,6 +230,32 @@ export default async function handler(
     }
 
     if (triggered.ok && outputMp4Url) {
+      try {
+        await assertExportArtifactReachable(outputMp4Url);
+      } catch (e) {
+        await refundBilledRender(
+          principal,
+          billingSnapshot,
+          "export_artifact_not_reachable",
+        );
+        const message =
+          e instanceof Error
+            ? e.message
+            : "Export finished but the file is not ready to download yet";
+        const failed = await updateMediaJob(
+          id,
+          {
+            status: "failed",
+            error: message,
+            outputMp4Url,
+            downloadReady: false,
+            modalCallId: triggered.modalCallId,
+          },
+          process.env,
+        );
+        res.status(503).json({ error: message, job: failed });
+        return;
+      }
       await ensureLedgerMarker(
         {
           userId: principal.userId,
@@ -261,6 +288,7 @@ export default async function handler(
         {
           status: "succeeded",
           outputMp4Url,
+          downloadReady: true,
           modalCallId: triggered.modalCallId,
           error: undefined,
           recipe: recipeWithManifest,

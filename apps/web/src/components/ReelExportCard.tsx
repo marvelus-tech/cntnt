@@ -21,7 +21,7 @@ import {
 } from "../lib/billingCatalog";
 import { canAffordReelExport } from "../lib/reelExportAffordance";
 import type { InsufficientCreditsError } from "../lib/api/insufficientCredits";
-import { mediaJobDownloadUrl } from "../lib/mediaJobDownload";
+import { downloadExportMp4 } from "../lib/downloadExportMp4";
 import { exportReadyPosterStyle } from "../lib/runPoster";
 import { ReelExportInsufficientCredits } from "./ReelExportInsufficientCredits";
 import { ReelReviewDrawer } from "./ReelReviewDrawer";
@@ -105,6 +105,8 @@ export function ReelExportCard({
   resetExport,
 }: ReelExportCardProps) {
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [downloadBusy, setDownloadBusy] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
 
   useEffect(() => {
     const technical = stubPipelineTechnicalDetail({
@@ -186,7 +188,6 @@ export function ReelExportCard({
 
   const exportReady = isExportDownloadReady(job);
   const poster = exportReadyPosterStyle();
-  const downloadUrl = job ? mediaJobDownloadUrl(job.id) : undefined;
   const exportCostLabel = exportButtonCostLabel({
     durationSec: recipe.durationSec,
     freeWatermarkedTrialAvailable,
@@ -261,10 +262,31 @@ export function ReelExportCard({
             </div>
             <DoneBody className={styles.doneBody}>
               <p className={styles.doneLead}>Your reel is ready to download.</p>
+              {downloadError ? (
+                <p className={styles.errorBanner} role="alert">
+                  {downloadError}
+                </p>
+              ) : null}
               <div className={styles.doneActions}>
-                <a className={styles.exportBtn} href={downloadUrl}>
-                  Download MP4
-                </a>
+                <button
+                  type="button"
+                  className={styles.exportBtn}
+                  disabled={downloadBusy || !job?.id}
+                  onClick={() => {
+                    if (!job?.id) return;
+                    setDownloadError(null);
+                    setDownloadBusy(true);
+                    void downloadExportMp4(job.id)
+                      .catch((e: unknown) => {
+                        setDownloadError(
+                          e instanceof Error ? e.message : "Download failed",
+                        );
+                      })
+                      .finally(() => setDownloadBusy(false));
+                  }}
+                >
+                  {downloadBusy ? "Preparing download…" : "Download MP4"}
+                </button>
                 {onMakeAnother ? (
                   <button
                     type="button"
@@ -345,22 +367,33 @@ export function ReelExportCard({
                     void startExport(recipe, { exportTier: DEFAULT_EXPORT_TIER })
                   }
                   aria-busy={exporting}
-                  aria-describedby="reel-export-cost"
+                  aria-describedby={
+                    showExportCostBadge(
+                      exportCostLabel,
+                      reelsNeeded,
+                      billingAdmin,
+                      cannotAffordExport,
+                    )
+                      ? "reel-export-cost"
+                      : undefined
+                  }
                 >
                   {exporting
                     ? "Exporting…"
                     : formatExportMp4ButtonLabel(exportCostLabel)}
                 </button>
               )}
-              <span id="reel-export-cost" className={styles.costBadge}>
-                {billingAdmin && cannotAffordExport && exportCostLabel.kind === "reels"
-                  ? "Owner export"
-                  : exportCostLabel.kind === "reels"
-                    ? `${reelsNeeded} reel${reelsNeeded === 1 ? "" : "s"}`
-                    : exportCostLabel.kind === "free_trial"
-                      ? "Watermarked"
-                      : "Included"}
-              </span>
+              {showExportCostBadge(exportCostLabel, reelsNeeded, billingAdmin, cannotAffordExport) ? (
+                <span id="reel-export-cost" className={styles.costBadge}>
+                  {billingAdmin && cannotAffordExport && exportCostLabel.kind === "reels"
+                    ? "Owner export"
+                    : exportCostLabel.kind === "reels"
+                      ? `${reelsNeeded} reel${reelsNeeded === 1 ? "" : "s"}`
+                      : exportCostLabel.kind === "free_trial"
+                        ? "Watermarked"
+                        : "Included"}
+                </span>
+              ) : null}
             </div>
 
             {overExportCap ? (
@@ -428,6 +461,20 @@ export function ReelExportCard({
       ) : null}
     </>
   );
+}
+
+function showExportCostBadge(
+  exportCostLabel: ReturnType<typeof exportButtonCostLabel>,
+  reelsNeeded: number,
+  billingAdmin: boolean,
+  cannotAffordExport: boolean,
+): boolean {
+  if (exportCostLabel.kind === "free_trial" || exportCostLabel.kind === "repeat") {
+    return true;
+  }
+  if (billingAdmin && cannotAffordExport) return true;
+  if (exportCostLabel.kind === "reels" && reelsNeeded === 1) return false;
+  return exportCostLabel.kind === "reels";
 }
 
 function handleEditClick(

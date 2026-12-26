@@ -167,12 +167,14 @@ def render_shot_segment(
     cmd = [
         "ffmpeg",
         "-y",
-        "-ss",
-        str(ss),
+        "-fflags",
+        "+genpts",
         "-i",
         str(input_path),
+        "-ss",
+        str(max(0.0, ss)),
         "-t",
-        str(source_t),
+        str(max(0.05, source_t)),
         "-vf",
         vf,
         "-an",
@@ -185,6 +187,8 @@ def render_shot_segment(
         "-profile:v",
         "high",
         *H264_LIMITED_RANGE_ARGS,
+        "-fps_mode",
+        "cfr",
         "-r",
         str(FPS),
         str(out_path),
@@ -217,7 +221,16 @@ def render_timeline_video(
         if t0 > cursor + 0.02:
             gap = t0 - cursor
             gap_path = segments_dir / f"gap_{i}.mp4"
-            _ink_slate(gap, gap_path, crf, preset)
+            _fill_gap_segment(
+                gap,
+                gap_path,
+                local_clips,
+                house if isinstance(house, dict) else {},
+                body_grade,
+                crf,
+                preset,
+                cursor,
+            )
             seg_paths.append(gap_path)
         seg_path = segments_dir / f"shot_{i}.mp4"
         render_shot_segment(
@@ -234,7 +247,16 @@ def render_timeline_video(
         cursor = t1
 
     if cursor < end_start - 0.02:
-        _ink_slate(end_start - cursor, segments_dir / "gap_tail.mp4", crf, preset)
+        _fill_gap_segment(
+            end_start - cursor,
+            segments_dir / "gap_tail.mp4",
+            local_clips,
+            house if isinstance(house, dict) else {},
+            body_grade,
+            crf,
+            preset,
+            cursor,
+        )
         seg_paths.append(segments_dir / "gap_tail.mp4")
         cursor = end_start
 
@@ -305,6 +327,7 @@ def mux_av(
     audio_wav: Path,
     out_mp4: Path,
     encode: dict[str, Any],
+    duration_sec: float | None = None,
 ) -> None:
     audio_br = encode.get("audioBitrate", "256k")
     cmd = [
@@ -328,9 +351,55 @@ def mux_av(
         "2",
         "-ar",
         "48000",
-        "-shortest",
         "-movflags",
         "+faststart",
-        str(out_mp4),
     ]
+    if duration_sec is not None and duration_sec > 0.05:
+        cmd += ["-t", str(duration_sec)]
+    else:
+        cmd.append("-shortest")
+    cmd.append(str(out_mp4))
     subprocess.run(cmd, check=True)
+
+
+def _fill_gap_segment(
+    duration: float,
+    out_path: Path,
+    local_clips: dict[str, Path],
+    house: dict[str, Any],
+    body_grade: dict[str, Any] | str,
+    crf: int,
+    preset: str,
+    timeline_cursor: float,
+) -> None:
+    clips = (house.get("sources") or {}).get("clips") or []
+    pool = [
+        row
+        for row in clips
+        if isinstance(row, dict) and row.get("id") in local_clips
+    ]
+    if not pool:
+        _ink_slate(duration, out_path, crf, preset)
+        return
+    pick = pool[int(timeline_cursor) % len(pool)]
+    clip_id = str(pick.get("id"))
+    ss = (timeline_cursor * 0.7) % 2.5
+    try:
+        render_shot_segment(
+            {
+                "t0": 0,
+                "t1": duration,
+                "type": "vid",
+                "clip": clip_id,
+                "ss": ss,
+            },
+            None,
+            local_clips,
+            body_grade,
+            out_path,
+            crf,
+            preset,
+            house,
+        )
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        _ink_slate(duration, out_path, crf, preset)
