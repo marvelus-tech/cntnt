@@ -79,8 +79,8 @@ export function HouseReelReview({
           Reel draft
         </h3>
         <p className={styles.note}>
-          Draft for your review only. Nothing is published automatically until
-          you approve.
+          Preview your reel here. When it looks right, export and download the MP4
+          to post wherever you like.
         </p>
       </header>
 
@@ -163,7 +163,7 @@ export function HouseReelReview({
                 <tr>
                   <th scope="col">Order</th>
                   <th scope="col">Phrase</th>
-                  <th scope="col">Src in</th>
+                  <th scope="col">Clip in</th>
                   <th scope="col">Out</th>
                   <th scope="col">Kind</th>
                   <th scope="col">Hint</th>
@@ -297,7 +297,7 @@ export function HouseReelReview({
 
 const SHOT_LABELS: Record<HouseShot["type"], string> = {
   hook: "Hook",
-  vid: "B-roll",
+  vid: "Clip",
   sr: "Screen",
   card: "Card",
 };
@@ -697,7 +697,7 @@ function KineticCaptionPanel({
                 ))}
               </p>
               <details className={styles.tokenDetails}>
-                <summary>Token times</summary>
+                <summary>Caption timing</summary>
                 <table className={styles.tokenTable}>
                   <thead>
                     <tr>

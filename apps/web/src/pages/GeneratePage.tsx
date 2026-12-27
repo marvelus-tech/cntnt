@@ -72,9 +72,9 @@ import { useCreditBalance } from "../hooks/useCreditBalance";
 import styles from "./GeneratePage.module.css";
 
 const BRIEF_EXAMPLES = [
-  "Teaser for Thursday launch. Solo founders. CTA: link in bio.",
-  "Behind-the-scenes of how we ship. Warm, direct tone.",
-  "Carousel hook: three mistakes we stopped making.",
+  "Quick product demo: what it does in 20 seconds. Upbeat, clear CTA: link in bio.",
+  "Day in the life at the cafe. Show the morning rush and one regular.",
+  "Tip: one habit that made editing faster. Friendly, conversational tone.",
 ];
 
 const MAX_CAPTION_VARIANTS = 3;
@@ -376,7 +376,7 @@ export function GeneratePage() {
         setReelTranscribe(prepared.transcribe);
         if (prepared.reelTrimmedToTarget) {
           setReelTrimNotice(
-            "Your reel is trimmed to about 60 seconds for a tight house cut.",
+            "Your reel is trimmed to about 60 seconds to fit the short-form limit.",
           );
         }
         setMobileStep(4);
@@ -786,7 +786,7 @@ export function GeneratePage() {
               <h1 className={styles.title}>Studio</h1>
               <p className={styles.sub}>
                 {coachVisible
-                  ? "Turn your media into a house-style reel."
+                  ? "Turn your clips into a polished short video."
                   : "Add clips, stills, or audio, set your brief, preview the edit, and download your video when you approve."}
               </p>
             </>

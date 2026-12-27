@@ -219,7 +219,7 @@ export function RunsPage() {
             Your work
           </h1>
           <p className={styles.sub}>
-            Sign in to see past projects and continue editing with AI.
+            Sign in to see saved projects and pick up where you left off.
           </p>
           <Link className={styles.primaryBtn} to={SIGN_IN_HREF}>
             Sign in with magic link
@@ -243,7 +243,7 @@ export function RunsPage() {
           Your work
         </h1>
         <p className={styles.sub}>
-          Past runs on your account. Open any card to keep editing in the studio.
+          Saved projects on your account. Open any card to keep editing in Studio.
         </p>
       </header>
 
@@ -271,8 +271,10 @@ export function RunsPage() {
                 <StartLabIcon />
               </span>
               <span className={styles.startCopy}>
-                <span className={styles.startLabel}>Template lab</span>
-                <span className={styles.startHint}>Advanced layout experiments</span>
+                <span className={styles.startLabel}>Layout previews</span>
+                <span className={styles.startHint}>
+                  Sample caption layouts and test exports
+                </span>
               </span>
             </Link>
           </li>
@@ -294,12 +296,12 @@ export function RunsPage() {
         ) : null}
         {!loading && !error && runs.length === 0 && studioExports.length === 0 ? (
           <div className={styles.empty}>
-            <p className={styles.emptyLead}>No saved runs yet.</p>
+            <p className={styles.emptyLead}>No saved projects yet.</p>
             <p className={styles.muted}>
               Generate once while signed in and it will show up here.
             </p>
             <Link className={styles.primaryBtn} to="/generate">
-              Create your first run
+              Create your first project
             </Link>
           </div>
         ) : null}
@@ -409,8 +411,9 @@ export function RunsPage() {
         <details className={styles.keys}>
           <summary className={styles.keysSummary}>Developer: agent API keys</summary>
           <p className={styles.muted}>
-            Bearer keys for POST /api/generate. Platform holds model keys; your{" "}
-            {PRODUCT_DISPLAY_NAME} keys begin with soshl_ or cntnt_.
+            Bearer keys for POST /api/generate. Platform holds model keys. Create
+            a key below and copy it once; the full secret is only shown at
+            creation.
           </p>
           {keysError ? (
             <p className={styles.muted} role="alert">

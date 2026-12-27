@@ -84,7 +84,7 @@ export function useVoiceoverRecorder(): UseVoiceoverRecorderResult {
         !navigator.mediaDevices?.getUserMedia
       ? "Voice recording is not supported in this browser."
       : !window.isSecureContext
-        ? "Microphone recording needs HTTPS (or localhost)."
+        ? "Microphone recording needs a secure connection (HTTPS)."
         : null
     : null;
 

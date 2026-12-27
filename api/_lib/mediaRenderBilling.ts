@@ -105,7 +105,7 @@ export async function resolveMediaRenderPrincipal(
 
   res.status(401).json({
     error: "Sign in required",
-    hint: "Use session cookie or Authorization: Bearer soshl_… (cntnt_… still accepted)",
+    hint: "Sign in from the web app or use an API key from Your work.",
   });
   return null;
 }
@@ -116,8 +116,7 @@ export function rejectMediaRenderWithoutPostgres(
 ): boolean {
   if (isProduction(env) && !hasPostgres(env)) {
     res.status(503).json({
-      error: "Billing database required in production",
-      hint: "Configure POSTGRES_URL (Neon) before serving media renders",
+      error: "Billing is temporarily unavailable. Try again later.",
     });
     return true;
   }

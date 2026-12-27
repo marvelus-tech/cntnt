@@ -125,7 +125,7 @@ export function ProfileMenu({
             to="/settings/billing"
             onClick={close}
           >
-            Billing & credits
+            Billing & reels
           </Link>
           <button
             type="button"

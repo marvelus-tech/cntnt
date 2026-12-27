@@ -1,4 +1,5 @@
 import { ZodError } from "zod";
+import { REEL_PREPARE_FALLBACK } from "./userFacingErrors.js";
 
 const MEDIA_PROBE_VALIDATION_HINT =
   "We could not read media metadata from your upload. Try re-uploading your voice and clips, or use MP4/M4A when possible.";
@@ -39,7 +40,7 @@ export function formatHousePrepareError(err: unknown): string {
       console.warn("[cntnt] house prepare validation (zod text)", msg.slice(0, 400));
       return MEDIA_PROBE_VALIDATION_HINT;
     }
-    return msg || "House prepare failed";
+    return msg || REEL_PREPARE_FALLBACK;
   }
-  return "House prepare failed";
+  return REEL_PREPARE_FALLBACK;
 }
