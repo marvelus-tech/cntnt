@@ -414,8 +414,6 @@ button.heroPreviewCircle {
 
 /* Workflow story (below hero) */
 .workflowSection {
-  --workflow-accent: #ff6eb4;
-
   background: var(--bg-elevated);
   border-top: 1px solid var(--border);
 }
@@ -475,11 +473,17 @@ button.heroPreviewCircle {
   font-size: 1.0625rem;
   font-weight: 700;
   text-decoration: none;
-  color: var(--workflow-accent);
+  color: var(--studio-red);
 }
 
 .workflowCta:hover {
-  color: #e84d9a;
+  color: var(--studio-red-hover);
+}
+
+.workflowCta:focus-visible {
+  outline: 2px solid var(--studio-red);
+  outline-offset: 3px;
+  border-radius: 4px;
 }
 
 .workflowCta::after {
