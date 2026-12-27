@@ -74,7 +74,7 @@ function ledgerNote(row: LedgerRow): string | null {
     return reels ? `${label} (+${reels} reels)` : label;
   }
   const runId = typeof meta.runId === "string" ? meta.runId : null;
-  if (runId) return `Run ${runId.slice(0, 8)}…`;
+  if (runId) return `Studio project ${runId.slice(0, 8)}…`;
   return null;
 }
 
@@ -224,8 +224,7 @@ export function BillingPage() {
         <h1 className={styles.title}>Billing</h1>
         <p className={styles.sub}>
           Reels power clean MP4 exports. Browser previews and caption tweaks stay
-          free. Legacy wallet credits still map at {LEGACY_CREDITS_PER_REEL} credits
-          per reel until balances fully migrate.
+          free.
         </p>
       </header>
 
@@ -321,7 +320,7 @@ export function BillingPage() {
 
       <section aria-labelledby="menu-heading">
         <h2 id="menu-heading" className={styles.sectionTitle}>
-          Export metering (Studio)
+          What uses reels
         </h2>
         <table className={styles.menuTable}>
           <thead>
@@ -346,7 +345,9 @@ export function BillingPage() {
           Recent activity
         </h2>
         {ledger.length === 0 ? (
-          <p className={styles.muted}>No ledger entries yet.</p>
+          <p className={styles.muted}>
+            No purchases or exports recorded yet.
+          </p>
         ) : (
           <div className={styles.ledgerWrap}>
             <table className={styles.ledgerTable}>
@@ -382,7 +383,7 @@ export function BillingPage() {
                       </td>
                       <td className={styles.muted}>
                         {note}
-                        {row.kind === "spend" && note?.startsWith("Run") ? (
+                        {row.kind === "spend" && note?.startsWith("Studio project") ? (
                           <>
                             {" · "}
                             <Link to="/runs">Your work</Link>

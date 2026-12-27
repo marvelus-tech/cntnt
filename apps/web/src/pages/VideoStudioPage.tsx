@@ -14,7 +14,7 @@ import styles from "./VideoStudioPage.module.css";
 
 const FIXTURES = [
   { id: "soshl-house", label: `${PRODUCT_DISPLAY_NAME} house (default)` },
-  { id: "karen-style", label: "Karen-style layered hook" },
+  { id: "karen-style", label: "Layered hook (sample)" },
   { id: "typewriter-warm", label: "Typewriter warm hook" },
   { id: "bottom-caption", label: "Bottom caption" },
 ] as const;
@@ -52,8 +52,8 @@ export function VideoStudioPage() {
       <div className={styles.wrap}>
         <header className={styles.header}>
           <div>
-            <p className={styles.eyebrow}>Advanced tools</p>
-            <h1 className={styles.title}>Template lab</h1>
+            <p className={styles.eyebrow}>Optional</p>
+            <h1 className={styles.title}>Layout previews</h1>
             <p className={styles.sub}>
               Try sample reel layouts and test downloads. For everyday work,
               build and export from Studio.

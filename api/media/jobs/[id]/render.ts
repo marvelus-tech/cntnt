@@ -23,6 +23,10 @@ import {
 } from "../../../_lib/mediaJobs.js";
 import { mergeRenderIntoManifest } from "@cntnt/pipeline";
 import { triggerModalRender } from "../../../_lib/modalClient.js";
+import {
+  EXPORT_UNAVAILABLE_FALLBACK,
+  sanitizeUserFacingError,
+} from "../../../_lib/userFacingErrors.js";
 import { uploadMp4FromBase64 } from "../../../_lib/uploadMp4Blob.js";
 import { assertExportArtifactReachable } from "../../../_lib/mediaJobDownload.js";
 import type { Principal } from "../../../_lib/resolvePrincipal.js";
@@ -190,8 +194,7 @@ export default async function handler(
       id,
       {
         status: "failed",
-        error:
-          "Export is not configured on this deployment (Modal credentials missing).",
+        error: EXPORT_UNAVAILABLE_FALLBACK,
       },
       process.env,
     );
@@ -340,9 +343,10 @@ export default async function handler(
         billingSnapshot,
         "modal_render_failed",
       );
-      const message =
-        triggered.hint ??
-        "Modal render is not available on this deployment.";
+      const message = sanitizeUserFacingError(
+        triggered.hint,
+        EXPORT_UNAVAILABLE_FALLBACK,
+      );
       const pipelineRunManifest = mergeRenderIntoManifest(
         jobForBilling.recipe.pipelineRunManifest,
         {
@@ -376,9 +380,10 @@ export default async function handler(
         billingSnapshot,
         "modal_render_missing_output",
       );
-      const message =
-        triggered.hint ??
-        "Render finished without an output URL.";
+      const message = sanitizeUserFacingError(
+        triggered.hint,
+        "Export finished but the file is not ready yet. Try again in a moment.",
+      );
       const failed = await updateMediaJob(
         id,
         {

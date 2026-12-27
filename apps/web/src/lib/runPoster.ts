@@ -27,13 +27,13 @@ export function posterStyleFromRunId(runId: string): {
 
 export function runCardTitle(briefPreview: string, max = 56): string {
   const trimmed = briefPreview.trim();
-  if (trimmed.length <= max) return trimmed || "Untitled run";
+  if (trimmed.length <= max) return trimmed || "Untitled project";
   return `${trimmed.slice(0, max - 1).trimEnd()}…`;
 }
 
 export function runCardBlurb(captionPreview: string, max = 120): string {
   const trimmed = captionPreview.trim();
-  if (!trimmed) return "Open in the editor to keep editing with AI.";
+  if (!trimmed) return "Open in Studio to keep editing.";
   if (trimmed.length <= max) return trimmed;
   return `${trimmed.slice(0, max - 1).trimEnd()}…`;
 }

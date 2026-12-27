@@ -92,7 +92,9 @@ export function DropboxConnect({ onImport, disabled }: DropboxConnectProps) {
         <>
           <p className={styles.connected}>Dropbox connected</p>
           {files.length === 0 ? (
-            <p className={styles.note}>No .txt or .md files found at root.</p>
+            <p className={styles.note}>
+              No text notes found at the root of your Dropbox.
+            </p>
           ) : (
             <ul className={styles.list}>
               {files.slice(0, 8).map((f) => (

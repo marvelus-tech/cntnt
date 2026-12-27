@@ -56,7 +56,7 @@ export function StudioProgress({
   }
 
   return (
-    <nav className={styles.wrap} aria-label="Studio workflow">
+    <nav className={styles.wrap} aria-label="Studio steps">
       <div className={styles.mobileNav}>
         <button
           type="button"

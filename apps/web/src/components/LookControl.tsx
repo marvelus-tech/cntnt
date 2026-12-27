@@ -61,10 +61,12 @@ export function LookControl({
     <section className={styles.look} aria-label="Look">
       <div className={styles.head}>
         <h2 className={styles.title}>Look</h2>
-        <p className={styles.hint}>Pack sets the grade and accent. Change either after.</p>
+        <p className={styles.hint}>
+          Your style sets colors and captions. You can change the look anytime.
+        </p>
       </div>
 
-      <div className={styles.packGrid} role="radiogroup" aria-label="Style pack">
+      <div className={styles.packGrid} role="radiogroup" aria-label="Visual style">
         {STYLE_PACK_IDS.map((id) => {
           const pack = STYLE_PACK_META[id];
           const selected = look.stylePack === id;

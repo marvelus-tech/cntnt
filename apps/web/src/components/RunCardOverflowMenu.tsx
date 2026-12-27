@@ -47,7 +47,7 @@ export function RunCardOverflowMenu({
 
   const openRename = useCallback(() => {
     closeMenu();
-    setRenameValue(displayTitle === "Untitled run" ? "" : displayTitle);
+    setRenameValue(displayTitle === "Untitled project" ? "" : displayTitle);
     setRenameError(null);
     setOverlay("rename");
   }, [closeMenu, displayTitle]);

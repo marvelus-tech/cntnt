@@ -95,8 +95,7 @@ export async function handleMagicLink(
 
   if (isProd && (!emailApiKey || !emailFrom)) {
     res.status(501).json({
-      error: "Email provider not configured",
-      hint: "Set AUTH_EMAIL_API_KEY and AUTH_EMAIL_FROM",
+      error: "We could not send email right now. Try again later.",
     });
     return;
   }

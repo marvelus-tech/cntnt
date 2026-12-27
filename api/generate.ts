@@ -72,7 +72,7 @@ export default async function handler(
     }
     res.status(401).json({
       error: "Sign in required",
-      hint: "Use session cookie or Authorization: Bearer soshl_… (cntnt_… still accepted)",
+      hint: "Sign in from the web app or use an API key from Your work.",
     });
     return;
   }
@@ -80,8 +80,7 @@ export default async function handler(
   const env = process.env;
   if (isProduction(env) && !hasPostgres(env)) {
     res.status(503).json({
-      error: "Billing database required in production",
-      hint: "Configure POSTGRES_URL (Neon) before serving generate",
+      error: "Billing is temporarily unavailable. Try again later.",
     });
     return;
   }
@@ -171,7 +170,10 @@ export default async function handler(
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Generation failed";
     res.status(502).json({
-      error: msg.includes("xAI") ? `${msg}. Check keys at console.x.ai` : msg,
+      error:
+        msg.includes("xAI") || msg.includes("xai")
+          ? "Caption generation is temporarily unavailable. Try again in a moment."
+          : msg,
     });
     return;
   }

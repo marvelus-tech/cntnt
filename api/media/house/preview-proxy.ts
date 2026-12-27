@@ -36,7 +36,7 @@ export default async function handler(
 
   if (!hasModalPreviewTranscode(process.env)) {
     res.status(503).json({
-      error: "Preview proxy is not configured (Modal credentials or web URL missing).",
+      error: "Preview is not available right now. Try again in a moment.",
     });
     return;
   }

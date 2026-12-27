@@ -96,7 +96,7 @@ describe("handleMagicLink POST", () => {
     assert.equal(res.statusCode, 501);
     assert.equal(
       (res.jsonBody as { error?: string }).error,
-      "Email provider not configured",
+      "We could not send email right now. Try again later.",
     );
   });
 

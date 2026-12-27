@@ -66,7 +66,7 @@ export function studioMediaLimitsSummary(): string {
   return [
     `Up to ${MAX_SOURCE_FILES} files.`,
     `Video and audio: ${maxMediaMb()} MB per file, ${maxMediaTotalMb()} MB total.`,
-    `House reel about ${TARGET_REEL_SECONDS} seconds.`,
+    `Finished reel length is about ${TARGET_REEL_SECONDS} seconds.`,
     `Documents: ${maxDocumentMb()} MB each.`,
   ].join(" ");
 }
