@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAppSession } from "../hooks/useAppSession";
-import { PRODUCT_DISPLAY_NAME } from "../lib/brand";
 import { ApiResponseError, fetchJson } from "../lib/fetchJson";
 import { mediaJobDownloadUrl } from "../lib/mediaJobDownload";
 import {
