@@ -41,7 +41,8 @@ App Store Connect Vendor ID `95430332` is for console billing; signing uses Team
    ```bash
    cd apps/mobile
    npm run assets:generate
-   npx @capacitor/assets generate --iconBackgroundColor "#f2f0eb" --splashBackgroundColor "#f2f0eb"
+   npm run icons:generate --prefix ../..
+   npx @capacitor/assets generate --iconBackgroundColor "#121110" --splashBackgroundColor "#f2f0eb"
    npx cap sync
    ```
 
