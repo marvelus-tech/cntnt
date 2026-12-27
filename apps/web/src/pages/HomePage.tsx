@@ -261,10 +261,7 @@ export function HomePage() {
             <div className={styles.heroColRight}>
               <aside className={styles.heroFloatRight} aria-label="Reel export">
                 <div className={styles.heroFloatRow}>
-                  <span
-                    className={`${styles.heroFloatIconTile} ${styles.heroFloatIconTileLight}`}
-                    aria-hidden
-                  >
+                  <span className={styles.heroFloatIconTile} aria-hidden>
                     <Download size={20} strokeWidth={2} />
                   </span>
                   <div className={styles.heroFloatCopy}>
@@ -273,7 +270,6 @@ export function HomePage() {
                   </div>
                 </div>
                 <p className={styles.heroExportMicroPill} aria-hidden>
-                  <span className={styles.heroMicroDot} />
                   Preview
                   <span className={styles.heroMicroSep} />
                   Export reel
