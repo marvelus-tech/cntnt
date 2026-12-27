@@ -394,7 +394,7 @@ export function ReelExportCard({
               {showExportCostBadge(exportCostLabel, reelsNeeded, billingAdmin, cannotAffordExport) ? (
                 <span id="reel-export-cost" className={styles.costBadge}>
                   {billingAdmin && cannotAffordExport && exportCostLabel.kind === "reels"
-                    ? "Owner export"
+                    ? "Included"
                     : exportCostLabel.kind === "reels"
                       ? `${reelsNeeded} reel${reelsNeeded === 1 ? "" : "s"}`
                       : exportCostLabel.kind === "free_trial"
@@ -451,7 +451,7 @@ export function ReelExportCard({
           <details className={styles.devTools}>
             <summary>Developer</summary>
             <Link className={styles.advanced} to="/studio/video">
-              Template lab
+              Layout previews
             </Link>
           </details>
         ) : null}

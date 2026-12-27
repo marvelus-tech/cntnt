@@ -29,7 +29,7 @@ export function AuthCallbackPage() {
       ) : null}
       {status === "missing" ? (
         <p className={styles.warn}>
-          No token on this URL.{" "}
+          This sign-in link is invalid or expired.{" "}
           <Link to="/sign-in">Request a new magic link</Link>.
         </p>
       ) : null}

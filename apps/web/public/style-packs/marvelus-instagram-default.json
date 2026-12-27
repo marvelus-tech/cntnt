@@ -1,6 +1,6 @@
 {
   "id": "marvelus-instagram-default",
-  "name": "Marvelus default (Instagram)",
+  "name": "R33L default (Instagram)",
   "locale": "en-AU",
   "voice": {
     "tone": ["direct", "warm", "credible"],
@@ -38,7 +38,7 @@
   "examples": [
     {
       "platform": "instagram",
-      "caption": "We shipped the bit that actually saves you time: upload a doc, get a caption that sounds like you wrote it after reading the doc. No fluff."
+      "caption": "Three clips, one voice track, captions that match your pace. Save hours on every short you post."
     }
   ]
 }

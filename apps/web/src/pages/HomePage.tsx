@@ -291,17 +291,17 @@ export function HomePage() {
       >
         <div className={styles.workflowInner}>
           <div className={styles.workflowCopy}>
-            <p className={styles.workflowEyebrow}>Launch-week pipeline</p>
+            <p className={styles.workflowEyebrow}>Clips to post-ready</p>
             <h2 id="workflow-heading" className={styles.workflowTitle}>
-              Drop launch-week b-roll and a voice track. Walk away with a
-              captioned reel that still sounds like you, not a template farm.
+              Drop your clips and a voiceover. We trim, caption, and style a short
+              reel you can post, still in your voice.
             </h2>
             <p className={styles.workflowDetail}>
               Upload clips and audio, add a short brief, then preview edits and
               captions before you export to Instagram.
             </p>
             <Link className={styles.workflowCta} to="/generate">
-              See the workflow
+              Open Studio
             </Link>
           </div>
           <figure className={styles.workflowFigure}>
@@ -317,7 +317,7 @@ export function HomePage() {
               />
             </div>
             <figcaption className={styles.workflowCaption}>
-              <span className={styles.workflowChip}>B-roll + VO</span>
+              <span className={styles.workflowChip}>Clips + voice</span>
               <span className={styles.workflowChip}>Auto captions</span>
               <span className={styles.workflowChip}>Your voice</span>
             </figcaption>

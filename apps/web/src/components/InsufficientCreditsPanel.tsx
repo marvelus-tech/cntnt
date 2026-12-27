@@ -1,7 +1,6 @@
 import { Link } from "react-router-dom";
 import { useMobileBilling } from "../hooks/useMobileBilling";
 import { canShowInAppCheckout } from "../lib/mobileBilling";
-import { CREDITS_PER_STUDIO_GENERATE } from "../lib/creditsConfig";
 import type { InsufficientCreditsError } from "../lib/api/insufficientCredits";
 import styles from "./InsufficientCreditsPanel.module.css";
 
@@ -21,7 +20,7 @@ export function InsufficientCreditsPanel({ error }: InsufficientCreditsPanelProp
 
   return (
     <div className={styles.panel} role="alert">
-      <p className={styles.heading}>Not enough credits</p>
+      <p className={styles.heading}>Not enough balance</p>
       <p className={styles.message}>{error.apiMessage}</p>
       <dl className={styles.stats}>
         <div>
@@ -34,12 +33,12 @@ export function InsufficientCreditsPanel({ error }: InsufficientCreditsPanelProp
         </div>
       </dl>
       <p className={styles.hint}>
-        A full Studio run uses about {CREDITS_PER_STUDIO_GENERATE} credits for caption and
-        reel plan. Top up to continue.
+        Reel packs on Billing cover MP4 exports. Caption-only runs from text files
+        draw from the same balance shown in the header.
       </p>
       {showPurchaseCta ? (
         <Link className={styles.primaryCta} to={href}>
-          Add credits
+          Open Billing
         </Link>
       ) : null}
     </div>
