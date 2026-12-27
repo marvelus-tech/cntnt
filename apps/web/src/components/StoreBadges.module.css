@@ -1,0 +1,135 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.rootSm {
+  gap: 0.5rem;
+}
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 36rem;
+}
+
+.eyebrow {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.introLine {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: clamp(0.9375rem, 2vw, 1rem);
+  line-height: 1.55;
+  color: var(--ink-muted);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.75rem 1rem;
+}
+
+.badge {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  line-height: 0;
+  border-radius: 7px;
+  transition: opacity var(--duration-quick) var(--ease-out-expo);
+}
+
+.badge:not(.badgeDisabled):hover {
+  opacity: 0.88;
+}
+
+.badgeDisabled {
+  cursor: default;
+  opacity: 0.92;
+}
+
+.badgeSm .badgeSvg {
+  height: 34px;
+  width: auto;
+}
+
+.badgeSvg {
+  display: block;
+  height: 40px;
+  width: auto;
+}
+
+.badgeFill {
+  fill: var(--ink);
+}
+
+.badgeGlyph {
+  fill: var(--bg-elevated);
+}
+
+.badgeLineTop {
+  fill: var(--bg-elevated);
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-size: 7px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+.badgeLineBottom {
+  fill: var(--bg-elevated);
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.playMarkA {
+  fill: #34a853;
+}
+
+.playMarkB {
+  fill: #fbbc04;
+}
+
+.playMarkC {
+  fill: #4285f4;
+}
+
+.playMarkD {
+  fill: #ea4335;
+}
+
+.soonPill {
+  position: absolute;
+  top: -0.45rem;
+  right: -0.35rem;
+  padding: 0.15rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.5625rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.2;
+  color: var(--ink-muted);
+  background: var(--bg-elevated);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
+  pointer-events: none;
+}
+
+.badgeSm .soonPill {
+  font-size: 0.5rem;
+  top: -0.4rem;
+  right: -0.25rem;
+}

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Download, Headphones, Play, Upload } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { FaqAccordion } from "../components/FaqAccordion";
+import { StoreBadges } from "../components/StoreBadges";
 import { FAQ_INTRO, FAQ_ITEMS } from "../content/faqItems";
 import { PRODUCT_DISPLAY_NAME } from "../lib/brand";
 import styles from "./HomePage.module.css";
@@ -335,6 +336,16 @@ export function HomePage() {
         </h2>
         <p className={styles.faqIntro}>{FAQ_INTRO}</p>
         <FaqAccordion items={FAQ_ITEMS} />
+      </section>
+
+      <section
+        className={styles.appsSection}
+        aria-labelledby="apps-heading"
+      >
+        <h2 id="apps-heading" className={styles.visuallyHidden}>
+          Mobile apps
+        </h2>
+        <StoreBadges showIntro />
       </section>
     </>
   );
