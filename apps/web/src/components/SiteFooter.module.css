@@ -72,3 +72,18 @@
   letter-spacing: -0.01em;
   color: var(--ink-muted);
 }
+
+@media (max-width: 768px), (pointer: coarse) {
+  .inner {
+    padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .link,
+  .feedbackLink {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.45rem 0.15rem;
+    margin: -0.35rem 0;
+  }
+}

@@ -1,0 +1,72 @@
+.wrap {
+  max-width: 28rem;
+  margin: clamp(2rem, 8vw, 3rem) auto;
+  padding: 0 clamp(1.25rem, 4vw, 2rem);
+}
+
+.card {
+  padding: 2rem 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  text-align: center;
+  box-shadow: var(--shadow-float);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 4vw, 1.75rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.message {
+  margin: 0.65rem 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  margin: 1.35rem 0 0;
+  padding: 0.65rem 1.35rem;
+  border-radius: var(--radius-lg);
+  font-family: var(--font-display);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--bg-elevated);
+  background: var(--ink);
+  transition:
+    background-color var(--duration-quick) ease,
+    transform var(--duration-quick) ease;
+}
+
+.primary:hover {
+  background: var(--accent-hover);
+  color: var(--bg-elevated);
+}
+
+.primary:active {
+  transform: scale(0.98);
+}
+
+.footer {
+  margin: 1rem 0 0;
+  font-size: 0.875rem;
+  color: var(--ink-muted);
+  line-height: 1.45;
+}
+
+@media (max-width: 768px), (pointer: coarse) {
+  .primary {
+    min-height: 2.75rem;
+    padding: 0.75rem 1.35rem;
+  }
+}

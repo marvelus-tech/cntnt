@@ -65,6 +65,7 @@ export function MediaThumbnail({
   onPhaseChange?: (phase: VisualPreviewPhase) => void;
 }) {
   const [url, setUrl] = useState<string | null>(null);
+  const [posterUrl, setPosterUrl] = useState<string | null>(null);
   const isImage = isImageSource(file);
   const isVideo = isVideoSource(file);
   const visual = isImage || isVideo;
@@ -81,10 +82,12 @@ export function MediaThumbnail({
   useEffect(() => {
     if (!visual) {
       setUrl(null);
+      setPosterUrl(null);
       setPhase("ready");
       return;
     }
     setPhase("loading");
+    setPosterUrl(null);
     if (isVideo && videoMimeUnsupported(file.type)) {
       setUrl(null);
       setPhase("fallback");
@@ -110,6 +113,25 @@ export function MediaThumbnail({
     setPhase("fallback");
   }
 
+  function captureVideoPoster(el: HTMLVideoElement): string | null {
+    try {
+      const maxEdge = 480;
+      const longest = Math.max(el.videoWidth, el.videoHeight);
+      const scale = longest > maxEdge ? maxEdge / longest : 1;
+      const w = Math.max(1, Math.round(el.videoWidth * scale));
+      const h = Math.max(1, Math.round(el.videoHeight * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return null;
+      ctx.drawImage(el, 0, 0, w, h);
+      return canvas.toDataURL("image/jpeg", 0.84);
+    } catch {
+      return null;
+    }
+  }
+
   function verifyVideoFrame(el: HTMLVideoElement) {
     if (el.videoWidth === 0 || el.videoHeight === 0) {
       markFallback();
@@ -117,6 +139,8 @@ export function MediaThumbnail({
     }
     const runPixelCheck = () => {
       if (videoFrameHasVisiblePixels(el)) {
+        const poster = captureVideoPoster(el);
+        if (poster) setPosterUrl(poster);
         markReady();
       } else {
         markFallback();
@@ -154,7 +178,7 @@ export function MediaThumbnail({
   }
 
   const showSpinner = visual && phase === "loading" && !isVideo;
-  const showVideoTile = isVideo && phase !== "ready";
+  const showVideoPlaceholder = isVideo && phase !== "ready";
   const Icon = isAudioSource(file)
     ? AudioTypeIcon
     : isVideo
@@ -188,7 +212,15 @@ export function MediaThumbnail({
           onError={markFallback}
         />
       ) : null}
-      {isVideo && phase === "ready" && url ? (
+      {isVideo && phase === "ready" && posterUrl ? (
+        <img
+          className={styles.mediaPreviewVisual}
+          src={posterUrl}
+          alt=""
+          aria-hidden
+        />
+      ) : null}
+      {isVideo && phase === "ready" && !posterUrl && url ? (
         <video
           className={styles.mediaPreviewVisual}
           src={url}
@@ -198,7 +230,7 @@ export function MediaThumbnail({
           aria-hidden
         />
       ) : null}
-      {!visual || phase === "fallback" || showVideoTile ? (
+      {!visual || phase === "fallback" || showVideoPlaceholder ? (
         <span className={styles.mediaPreviewIcon} aria-hidden>
           <Icon />
           <span className={styles.mediaPreviewIconLabel}>

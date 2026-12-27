@@ -1,0 +1,36 @@
+/* Mobile polish: iOS input zoom, tap feedback, safe areas (see component modules for 44px targets). */
+
+@media (max-width: 768px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]),
+  textarea,
+  select {
+    font-size: 1rem;
+    line-height: 1.45;
+  }
+}
+
+button,
+a,
+[role="button"] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (pointer: coarse) {
+  button:active:not(:disabled),
+  a:active {
+    opacity: 0.9;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @media (pointer: coarse) {
+    button:active:not(:disabled),
+    a:active {
+      transition: opacity 120ms ease, transform 120ms ease;
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+  }
+}

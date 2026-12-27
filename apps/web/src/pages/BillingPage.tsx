@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { SignInGate } from "../components/SignInGate";
 import { useAppSession } from "../hooks/useAppSession";
 import {
   fetchBillingBalance,
@@ -99,7 +100,9 @@ function packButtonLabel(pack: BillingPackCard): string {
 
 export function BillingPage() {
   const { session } = useAppSession();
+  const location = useLocation();
   const navigate = useNavigate();
+  const billingReturnPath = `${location.pathname}${location.search}`;
   const [searchParams, setSearchParams] = useSearchParams();
   const checkoutState = searchParams.get("checkout");
 
@@ -207,13 +210,11 @@ export function BillingPage() {
   if (auth === "out") {
     return (
       <div className={styles.page}>
-        <div className={styles.signInCard}>
-          <h1 className={styles.title}>Billing</h1>
-          <p className={styles.sub}>Sign in to manage reels and checkout.</p>
-          <Link className={styles.signInLink} to="/sign-in">
-            Sign in
-          </Link>
-        </div>
+        <SignInGate
+          title="Billing"
+          message="Sign in to manage your reels and billing."
+          returnPath={billingReturnPath}
+        />
       </div>
     );
   }

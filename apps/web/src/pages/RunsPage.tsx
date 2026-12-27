@@ -9,6 +9,7 @@ import {
   runCardTitle,
 } from "../lib/runPoster";
 import { RunCardOverflowMenu } from "../components/RunCardOverflowMenu";
+import { signInHref } from "../lib/safeReturnPath";
 import styles from "./RunsPage.module.css";
 
 interface RunListItem {
@@ -33,7 +34,7 @@ interface ApiKeyItem {
   revokedAt: string | null;
 }
 
-const SIGN_IN_HREF = "/sign-in";
+const SIGN_IN_HREF = signInHref("/runs");
 
 /** List URL hits the catch-all segment; bare `/api/runs` is not routed on Vercel. */
 const RUNS_LIST_API = "/api/runs/_index";

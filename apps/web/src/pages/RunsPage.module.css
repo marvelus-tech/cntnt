@@ -271,6 +271,20 @@
   color: var(--ink);
 }
 
+@media (max-width: 768px), (pointer: coarse) {
+  .primaryBtn {
+    min-height: 2.75rem;
+  }
+
+  .textLink {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.35rem 0.15rem;
+    margin: -0.35rem 0;
+  }
+}
+
 .muted {
   color: var(--ink-muted);
   font-size: 0.875rem;

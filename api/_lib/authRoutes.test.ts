@@ -115,6 +115,27 @@ describe("handleMagicLink POST", () => {
     assert.match(body.previewLink ?? "", /\/api\/auth\/callback\?token=/);
   });
 
+  it("embeds safe returnTo as next on the magic link", async () => {
+    process.env.NODE_ENV = "test";
+    delete process.env.AUTH_EMAIL_API_KEY;
+    process.env.APP_URL = "https://r33l.si";
+    process.env.AUTH_SESSION_SECRET =
+      "test-secret-test-secret-test-secret!!";
+    const res = mockRes();
+    await handleMagicLink(
+      {
+        method: "POST",
+        body: { email: "a@example.com", returnTo: "/settings/billing" },
+      } as VercelRequest,
+      res,
+    );
+    restoreEnv();
+    assert.equal(res.statusCode, 200);
+    const body = res.jsonBody as { previewLink?: string };
+    const url = new URL(body.previewLink ?? "https://x/");
+    assert.equal(url.searchParams.get("next"), "/settings/billing");
+  });
+
   it("emails in production and omits previewLink", async () => {
     const fetchMock = mock.fn(async () =>
       new Response(JSON.stringify({ id: "1" }), { status: 200 }),

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { safeReturnPath } from "../lib/safeReturnPath";
 import styles from "./AuthCallbackPage.module.css";
 
 /** Legacy SPA path: forwards token exchange to the API cookie handler. */
@@ -16,10 +17,11 @@ export function AuthCallbackPage() {
       return;
     }
     setStatus("redirecting");
-    window.location.replace(
-      `/api/auth/callback?token=${encodeURIComponent(token)}`,
-    );
-  }, [token]);
+    const apiParams = new URLSearchParams({ token });
+    const next = safeReturnPath(params.get("next"));
+    if (next) apiParams.set("next", next);
+    window.location.replace(`/api/auth/callback?${apiParams.toString()}`);
+  }, [params, token]);
 
   return (
     <section className={styles.card} aria-live="polite">

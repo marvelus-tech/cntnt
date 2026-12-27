@@ -272,3 +272,21 @@
     height: 4.75rem;
   }
 }
+
+@media (max-width: 768px), (pointer: coarse) {
+  .chip,
+  .chipOn {
+    min-height: 2.75rem;
+    padding: 0.45rem 0.85rem;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .swatch,
+  .swatchOn {
+    width: 2.75rem;
+    height: 2.75rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+}

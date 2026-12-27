@@ -92,3 +92,16 @@
   margin-top: 1.25rem;
   font-weight: 600;
 }
+
+@media (max-width: 768px), (pointer: coarse) {
+  .submit {
+    min-height: 2.75rem;
+  }
+
+  .back {
+    min-height: 2.75rem;
+    display: inline-flex;
+    align-items: center;
+    padding: 0.35rem 0;
+  }
+}

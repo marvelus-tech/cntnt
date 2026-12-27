@@ -6,6 +6,7 @@ import { GeneratePage } from "./pages/GeneratePage";
 import { HomePage } from "./pages/HomePage";
 import { RunsPage } from "./pages/RunsPage";
 import { BillingPage } from "./pages/BillingPage";
+import { SettingsPage } from "./pages/SettingsPage";
 import { VideoStudioPage } from "./pages/VideoStudioPage";
 
 /** Every route must be registered here (no file-based magic). Paths: routePaths.ts */
@@ -18,6 +19,8 @@ export const router = createBrowserRouter([
       { path: "generate", element: <GeneratePage /> },
       { path: "studio/video", element: <VideoStudioPage /> },
       { path: "runs", element: <RunsPage /> },
+      { path: "billing", element: <BillingPage /> },
+      { path: "settings", element: <SettingsPage /> },
       { path: "settings/billing", element: <BillingPage /> },
       { path: "sign-in", element: <SignInPage /> },
       { path: "work", element: <Navigate to="/runs" replace /> },
