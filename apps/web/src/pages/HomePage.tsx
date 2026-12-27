@@ -4,7 +4,6 @@ import { Link, useLocation } from "react-router-dom";
 import { FaqAccordion } from "../components/FaqAccordion";
 import { StoreBadges } from "../components/StoreBadges";
 import { FAQ_INTRO, FAQ_ITEMS } from "../content/faqItems";
-import { PRODUCT_DISPLAY_NAME } from "../lib/brand";
 import styles from "./HomePage.module.css";
 
 /** Fallback poster when the rotating hero pool has not resolved yet. */
@@ -245,9 +244,8 @@ export function HomePage() {
               </p>
 
               <p className={styles.heroLead}>
-                Bring clips, stills, voiceover, or soundtrack with a short brief.
-                {` ${PRODUCT_DISPLAY_NAME} `}
-                edits, captions, and exports a reel you can post.
+                Turn clips, stills, and audio into edited, captioned reels ready
+                to post.
               </p>
 
               <div className={styles.heroActions}>
