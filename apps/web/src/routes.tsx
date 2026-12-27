@@ -19,6 +19,7 @@ export const router = createBrowserRouter([
       { path: "studio/video", element: <VideoStudioPage /> },
       { path: "runs", element: <RunsPage /> },
       { path: "settings/billing", element: <BillingPage /> },
+      { path: "billing", element: <Navigate to="/settings/billing" replace /> },
       { path: "sign-in", element: <SignInPage /> },
       { path: "work", element: <Navigate to="/runs" replace /> },
       { path: "auth/callback", element: <AuthCallbackPage /> },

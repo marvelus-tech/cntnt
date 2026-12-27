@@ -1,0 +1,36 @@
+{
+  "name": "@cntnt/mobile",
+  "version": "0.0.0",
+  "private": true,
+  "description": "R33L Capacitor shells (iOS + Android) loading https://r33l.si",
+  "scripts": {
+    "cap:sync": "cap sync",
+    "cap:copy": "cap copy",
+    "cap:open:ios": "cap open ios",
+    "cap:open:android": "cap open android",
+    "assets:generate": "node scripts/generate-brand-assets.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.2",
+    "@capacitor/app": "^7.0.2",
+    "@capacitor/browser": "^7.0.2",
+    "@capacitor/core": "^7.4.2",
+    "@capacitor/filesystem": "^7.1.4",
+    "@capacitor/haptics": "^7.0.2",
+    "@capacitor/ios": "^7.4.2",
+    "@capacitor/share": "^7.0.2",
+    "@capacitor/status-bar": "^7.0.2",
+    "@r33l/storefront-country": "file:./plugins/storefront-country"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^7.4.2",
+    "typescript": "^5.7.2"
+  },
+  "capacitor": {
+    "platforms": [
+      "ios",
+      "android"
+    ]
+  }
+}

@@ -1,4 +1,6 @@
 import { Link } from "react-router-dom";
+import { useMobileBilling } from "../hooks/useMobileBilling";
+import { canShowInAppCheckout } from "../lib/mobileBilling";
 import { BILLING_SETTINGS_PATH, reelShortfallMessage } from "../lib/creditsConfig";
 import type { InsufficientCreditsError } from "../lib/api/insufficientCredits";
 import styles from "./ReelExportInsufficientCredits.module.css";
@@ -23,6 +25,8 @@ export function ReelExportInsufficientCredits({
   previewReady = false,
   variant = "default",
 }: ReelExportInsufficientCreditsProps) {
+  const { policy } = useMobileBilling();
+  const showPurchaseCta = canShowInAppCheckout(policy);
   const href = billingHref(error?.buyUrl);
   const isReady = variant === "ready" || (previewReady && !error);
   const panelClass = isReady ? styles.panelReady : styles.panel;
@@ -40,7 +44,7 @@ export function ReelExportInsufficientCredits({
     <div className={panelClass} role="status" aria-live="polite">
       <p className={styles.heading}>{heading}</p>
       <p className={styles.message}>{message}</p>
-      {variant !== "ready" ? (
+      {variant !== "ready" && showPurchaseCta ? (
         <Link className={styles.primaryCta} to={href}>
           Reel packs on Billing
         </Link>

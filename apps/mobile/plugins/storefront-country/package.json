@@ -1,0 +1,31 @@
+{
+  "name": "@r33l/storefront-country",
+  "version": "0.0.1",
+  "description": "Reads App Store storefront country code for billing compliance",
+  "main": "dist/esm/index.js",
+  "module": "dist/esm/index.js",
+  "types": "dist/esm/index.d.ts",
+  "files": [
+    "dist/",
+    "ios/Sources",
+    "R33lStorefrontCountry.podspec"
+  ],
+  "author": "R33L",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@capacitor/core": "^7.4.2"
+  },
+  "capacitor": {
+    "ios": {
+      "src": "ios"
+    }
+  },
+  "scripts": {
+    "build": "npm run clean && tsc",
+    "clean": "rm -rf dist"
+  },
+  "devDependencies": {
+    "@capacitor/core": "^7.4.2",
+    "typescript": "^5.7.2"
+  }
+}

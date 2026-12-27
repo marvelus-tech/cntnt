@@ -11,6 +11,8 @@ describe("routes", () => {
       "/sign-in",
       "/work",
       "/auth/callback",
+      "/settings/billing",
+      "/billing",
     ]);
   });
 });

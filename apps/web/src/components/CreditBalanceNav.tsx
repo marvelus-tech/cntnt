@@ -1,5 +1,7 @@
 import { Film } from "lucide-react";
 import { Link } from "react-router-dom";
+import { useMobileBilling } from "../hooks/useMobileBilling";
+import { canShowInAppCheckout } from "../lib/mobileBilling";
 import { reelBalanceState } from "../lib/creditsConfig";
 import styles from "./CreditBalanceNav.module.css";
 
@@ -34,7 +36,11 @@ export function CreditBalanceNav({
     .filter(Boolean)
     .join(" ");
 
-  const showCta = !billingAdmin && (state === "low" || state === "empty");
+  const { policy } = useMobileBilling();
+  const showCta =
+    canShowInAppCheckout(policy) &&
+    !billingAdmin &&
+    (state === "low" || state === "empty");
 
   return (
     <Link

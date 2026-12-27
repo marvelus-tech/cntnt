@@ -1,3 +1,4 @@
+import { shareOrDownloadMp4 } from "./native";
 import { mediaJobDownloadUrl } from "./mediaJobDownload";
 
 export async function downloadExportMp4(
@@ -31,18 +32,7 @@ export async function downloadExportMp4(
         lastError = "Export file is empty";
         continue;
       }
-      const objectUrl = URL.createObjectURL(blob);
-      try {
-        const anchor = document.createElement("a");
-        anchor.href = objectUrl;
-        anchor.download = `r33l-${jobId}.mp4`;
-        anchor.rel = "noopener";
-        document.body.appendChild(anchor);
-        anchor.click();
-        anchor.remove();
-      } finally {
-        URL.revokeObjectURL(objectUrl);
-      }
+      await shareOrDownloadMp4(jobId, blob);
       return;
     } catch (e) {
       lastError = e instanceof Error ? e.message : "Download failed";

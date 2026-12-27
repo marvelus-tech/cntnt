@@ -21,6 +21,8 @@ import {
 } from "../lib/billingCatalog";
 import { canAffordReelExport } from "../lib/reelExportAffordance";
 import type { InsufficientCreditsError } from "../lib/api/insufficientCredits";
+import { useMobileBilling } from "../hooks/useMobileBilling";
+import { canShowInAppCheckout } from "../lib/mobileBilling";
 import { downloadExportMp4 } from "../lib/downloadExportMp4";
 import { exportReadyPosterStyle } from "../lib/runPoster";
 import { ReelExportInsufficientCredits } from "./ReelExportInsufficientCredits";
@@ -107,6 +109,8 @@ export function ReelExportCard({
   const [reviewOpen, setReviewOpen] = useState(false);
   const [downloadBusy, setDownloadBusy] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const { policy: mobileCheckoutPolicy } = useMobileBilling();
+  const showInAppCheckout = canShowInAppCheckout(mobileCheckoutPolicy);
 
   useEffect(() => {
     const technical = stubPipelineTechnicalDetail({
@@ -204,6 +208,7 @@ export function ReelExportCard({
     STATIC_BILLING_CATALOG.packs.find((p) => p.sku === BILLING_SKU_REEL_PACK)
       ?.priceLabel ?? "$5";
   const needsReelsPurchaseCta =
+    showInAppCheckout &&
     cannotAffordExport &&
     !billingAdmin &&
     Boolean(houseProject) &&

@@ -1,4 +1,6 @@
 import { Link } from "react-router-dom";
+import { useMobileBilling } from "../hooks/useMobileBilling";
+import { canShowInAppCheckout } from "../lib/mobileBilling";
 import { CREDITS_PER_STUDIO_GENERATE } from "../lib/creditsConfig";
 import type { InsufficientCreditsError } from "../lib/api/insufficientCredits";
 import styles from "./InsufficientCreditsPanel.module.css";
@@ -13,6 +15,8 @@ function billingHref(buyUrl: string | undefined): string {
 }
 
 export function InsufficientCreditsPanel({ error }: InsufficientCreditsPanelProps) {
+  const { policy } = useMobileBilling();
+  const showPurchaseCta = canShowInAppCheckout(policy);
   const href = billingHref(error.buyUrl);
 
   return (
@@ -33,9 +37,11 @@ export function InsufficientCreditsPanel({ error }: InsufficientCreditsPanelProp
         A full Studio run uses about {CREDITS_PER_STUDIO_GENERATE} credits for caption and
         reel plan. Top up to continue.
       </p>
-      <Link className={styles.primaryCta} to={href}>
-        Add credits
-      </Link>
+      {showPurchaseCta ? (
+        <Link className={styles.primaryCta} to={href}>
+          Add credits
+        </Link>
+      ) : null}
     </div>
   );
 }
