@@ -46,3 +46,10 @@
 .navBtn:not(:disabled):hover {
   background: var(--accent-soft);
 }
+
+@media (max-width: 768px), (pointer: coarse) {
+  .navBtn {
+    min-height: 2.75rem;
+    padding: 0.55rem 1rem;
+  }
+}

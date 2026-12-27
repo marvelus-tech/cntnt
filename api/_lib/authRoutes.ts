@@ -16,6 +16,7 @@ import { sendMagicLinkViaResend } from "./magicLinkEmail.js";
 import { hasPostgres } from "./postgres.js";
 import { upsertUser } from "./users.js";
 import { parseJsonBody } from "./requestBody.js";
+import { safeReturnPath } from "./safeReturnPath.js";
 
 const AUTH_API_PREFIX = "/api/auth";
 
@@ -69,8 +70,11 @@ export async function handleMagicLink(
     return;
   }
 
-  const body = await parseJsonBody<{ email?: string }>(req);
+  const body = await parseJsonBody<{ email?: string; returnTo?: string }>(req);
   const email = body && "email" in body ? String(body.email ?? "") : "";
+  const returnTo = safeReturnPath(
+    body && "returnTo" in body ? String(body.returnTo ?? "") : null,
+  );
 
   if (!email || !email.includes("@")) {
     res.status(400).json({ error: "Valid email required" });
@@ -87,7 +91,11 @@ export async function handleMagicLink(
   const token =
     signed ??
     `stub_${Buffer.from(email).toString("base64url").slice(0, 24)}`;
-  const link = `${appUrl}/api/auth/callback?token=${encodeURIComponent(token)}`;
+  const callbackParams = new URLSearchParams({
+    token,
+  });
+  if (returnTo) callbackParams.set("next", returnTo);
+  const link = `${appUrl}/api/auth/callback?${callbackParams.toString()}`;
 
   const isProd = process.env.NODE_ENV === "production";
   const emailApiKey = process.env.AUTH_EMAIL_API_KEY?.trim() ?? "";
@@ -192,7 +200,11 @@ export async function handleAuthCallback(
     return;
   }
 
-  res.redirect(302, `${appUrl}/generate`);
+  const nextPath =
+    safeReturnPath(
+      typeof req.query.next === "string" ? req.query.next : null,
+    ) ?? "/generate";
+  res.redirect(302, `${appUrl}${nextPath}`);
 }
 
 export async function handleSession(

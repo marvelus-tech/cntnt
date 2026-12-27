@@ -68,6 +68,7 @@ import {
   type ReelPrepareProgress,
 } from "../lib/generatingStatus";
 import { useAppSession } from "../hooks/useAppSession";
+import { signInHref } from "../lib/safeReturnPath";
 import { useCreditBalance } from "../hooks/useCreditBalance";
 import styles from "./GeneratePage.module.css";
 
@@ -923,7 +924,7 @@ export function GeneratePage() {
                         {needsSignInForError ? (
                           <Link
                             className={styles.errorPrimary}
-                            to="/sign-in?next=/generate"
+                            to={signInHref("/generate")}
                           >
                             Sign in
                           </Link>

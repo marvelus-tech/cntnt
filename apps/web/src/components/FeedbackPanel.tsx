@@ -31,6 +31,8 @@ export function FeedbackPanel({ open, onClose }: FeedbackPanelProps) {
 
   useEffect(() => {
     if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     setSent(false);
     setError(null);
     setMessage("");
@@ -42,7 +44,10 @@ export function FeedbackPanel({ open, onClose }: FeedbackPanelProps) {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
   }, [onClose, open, session.email]);
 
   if (!open) return null;

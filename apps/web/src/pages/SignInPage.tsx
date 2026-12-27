@@ -1,5 +1,7 @@
-import { FormEvent, useState } from "react";
-import { Link } from "react-router-dom";
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useAppSession } from "../hooks/useAppSession";
+import { safeReturnPath } from "../lib/safeReturnPath";
 import styles from "./SignInPage.module.css";
 
 type SubmitState =
@@ -11,6 +13,18 @@ type SubmitState =
 export function SignInPage() {
   const [email, setEmail] = useState("");
   const [state, setState] = useState<SubmitState>({ kind: "idle" });
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { session } = useAppSession();
+  const nextPath = useMemo(
+    () => safeReturnPath(searchParams.get("next")),
+    [searchParams],
+  );
+
+  useEffect(() => {
+    if (session.loading || !session.authenticated) return;
+    navigate(nextPath ?? "/generate", { replace: true });
+  }, [navigate, nextPath, session.authenticated, session.loading]);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -25,7 +39,10 @@ export function SignInPage() {
       const res = await fetch("/api/auth/magic-link", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: trimmed }),
+        body: JSON.stringify({
+          email: trimmed,
+          ...(nextPath ? { returnTo: nextPath } : {}),
+        }),
       });
       const data = (await res.json()) as {
         error?: string;

@@ -18,6 +18,7 @@
   right: 0;
   bottom: 0;
   width: min(22rem, 100vw);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
   display: flex;
   flex-direction: column;
   border-left: 1px solid var(--border);
@@ -167,4 +168,25 @@
   font-size: 0.75rem;
   color: var(--ink-muted);
   word-break: break-all;
+}
+
+@media (max-width: 768px), (pointer: coarse) {
+  .close {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0.45rem 0.75rem;
+  }
+
+  .star,
+  .starOn {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0.35rem 0.55rem;
+    display: grid;
+    place-items: center;
+  }
+
+  .submit {
+    min-height: 2.75rem;
+  }
 }

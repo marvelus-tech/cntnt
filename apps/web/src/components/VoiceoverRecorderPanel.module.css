@@ -55,6 +55,15 @@
   cursor: not-allowed;
 }
 
+@media (max-width: 768px), (pointer: coarse) {
+  .recordCta {
+    min-height: 2.75rem;
+    padding: 0.5rem 0.85rem;
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
 .hint {
   margin: 0;
   font-size: 0.8125rem;

@@ -50,3 +50,16 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+@media (max-width: 768px), (pointer: coarse) {
+  .labelNav {
+    min-height: 2.75rem;
+    padding: 0.5rem 0.65rem;
+    margin: -0.35rem -0.35rem -0.35rem 0;
+  }
+
+  .sectionUtility {
+    min-height: 2.75rem;
+    padding: 0.5rem 0.75rem;
+  }
+}
