@@ -1,4 +1,6 @@
 import { Link } from "react-router-dom";
+import { useMobileBilling } from "../hooks/useMobileBilling";
+import { canShowInAppCheckout } from "../lib/mobileBilling";
 import type { InsufficientCreditsError } from "../lib/api/insufficientCredits";
 import styles from "./InsufficientCreditsPanel.module.css";
 
@@ -12,6 +14,8 @@ function billingHref(buyUrl: string | undefined): string {
 }
 
 export function InsufficientCreditsPanel({ error }: InsufficientCreditsPanelProps) {
+  const { policy } = useMobileBilling();
+  const showPurchaseCta = canShowInAppCheckout(policy);
   const href = billingHref(error.buyUrl);
 
   return (
@@ -32,9 +36,11 @@ export function InsufficientCreditsPanel({ error }: InsufficientCreditsPanelProp
         Reel packs on Billing cover MP4 exports. Caption-only runs from text files
         draw from the same balance shown in the header.
       </p>
-      <Link className={styles.primaryCta} to={href}>
-        Open Billing
-      </Link>
+      {showPurchaseCta ? (
+        <Link className={styles.primaryCta} to={href}>
+          Open Billing
+        </Link>
+      ) : null}
     </div>
   );
 }

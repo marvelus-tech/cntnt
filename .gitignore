@@ -1,6 +1,7 @@
 node_modules/
 .cache/
 dist/
+!apps/mobile/plugins/storefront-country/dist/
 .env
 .env.local
 .vercel

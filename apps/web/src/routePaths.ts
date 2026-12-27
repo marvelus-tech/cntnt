@@ -10,6 +10,8 @@ export const ROUTE_PATHS = [
   "/sign-in",
   "/work",
   "/auth/callback",
+  "/settings/billing",
+  "/billing",
 ] as const;
 
 export type AppRoutePath = (typeof ROUTE_PATHS)[number];

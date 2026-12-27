@@ -22,6 +22,7 @@ export const router = createBrowserRouter([
       { path: "billing", element: <BillingPage /> },
       { path: "settings", element: <SettingsPage /> },
       { path: "settings/billing", element: <BillingPage /> },
+      { path: "billing", element: <Navigate to="/settings/billing" replace /> },
       { path: "sign-in", element: <SignInPage /> },
       { path: "work", element: <Navigate to="/runs" replace /> },
       { path: "auth/callback", element: <AuthCallbackPage /> },

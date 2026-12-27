@@ -18,6 +18,13 @@ import {
   LEGACY_CREDITS_PER_REEL,
   walletReelsFromCredits,
 } from "../lib/creditsConfig";
+import { useMobileBilling } from "../hooks/useMobileBilling";
+import { openExternalUrl } from "../lib/native";
+import {
+  canShowInAppCheckout,
+  canShowManageOnWebAccount,
+  MANAGE_ACCOUNT_WEB_URL,
+} from "../lib/mobileBilling";
 import styles from "./BillingPage.module.css";
 
 const MENU_ROWS = [
@@ -117,6 +124,11 @@ export function BillingPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [checkoutBusy, setCheckoutBusy] = useState<BillingSku | null>(null);
+  const [manageBusy, setManageBusy] = useState(false);
+  const { policy: mobileCheckoutPolicy, loading: mobileBillingLoading } =
+    useMobileBilling();
+  const showStripeCheckout = canShowInAppCheckout(mobileCheckoutPolicy);
+  const showManageOnWeb = canShowManageOnWebAccount(mobileCheckoutPolicy);
 
   const auth: "loading" | "in" | "out" = session.loading
     ? "loading"
@@ -175,6 +187,20 @@ export function BillingPage() {
     setSearchParams(next, { replace: true });
   }, [checkoutState, auth, load, searchParams, setSearchParams]);
 
+  async function onManageAccountOnWeb() {
+    setManageBusy(true);
+    setError(null);
+    try {
+      await openExternalUrl(MANAGE_ACCOUNT_WEB_URL);
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "Could not open your account on the web.",
+      );
+    } finally {
+      setManageBusy(false);
+    }
+  }
+
   async function onBuy(sku: BillingSku) {
     setCheckoutBusy(sku);
     setError(null);
@@ -199,7 +225,11 @@ export function BillingPage() {
     [packs, creatorMonthlyActive],
   );
 
-  if (auth === "loading" || (auth === "in" && loading && balanceReels === null && !error)) {
+  if (
+    auth === "loading" ||
+    mobileBillingLoading ||
+    (auth === "in" && loading && balanceReels === null && !error)
+  ) {
     return (
       <div className={styles.page}>
         <p className={styles.muted}>Loading billing…</p>
@@ -252,8 +282,18 @@ export function BillingPage() {
           Reel balance
         </p>
         <p className={styles.balanceValue}>
-          {balanceReels !== null ? reelsForUi.toLocaleString("en-AU") : "—"}
+          {balanceReels !== null ? reelsForUi.toLocaleString("en-AU") : "n/a"}
         </p>
+        {showManageOnWeb ? (
+          <button
+            type="button"
+            className={styles.buyBtn}
+            disabled={manageBusy}
+            onClick={() => void onManageAccountOnWeb()}
+          >
+            {manageBusy ? "Opening Safari…" : "Manage account on r33l.si"}
+          </button>
+        ) : null}
         {freeTrialAvailable ? (
           <p className={styles.muted}>{freeBlurb}</p>
         ) : null}
@@ -265,59 +305,63 @@ export function BillingPage() {
         ) : null}
       </section>
 
-      <section aria-labelledby="free-heading">
-        <h2 id="free-heading" className={styles.sectionTitle}>
-          Free
-        </h2>
-        <article className={styles.packCard}>
-          <h3 className={styles.packName}>Starter</h3>
-          <p className={styles.packMeta}>$0</p>
-          <p className={styles.muted}>{freeBlurb}</p>
-        </article>
-      </section>
+      {showStripeCheckout ? (
+        <>
+          <section aria-labelledby="free-heading">
+            <h2 id="free-heading" className={styles.sectionTitle}>
+              Free
+            </h2>
+            <article className={styles.packCard}>
+              <h3 className={styles.packName}>Starter</h3>
+              <p className={styles.packMeta}>$0</p>
+              <p className={styles.muted}>{freeBlurb}</p>
+            </article>
+          </section>
 
-      <section aria-labelledby="packs-heading">
-        <h2 id="packs-heading" className={styles.sectionTitle}>
-          Reel packs
-        </h2>
-        <div className={styles.packGrid}>
-          {visiblePacks.map((pack) => {
-            const disabled =
-              checkoutBusy !== null ||
-              (pack.requiresActiveCreatorMonthly && !creatorMonthlyActive);
-            return (
-              <article key={pack.sku} className={styles.packCard}>
-                <h3 className={styles.packName}>{pack.name}</h3>
-                <p className={styles.packMeta}>
-                  {pack.priceLabel}
-                  {pack.reelsGranted > 0
-                    ? ` · ${pack.reelsGranted} reels`
-                    : ""}
-                  {pack.maxCleanExportSec
-                    ? ` · up to ${pack.maxCleanExportSec}s`
-                    : ""}
-                </p>
-                <p className={styles.muted}>{pack.blurb}</p>
-                <button
-                  type="button"
-                  className={styles.buyBtn}
-                  disabled={disabled}
-                  onClick={() => void onBuy(pack.sku)}
-                >
-                  {checkoutBusy === pack.sku
-                    ? "Opening checkout…"
-                    : packButtonLabel(pack)}
-                </button>
-              </article>
-            );
-          })}
-        </div>
-        {!creatorMonthlyActive ? (
-          <p className={styles.muted}>
-            Creator Top-Up unlocks after you subscribe to Creator Monthly.
-          </p>
-        ) : null}
-      </section>
+          <section aria-labelledby="packs-heading">
+            <h2 id="packs-heading" className={styles.sectionTitle}>
+              Reel packs
+            </h2>
+            <div className={styles.packGrid}>
+              {visiblePacks.map((pack) => {
+                const disabled =
+                  checkoutBusy !== null ||
+                  (pack.requiresActiveCreatorMonthly && !creatorMonthlyActive);
+                return (
+                  <article key={pack.sku} className={styles.packCard}>
+                    <h3 className={styles.packName}>{pack.name}</h3>
+                    <p className={styles.packMeta}>
+                      {pack.priceLabel}
+                      {pack.reelsGranted > 0
+                        ? ` · ${pack.reelsGranted} reels`
+                        : ""}
+                      {pack.maxCleanExportSec
+                        ? ` · up to ${pack.maxCleanExportSec}s`
+                        : ""}
+                    </p>
+                    <p className={styles.muted}>{pack.blurb}</p>
+                    <button
+                      type="button"
+                      className={styles.buyBtn}
+                      disabled={disabled}
+                      onClick={() => void onBuy(pack.sku)}
+                    >
+                      {checkoutBusy === pack.sku
+                        ? "Opening checkout…"
+                        : packButtonLabel(pack)}
+                    </button>
+                  </article>
+                );
+              })}
+            </div>
+            {!creatorMonthlyActive ? (
+              <p className={styles.muted}>
+                Creator Top-Up unlocks after you subscribe to Creator Monthly.
+              </p>
+            ) : null}
+          </section>
+        </>
+      ) : null}
 
       <section aria-labelledby="menu-heading">
         <h2 id="menu-heading" className={styles.sectionTitle}>

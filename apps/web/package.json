@@ -12,9 +12,17 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@capacitor/app": "^7.0.2",
+    "@capacitor/browser": "^7.0.2",
+    "@capacitor/core": "^7.4.2",
+    "@capacitor/filesystem": "^7.1.4",
+    "@capacitor/haptics": "^7.0.2",
+    "@capacitor/share": "^7.0.2",
+    "@capacitor/status-bar": "^7.0.2",
     "@cntnt/edit-recipe": "*",
     "@cntnt/pipeline": "*",
     "@cntnt/remotion-templates": "*",
+    "@r33l/storefront-country": "file:../mobile/plugins/storefront-country",
     "@remotion/player": "^4.0.240",
     "@vercel/blob": "^2.9.0",
     "lucide-react": "^1.94.0",
