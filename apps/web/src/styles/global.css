@@ -14,6 +14,10 @@
   --accent: #121110;
   --accent-hover: #2a2826;
   --accent-soft: #e8e4dc;
+  /* Bold studio red for marketing links and highlights (replaces legacy pink). */
+  --studio-red: #e12d2d;
+  --studio-red-hover: #c41e1e;
+  --studio-red-soft: rgb(225 45 45 / 12%);
   --danger: #b91c1c;
   --radius-sm: 8px;
   --radius-md: 16px;
