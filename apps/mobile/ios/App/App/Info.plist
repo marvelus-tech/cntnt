@@ -53,5 +53,7 @@
 	<string>R33L saves exported reels to your photo library when you choose Save Video.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>R33L uses the camera when you capture clips in Studio.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 </dict>
 </plist>

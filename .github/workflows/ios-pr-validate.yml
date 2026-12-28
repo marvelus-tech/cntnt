@@ -1,0 +1,51 @@
+name: iOS PR validate
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "apps/mobile/**"
+      - "package-lock.json"
+      - ".github/workflows/ios-pr-validate.yml"
+      - ".github/actions/ios-capacitor-prepare/**"
+
+concurrency:
+  group: ios-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  simulator-build:
+    name: Unsigned simulator build
+    runs-on: macos-15
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Prepare Capacitor iOS
+        uses: ./.github/actions/ios-capacitor-prepare
+
+      - name: Build for iOS Simulator (unsigned)
+        working-directory: apps/mobile/ios/App
+        run: |
+          set -euo pipefail
+          xcodebuild build \
+            -workspace App.xcworkspace \
+            -scheme App \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination "generic/platform=iOS Simulator" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            ONLY_ACTIVE_ARCH=NO

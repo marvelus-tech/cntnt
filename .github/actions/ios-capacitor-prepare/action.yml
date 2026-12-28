@@ -1,0 +1,24 @@
+name: Prepare Capacitor iOS project
+description: Install deps, build storefront plugin, sync Capacitor, and run CocoaPods for apps/mobile.
+
+runs:
+  using: composite
+  steps:
+    - name: Install workspace dependencies
+      shell: bash
+      run: npm ci
+
+    - name: Build @r33l/storefront-country
+      shell: bash
+      working-directory: apps/mobile/plugins/storefront-country
+      run: npm run build
+
+    - name: Capacitor sync (iOS)
+      shell: bash
+      working-directory: apps/mobile
+      run: npx cap sync ios
+
+    - name: CocoaPods install
+      shell: bash
+      working-directory: apps/mobile/ios/App
+      run: pod install --repo-update
