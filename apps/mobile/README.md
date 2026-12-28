@@ -16,7 +16,7 @@ App Store Connect Vendor ID `95430332` is for console billing; signing uses Team
 ## Prerequisites
 
 - Node 22 (repo root `npm ci`)
-- Xcode 16+ (macOS) for iOS archives
+- Xcode 16+ (macOS) for iOS archives; deployment target iOS 15+
 - Android Studio with SDK 35+ for Android builds
 - Apple Developer Program membership and App Store Connect app record for `si.r33l.app`
 
@@ -62,6 +62,27 @@ Universal Links are already configured in `apps/web/public/.well-known/apple-app
 3. Associated Domains entitlement includes `applinks:r33l.si` (see `ios/App/App/App.entitlements`). Enable the capability in Xcode if it is not active yet.
 
 4. Product → Archive, then upload to App Store Connect and distribute via TestFlight.
+
+### CI (GitHub Actions)
+
+| Workflow | Trigger | Secrets |
+| --- | --- | --- |
+| [ios-pr-validate.yml](../../.github/workflows/ios-pr-validate.yml) | Pull requests touching `apps/mobile` | None (unsigned simulator build) |
+| [ios-testflight.yml](../../.github/workflows/ios-testflight.yml) | Manual **workflow_dispatch** on `main` or `release/*` only | App Store Connect API key (see below) |
+
+**Repository secrets** (Settings → Secrets and variables → Actions):
+
+| Secret | Value |
+| --- | --- |
+| `APP_STORE_CONNECT_KEY_ID` | API key ID (10 characters) |
+| `APP_STORE_CONNECT_ISSUER_ID` | Issuer UUID from App Store Connect → Users and Access → Integrations |
+| `APP_STORE_CONNECT_PRIVATE_KEY` | Full contents of the `.p8` file (including `BEGIN` / `END` lines). Newlines must be preserved when pasting. |
+
+**Minimum API key role:** **Developer** (Certificates, Identifiers & Profiles plus upload). **App Manager** can upload builds but cannot create signing assets; use **Developer** or **Admin** so Xcode automatic signing on the runner can fetch or create the distribution certificate and App Store provisioning profile without extra P12/Match secrets.
+
+**Run TestFlight upload:** Actions → **iOS TestFlight upload** → Run workflow → choose branch `main` (or `release/...`) → optional marketing version (default `1.0`). Build number is the workflow `run_number` (unique per upload). The workflow does not run on pull requests and never uses `pull_request_target`.
+
+**Runners:** `macos-26` (free standard GitHub-hosted ARM64) with **Xcode 26.4**. Upload uses **iTMSTransporter** (`xcrun iTMSTransporter -m upload`), not deprecated `altool --upload-app`. On a fresh runner with only the three API secrets, Xcode automatic signing (`-allowProvisioningUpdates` + JWT) should create or fetch the distribution certificate and App Store profile on first archive—no P12 or checked-in profiles required.
 
 ## Android release build
 

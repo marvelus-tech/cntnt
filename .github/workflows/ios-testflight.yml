@@ -1,0 +1,142 @@
+name: iOS TestFlight upload
+
+# Manual only: never runs on pull_request (no fork/PR secret exposure).
+on:
+  workflow_dispatch:
+    inputs:
+      marketing_version:
+        description: Marketing version (CFBundleShortVersionString)
+        required: false
+        default: "1.0"
+        type: string
+
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    name: Archive, sign, upload
+    if: |
+      github.ref == 'refs/heads/main' ||
+      startsWith(github.ref, 'refs/heads/release/')
+    runs-on: macos-26
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    env:
+      IOS_WORKSPACE: apps/mobile/ios/App/App.xcworkspace
+      IOS_SCHEME: App
+      IOS_EXPORT_OPTIONS: apps/mobile/ios/ExportOptions.plist
+      APPLE_TEAM_ID: 3Y9N9F52S4
+      BUNDLE_ID: si.r33l.app
+      MARKETING_VERSION: ${{ inputs.marketing_version }}
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: "26.4.1"
+
+      - name: Prepare Capacitor iOS
+        uses: ./.github/actions/ios-capacitor-prepare
+
+      - name: Configure App Store Connect API key
+        id: asc_key
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${APP_STORE_CONNECT_KEY_ID:-}" ] || [ -z "${APP_STORE_CONNECT_ISSUER_ID:-}" ] || [ -z "${APP_STORE_CONNECT_PRIVATE_KEY:-}" ]; then
+            echo "::error::Missing App Store Connect API secrets. Add APP_STORE_CONNECT_KEY_ID, APP_STORE_CONNECT_ISSUER_ID, and APP_STORE_CONNECT_PRIVATE_KEY in repository secrets."
+            exit 1
+          fi
+          KEY_PATH="${RUNNER_TEMP}/AuthKey.p8"
+          umask 077
+          if printf '%s' "$APP_STORE_CONNECT_PRIVATE_KEY" | grep -q '\\n'; then
+            printf '%s' "$APP_STORE_CONNECT_PRIVATE_KEY" | sed 's/\\n/\n/g' > "$KEY_PATH"
+          else
+            printf '%s\n' "$APP_STORE_CONNECT_PRIVATE_KEY" > "$KEY_PATH"
+          fi
+          echo "key_path=$KEY_PATH" >> "$GITHUB_OUTPUT"
+          # Paths searched by Xcode and iTMSTransporter for JWT auth (ephemeral runner; removed in cleanup).
+          ASC_KEYS_DIR="${HOME}/.appstoreconnect/private_keys"
+          mkdir -p "$ASC_KEYS_DIR"
+          install -m 600 "$KEY_PATH" "${ASC_KEYS_DIR}/AuthKey_${APP_STORE_CONNECT_KEY_ID}.p8"
+          echo "ASC_KEYS_DIR=$ASC_KEYS_DIR" >> "$GITHUB_ENV"
+          echo "APP_STORE_CONNECT_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
+
+      # On a fresh runner with no local keychain certs, automatic signing uses the API key
+      # (-allowProvisioningUpdates) to create/download the Apple Distribution certificate and
+      # App Store provisioning profile. Admin/Developer API keys can do this when the App ID exists.
+      - name: Archive (automatic signing via App Store Connect API)
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          ARCHIVE_PATH="${RUNNER_TEMP}/R33L.xcarchive"
+          xcodebuild archive \
+            -workspace "$IOS_WORKSPACE" \
+            -scheme "$IOS_SCHEME" \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$ARCHIVE_PATH" \
+            -authenticationKeyPath "$APP_STORE_CONNECT_KEY_PATH" \
+            -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID" \
+            -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID" \
+            -allowProvisioningUpdates \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            MARKETING_VERSION="$MARKETING_VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
+          echo "ARCHIVE_PATH=$ARCHIVE_PATH" >> "$GITHUB_ENV"
+
+      - name: Export App Store IPA
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          EXPORT_DIR="${RUNNER_TEMP}/ipa-export"
+          mkdir -p "$EXPORT_DIR"
+          xcodebuild -exportArchive \
+            -archivePath "$ARCHIVE_PATH" \
+            -exportOptionsPlist "$IOS_EXPORT_OPTIONS" \
+            -exportPath "$EXPORT_DIR" \
+            -authenticationKeyPath "$APP_STORE_CONNECT_KEY_PATH" \
+            -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID" \
+            -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID" \
+            -allowProvisioningUpdates
+          IPA_PATH="$(find "$EXPORT_DIR" -maxdepth 1 -name '*.ipa' -print -quit)"
+          if [ -z "$IPA_PATH" ]; then
+            echo "::error::No IPA produced in $EXPORT_DIR"
+            exit 1
+          fi
+          echo "IPA_PATH=$IPA_PATH" >> "$GITHUB_ENV"
+
+      - name: Upload to TestFlight (iTMSTransporter)
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          # altool --upload-app is deprecated; Transporter CLI is the supported macOS upload path.
+          xcrun iTMSTransporter -m upload \
+            -assetFile "$IPA_PATH" \
+            -apiKey "$APP_STORE_CONNECT_KEY_ID" \
+            -apiIssuer "$APP_STORE_CONNECT_ISSUER_ID" \
+            -v informational
+
+      - name: Remove signing credentials
+        if: always()
+        run: |
+          rm -f "${APP_STORE_CONNECT_KEY_PATH:-}" 2>/dev/null || true
+          rm -rf "${ASC_KEYS_DIR:-}" "${HOME}/.appstoreconnect" "${RUNNER_TEMP}/ipa-export" "${RUNNER_TEMP}/R33L.xcarchive" 2>/dev/null || true
