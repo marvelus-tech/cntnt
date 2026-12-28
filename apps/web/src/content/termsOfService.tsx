@@ -1,5 +1,6 @@
 import type { LegalSection } from "../components/LegalDocument";
 import { PRODUCT_DISPLAY_NAME } from "../lib/brand";
+import { LegalContactEmailLink } from "./legalContact";
 
 const EFFECTIVE = "28 December 2026";
 const OPERATOR = "MARVELUS INTEL LLC";
@@ -56,7 +57,11 @@ export const TERMS_SECTIONS: LegalSection[] = [
     body: [
       "Paid packs and subscriptions are processed by Stripe. Prices and reel limits are shown before you pay. Reels are used when you export clean MP4 files according to the rules on the billing page.",
       "Subscriptions renew until you cancel. Deleting your account cancels an active Creator Monthly subscription.",
-      "Refund requests are handled case by case through Feedback unless the law requires otherwise.",
+      <>
+        Refund requests are handled case by case. Email{" "}
+        <LegalContactEmailLink /> or use Feedback unless the law requires
+        otherwise.
+      </>,
     ],
   },
   {
@@ -99,7 +104,10 @@ export const TERMS_SECTIONS: LegalSection[] = [
     id: "contact",
     title: "Contact",
     body: [
-      `Questions about these Terms: contact ${OPERATOR} through Feedback on r33l.si.`,
+      <>
+        Questions about these Terms: email <LegalContactEmailLink /> to reach{" "}
+        {OPERATOR} (no sign-in required). You can also use Feedback on r33l.si.
+      </>,
     ],
   },
 ];

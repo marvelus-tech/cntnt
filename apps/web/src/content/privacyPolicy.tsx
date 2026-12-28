@@ -1,5 +1,6 @@
 import type { LegalSection } from "../components/LegalDocument";
 import { PRODUCT_DISPLAY_NAME } from "../lib/brand";
+import { LegalContactEmailLink } from "./legalContact";
 
 const EFFECTIVE = "28 December 2026";
 const OPERATOR = "MARVELUS INTEL LLC";
@@ -100,7 +101,11 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
       "Routine cleanup removes older working files automatically: uploads and intermediate audio files are typically deleted after about 30 days, and low-resolution previews after about 7 days. Finished MP4 exports are not removed by that routine cleanup.",
       "When you delete your account in Settings, we remove your profile, saved projects, uploads, exports, integrations, and sign-in access. Active Creator Monthly subscriptions are canceled as part of that process. You can create a new account later with the same email; it is a new profile and does not inherit deleted data.",
       "Some information may remain where we must keep records for security, fraud prevention, or law. Payment processors such as Stripe also retain records according to their own policies.",
-      "Very old exports without server ownership metadata may not appear in the deletion list; contact us through Feedback if you believe something was left behind.",
+      <>
+        Very old exports without server ownership metadata may not appear in the
+        deletion list; email <LegalContactEmailLink /> or use Feedback if you
+        believe something was left behind.
+      </>,
     ],
   },
   {
@@ -116,14 +121,22 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     body: [
       "You can sign out at any time and delete individual projects from Your work. If you connected Dropbox, we remove that link when you delete your account.",
       "To delete your entire account, open Settings and follow the Delete account steps. You must confirm your email and type DELETE MY ACCOUNT. This works on the website and in the mobile apps because they use the same Settings page.",
-      "For other privacy requests, use Feedback on r33l.si and include the email on your account.",
+      <>
+        For other privacy requests, email <LegalContactEmailLink /> from any
+        address (no sign-in required) and include the email on your account if
+        you have one. You can also send Feedback from r33l.si.
+      </>,
     ],
   },
   {
     id: "children",
     title: "Children",
     body: [
-      "The Service is not meant for children under 13. We do not knowingly collect their information. Contact us through Feedback if you believe a child shared data with us.",
+      <>
+        The Service is not meant for children under 13. We do not knowingly
+        collect their information. Email <LegalContactEmailLink /> if you
+        believe a child shared data with us.
+      </>,
     ],
   },
   {
@@ -137,7 +150,11 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     id: "contact",
     title: "Contact",
     body: [
-      `${OPERATOR} operates ${PRODUCT_DISPLAY_NAME}. Privacy questions: use Feedback on r33l.si.`,
+      <>
+        {OPERATOR} operates {PRODUCT_DISPLAY_NAME}. Privacy questions: email{" "}
+        <LegalContactEmailLink /> (no sign-in required). You can also use
+        Feedback on r33l.si.
+      </>,
     ],
   },
 ];
