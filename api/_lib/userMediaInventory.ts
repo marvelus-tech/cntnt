@@ -1,37 +1,20 @@
-import { get, list } from "@vercel/blob";
-import { blobAccess } from "./blobAccess.js";
-import { hasBlobToken, type MediaJob } from "./mediaJobs.js";
+import { readMediaJobByIdStrict } from "./mediaJobs.js";
 import { listStudioExports } from "./mediaJobHistory.js";
+import {
+  assertJobOwnedByUser,
+  jobIdsOwnedByUserFromTable,
+} from "./mediaJobOwners.js";
 import { hasPostgres, sql } from "./postgres.js";
+import { isBlobNotFoundError } from "./blobErrors.js";
+import { BlobDeletionError } from "./userBlobPurge.js";
 
-const MEDIA_JOB_BLOB_PREFIX = "media-jobs/mj_";
-
-export function userOwnedBlobMarkers(userId: string): string[] {
-  return [
-    `studio-uploads/${userId}/`,
-    `house-stt/${userId}/`,
-    `house-audio/${userId}/`,
-    `runs/${userId}/`,
-    `media-jobs/${userId}/`,
-  ];
-}
-
-export function recipeJsonBelongsToUser(
-  recipe: unknown,
-  userId: string,
-): boolean {
-  const markers = userOwnedBlobMarkers(userId);
-  const text = JSON.stringify(recipe ?? {});
-  return markers.some((marker) => text.includes(marker));
-}
-
-export function mediaJobBelongsToUser(
-  job: MediaJob,
-  userId: string,
-  trustedJobIds: ReadonlySet<string>,
-): boolean {
-  if (trustedJobIds.has(job.id)) return true;
-  return recipeJsonBelongsToUser(job.recipe, userId);
+export interface TrustedJobResolution {
+  /** Safe to delete for this user. */
+  approvedJobIds: string[];
+  /** In DB trust lists but ownership conflicts; never delete. */
+  blockedJobIds: { jobId: string; reason: string }[];
+  /** Known server associations without ownerUserId on blob and no media_job_owners row (legacy). */
+  legacyUnverifiedJobIds: string[];
 }
 
 export async function collectTrustedJobIdsFromDatabase(
@@ -41,6 +24,9 @@ export async function collectTrustedJobIdsFromDatabase(
   const ids = new Set<string>();
   for (const row of await listStudioExports(userId, env)) {
     ids.add(row.jobId);
+  }
+  for (const id of await jobIdsOwnedByUserFromTable(userId, env)) {
+    ids.add(id);
   }
   if (!hasPostgres(env)) return ids;
 
@@ -68,64 +54,59 @@ export async function collectTrustedJobIdsFromDatabase(
   return ids;
 }
 
-async function readMediaJobBlob(
-  pathname: string,
-): Promise<MediaJob | undefined> {
-  try {
-    const result = await get(pathname, { access: blobAccess() });
-    if (!result?.stream) return undefined;
-    const text = await new Response(result.stream).text();
-    return JSON.parse(text) as MediaJob;
-  } catch {
-    return undefined;
-  }
-}
-
 /**
- * Discover media-jobs/mj_*.json blobs and keep only those owned by this user.
+ * Resolve trusted DB job ids using server records and optional ownerUserId on the job blob only.
  */
-export async function discoverOwnedMediaJobIds(
+export async function resolveTrustedJobsForDeletion(
   userId: string,
   env: NodeJS.ProcessEnv = process.env,
-  trustedIds: ReadonlySet<string> = new Set(),
-): Promise<Set<string>> {
-  const owned = new Set<string>(trustedIds);
-  if (!hasBlobToken(env)) return owned;
-
-  const token = env.BLOB_READ_WRITE_TOKEN!.trim();
-  let cursor: string | undefined;
-  do {
-    const page = await list({
-      token,
-      prefix: MEDIA_JOB_BLOB_PREFIX,
-      limit: 500,
-      cursor,
-    });
-    for (const blob of page.blobs) {
-      const pathname = blob.pathname ?? "";
-      if (!pathname.startsWith("media-jobs/mj_") || !pathname.endsWith(".json")) {
-        continue;
-      }
-      const id = pathname.slice("media-jobs/".length, -".json".length);
-      if (owned.has(id)) continue;
-      const job = await readMediaJobBlob(pathname);
-      if (!job) continue;
-      if (mediaJobBelongsToUser(job, userId, trustedIds)) {
-        owned.add(id);
-      }
-    }
-    cursor = page.hasMore ? page.cursor : undefined;
-  } while (cursor);
-
-  return owned;
-}
-
-export async function collectAllOwnedJobIds(
-  userId: string,
-  env: NodeJS.ProcessEnv = process.env,
-): Promise<Set<string>> {
+): Promise<TrustedJobResolution> {
   const trusted = await collectTrustedJobIdsFromDatabase(userId, env);
-  return discoverOwnedMediaJobIds(userId, env, trusted);
+  const approvedJobIds: string[] = [];
+  const blockedJobIds: { jobId: string; reason: string }[] = [];
+  const legacyUnverifiedJobIds: string[] = [];
+
+  for (const jobId of trusted) {
+    const ownedInTable = await assertJobOwnedByUser(jobId, userId, env);
+    if (!ownedInTable) {
+      blockedJobIds.push({
+        jobId,
+        reason: "media_job_owners lists a different user",
+      });
+      continue;
+    }
+
+    let job: Awaited<ReturnType<typeof readMediaJobByIdStrict>>;
+    try {
+      job = await readMediaJobByIdStrict(jobId, env);
+    } catch (error) {
+      throw new BlobDeletionError(
+        `Could not read job ${jobId} while building deletion inventory`,
+        `media-jobs/${jobId}.json`,
+        error,
+      );
+    }
+
+    if (!job) {
+      approvedJobIds.push(jobId);
+      continue;
+    }
+
+    if (job.ownerUserId && job.ownerUserId !== userId) {
+      blockedJobIds.push({
+        jobId,
+        reason: "job.ownerUserId does not match the signed-in account",
+      });
+      continue;
+    }
+
+    if (!job.ownerUserId) {
+      legacyUnverifiedJobIds.push(jobId);
+    }
+    approvedJobIds.push(jobId);
+  }
+
+  return { approvedJobIds, blockedJobIds, legacyUnverifiedJobIds };
 }
 
 export function mediaJobJsonPath(jobId: string): string {

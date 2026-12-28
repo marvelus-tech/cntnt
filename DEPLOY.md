@@ -46,7 +46,10 @@ Do **not** use legacy Vercel Postgres. Connect **Neon** via the Vercel Marketpla
    | `POSTGRES_URL` | **Yes** | Pooled connection string for serverless routes. If Neon only adds `DATABASE_URL`, duplicate its pooled value into `POSTGRES_URL`. |
    | `POSTGRES_URL_NON_POOLING` | Recommended | Direct connection for migrations / `psql`. |
 
-4. Neon **SQL editor** (or `psql` with `POSTGRES_URL_NON_POOLING`): run `scripts/postgres/001_agent_api.sql`, then `scripts/postgres/002_credits_billing.sql` before credits enforcement.
+4. Apply SQL migrations:
+   - **Vercel Production builds** already run `node scripts/run-postgres-migrations.mjs` before `npm run build` (see root `vercel.json` `buildCommand`). Ensure `POSTGRES_URL` is set on the project so migrations apply on each deploy.
+   - **Manual / local:** `npm run db:migrate` (runs every file under `scripts/postgres/` in order, including `007_account_deletion.sql`, `008_media_job_owners.sql`, `009_account_deletion_inventory.sql`).
+   - Account deletion in Settings stays disabled (503 `phase: migration`) until `users.deletion_in_progress_at` and `users.deletion_inventory` exist. Sign-in and Studio work without those columns; only deletion waits on migrate.
 5. Redeploy. Smoke: sign in → `GET /api/auth/keys` → `200`; run `POST /api/generate` → row in `usage_events`.
 
 Local dev: copy `POSTGRES_URL` (and optional `POSTGRES_URL_NON_POOLING`) into `.env` from Vercel **Pull env** or Neon console.

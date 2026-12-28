@@ -25,11 +25,11 @@ import {
   stripeSubscriptionCanceler,
 } from "./accountDeletion.js";
 import {
-  AccountDeletedError,
   isDeletionInProgress,
   userMayUseProduct,
   userRowExists,
 } from "./accountRegistry.js";
+import { accountDeletionSchemaReady } from "./postgresSchema.js";
 import Stripe from "stripe";
 
 const AUTH_API_PREFIX = "/api/auth";
@@ -196,17 +196,7 @@ export async function handleAuthCallback(
   }
 
   const userId = userIdFromEmail(payload.email);
-  try {
-    await upsertUser(userId, payload.email, process.env);
-  } catch (err) {
-    if (err instanceof AccountDeletedError) {
-      res.status(403).json({
-        error: "This email was used on a deleted account and cannot be signed in again yet.",
-      });
-      return;
-    }
-    throw err;
-  }
+  await upsertUser(userId, payload.email, process.env);
 
   if (!setSessionCookie(res, payload.email, process.env)) {
     res.status(500).json({ error: "Could not create session" });
@@ -316,6 +306,16 @@ export async function handleAccountDelete(
     return;
   }
 
+  if (!(await accountDeletionSchemaReady(process.env))) {
+    res.status(503).json({
+      error:
+        "Account deletion is not available until migrations 007–009 have been applied (npm run db:migrate).",
+      retryable: false,
+      phase: "migration",
+    });
+    return;
+  }
+
   const body = parseAccountDeletionBody(await parseJsonBody(req));
   if (!body) {
     res.status(400).json({ error: "Invalid request body" });
@@ -346,6 +346,7 @@ export async function handleAccountDelete(
       ok: true,
       deleted: true,
       subscriptionCancelled: outcome.subscriptionCancelled,
+      legacyUnverifiedJobIds: outcome.legacyUnverifiedJobIds,
     });
   } catch (err) {
     console.error("account deletion failed", err);

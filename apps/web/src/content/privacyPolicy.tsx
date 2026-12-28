@@ -98,8 +98,9 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     body: [
       "While your account is active, we keep your projects, uploads, and exports so you can return to them.",
       "Routine cleanup removes older working files automatically: uploads and intermediate audio files are typically deleted after about 30 days, and low-resolution previews after about 7 days. Finished MP4 exports are not removed by that routine cleanup.",
-      "When you delete your account in Settings, we remove your profile, saved projects, uploads, exports, integrations, and sign-in access. Active Creator Monthly subscriptions are canceled as part of that process.",
+      "When you delete your account in Settings, we remove your profile, saved projects, uploads, exports, integrations, and sign-in access. Active Creator Monthly subscriptions are canceled as part of that process. You can create a new account later with the same email; it is a new profile and does not inherit deleted data.",
       "Some information may remain where we must keep records for security, fraud prevention, or law. Payment processors such as Stripe also retain records according to their own policies.",
+      "Very old exports without server ownership metadata may not appear in the deletion list; contact us through Feedback if you believe something was left behind.",
     ],
   },
   {

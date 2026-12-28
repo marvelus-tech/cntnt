@@ -31,6 +31,8 @@ import { uploadMp4FromBase64 } from "../../../_lib/uploadMp4Blob.js";
 import { assertExportArtifactReachable } from "../../../_lib/mediaJobDownload.js";
 import type { Principal } from "../../../_lib/resolvePrincipal.js";
 import { userMayPersistMedia } from "../../../_lib/accountRegistry.js";
+import { registerMediaJobOwner } from "../../../_lib/mediaJobOwners.js";
+import { deleteBlobRefStrict } from "../../../_lib/userBlobPurge.js";
 
 async function refundBilledRender(
   principal: Principal,
@@ -78,6 +80,15 @@ export default async function handler(
   const job = await getMediaJob(id, process.env);
   if (!job) {
     res.status(404).json({ error: "Job not found" });
+    return;
+  }
+
+  if (!job.ownerUserId) {
+    await updateMediaJob(id, { ownerUserId: principal.userId }, process.env);
+    await registerMediaJobOwner(id, principal.userId, process.env);
+    job.ownerUserId = principal.userId;
+  } else if (job.ownerUserId !== principal.userId) {
+    res.status(403).json({ error: "This job belongs to another account." });
     return;
   }
 
@@ -278,6 +289,14 @@ export default async function handler(
           billingSnapshot,
           "account_no_longer_active",
         );
+        if (outputMp4Url) {
+          try {
+            await deleteBlobRefStrict(outputMp4Url, process.env);
+            await deleteBlobRefStrict(`media-outputs/${id}.mp4`, process.env);
+          } catch (cleanupErr) {
+            console.error("late render output cleanup failed", cleanupErr);
+          }
+        }
         res.status(409).json({
           error: "This account is no longer active. Export was not saved.",
         });

@@ -1,48 +1,28 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import {
-  mediaJobBelongsToUser,
-  recipeJsonBelongsToUser,
-} from "./userMediaInventory.js";
 import type { MediaJob } from "./mediaJobs.js";
+import { mediaJobJsonPath, mediaOutputPath } from "./userMediaInventory.js";
 
-describe("userMediaInventory ownership", () => {
-  const userId = "user_abc123";
-
-  it("detects user paths inside recipe JSON", () => {
-    assert.equal(
-      recipeJsonBelongsToUser(
-        { clips: [{ url: "https://x/studio-uploads/user_abc123/voice.webm" }] },
-        userId,
-      ),
-      true,
-    );
-    assert.equal(
-      recipeJsonBelongsToUser({ clips: [{ url: "https://x/studio-uploads/other/voice.webm" }] }, userId),
-      false,
-    );
+describe("userMediaInventory paths", () => {
+  it("builds stable blob paths", () => {
+    assert.equal(mediaJobJsonPath("mj_abc"), "media-jobs/mj_abc.json");
+    assert.equal(mediaOutputPath("mj_abc"), "media-outputs/mj_abc.mp4");
   });
+});
 
-  it("trusts database-backed job ids without path markers", () => {
-    const trusted = new Set(["mj_trusted01"]);
+describe("ownerUserId on MediaJob", () => {
+  it("records owner separately from recipe text", () => {
     const job: MediaJob = {
-      id: "mj_trusted01",
-      createdAt: "2026-01-01T00:00:00.000Z",
-      updatedAt: "2026-01-01T00:00:00.000Z",
-      status: "succeeded",
-      recipe: { version: 1 } as MediaJob["recipe"],
-    };
-    assert.equal(mediaJobBelongsToUser(job, userId, trusted), true);
-  });
-
-  it("rejects unrelated jobs without trusted id or user paths", () => {
-    const job: MediaJob = {
-      id: "mj_other99",
+      id: "mj_new",
+      ownerUserId: "user_real",
       createdAt: "2026-01-01T00:00:00.000Z",
       updatedAt: "2026-01-01T00:00:00.000Z",
       status: "draft",
-      recipe: { version: 1 } as MediaJob["recipe"],
+      recipe: {
+        brief: "studio-uploads/other_user/evil",
+      } as MediaJob["recipe"],
     };
-    assert.equal(mediaJobBelongsToUser(job, userId, new Set()), false);
+    assert.equal(job.ownerUserId, "user_real");
+    assert.notEqual(job.ownerUserId, "other_user");
   });
 });

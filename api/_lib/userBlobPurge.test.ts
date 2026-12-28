@@ -1,9 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import {
-  isBlobNotFoundError,
-  BlobDeletionError,
-} from "./userBlobPurge.js";
+import { isBlobNotFoundError } from "./blobErrors.js";
+import { BlobDeletionError } from "./userBlobPurge.js";
 
 describe("isBlobNotFoundError", () => {
   it("treats 404-shaped errors as not found", () => {
