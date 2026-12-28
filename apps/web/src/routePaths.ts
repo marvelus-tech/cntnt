@@ -10,6 +10,8 @@ export const ROUTE_PATHS = [
   "/sign-in",
   "/work",
   "/auth/callback",
+  "/privacy",
+  "/terms",
   "/settings/billing",
   "/billing",
 ] as const;

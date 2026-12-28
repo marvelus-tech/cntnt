@@ -1,4 +1,4 @@
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { PRODUCT_DISPLAY_NAME } from "../lib/brand";
 import { useFeedback } from "../context/FeedbackContext";
 import { StoreBadges } from "./StoreBadges";
@@ -17,6 +17,12 @@ export function SiteFooter() {
           <StoreBadges size="sm" className={styles.storeBadges} />
         ) : null}
         <nav className={styles.nav} aria-label="Footer">
+          <Link className={styles.link} to="/privacy">
+            Privacy
+          </Link>
+          <Link className={styles.link} to="/terms">
+            Terms
+          </Link>
           <a className={styles.link} href="/#faq">
             FAQ
           </a>
