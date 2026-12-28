@@ -42,7 +42,7 @@ jobs:
 
       - uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: "26.4"
+          xcode-version: "26.4.1"
 
       - name: Prepare Capacitor iOS
         uses: ./.github/actions/ios-capacitor-prepare
