@@ -30,6 +30,7 @@ import {
 import { uploadMp4FromBase64 } from "../../../_lib/uploadMp4Blob.js";
 import { assertExportArtifactReachable } from "../../../_lib/mediaJobDownload.js";
 import type { Principal } from "../../../_lib/resolvePrincipal.js";
+import { userMayPersistMedia } from "../../../_lib/accountRegistry.js";
 
 async function refundBilledRender(
   principal: Principal,
@@ -269,6 +270,17 @@ export default async function handler(
           process.env,
         );
         res.status(503).json({ error: message, job: failed });
+        return;
+      }
+      if (!(await userMayPersistMedia(principal.userId, process.env))) {
+        await refundBilledRender(
+          principal,
+          billingSnapshot,
+          "account_no_longer_active",
+        );
+        res.status(409).json({
+          error: "This account is no longer active. Export was not saved.",
+        });
         return;
       }
       await ensureLedgerMarker(

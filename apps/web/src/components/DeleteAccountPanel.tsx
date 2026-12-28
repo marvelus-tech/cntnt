@@ -30,7 +30,17 @@ export function DeleteAccountPanel() {
       });
       await signOut();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not delete account");
+      const msg =
+        e instanceof Error ? e.message : "Could not delete account";
+      const retry =
+        e instanceof Error &&
+        "retryable" in e &&
+        (e as Error & { retryable?: boolean }).retryable;
+      setError(
+        retry
+          ? `${msg} You can try again in a moment; your account is still here until deletion completes.`
+          : msg,
+      );
       setBusy(false);
     }
   }

@@ -98,7 +98,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     body: [
       "While your account is active, we keep your projects, uploads, and exports so you can return to them.",
       "Routine cleanup removes older working files automatically: uploads and intermediate audio files are typically deleted after about 30 days, and low-resolution previews after about 7 days. Finished MP4 exports are not removed by that routine cleanup.",
-      "When you delete your account in Settings, we remove your profile, saved projects, uploads, exports, integrations, and sign-in access. We cancel an active Creator Monthly subscription at the same time when Stripe is configured.",
+      "When you delete your account in Settings, we remove your profile, saved projects, uploads, exports, integrations, and sign-in access. Active Creator Monthly subscriptions are canceled as part of that process.",
       "Some information may remain where we must keep records for security, fraud prevention, or law. Payment processors such as Stripe also retain records according to their own policies.",
     ],
   },
@@ -106,14 +106,14 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     id: "analytics",
     title: "Analytics",
     body: [
-      "The marketing site uses Ahrefs Analytics. It may collect page views and technical information described in Ahrefs documentation. Studio pages use the same site shell, so you can block the script with browser privacy tools if you prefer.",
+      "Public pages load Ahrefs Analytics to understand how people find and use the marketing site. Ahrefs may record page views, referrers, and device or browser signals under its own policy. Signed-in Studio uses the same site template, so the script may run there too unless you block it in your browser.",
     ],
   },
   {
     id: "choices",
     title: "Your choices",
     body: [
-      "You can sign out at any time, delete individual projects from Your work, and disconnect Dropbox by deleting your account or signing out (tokens are removed when your account is deleted).",
+      "You can sign out at any time and delete individual projects from Your work. If you connected Dropbox, we remove that link when you delete your account.",
       "To delete your entire account, open Settings and follow the Delete account steps. You must confirm your email and type DELETE MY ACCOUNT. This works on the website and in the mobile apps because they use the same Settings page.",
       "For other privacy requests, use Feedback on r33l.si and include the email on your account.",
     ],

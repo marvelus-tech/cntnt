@@ -8,6 +8,8 @@ import {
   resolveApiKeyBearer,
   type ApiKeyUser,
 } from "./apiKeys.js";
+import { hasPostgres } from "./postgres.js";
+import { userMayUseProduct } from "./accountRegistry.js";
 
 export type Principal = SessionPayload | ApiKeyUser;
 
@@ -39,9 +41,18 @@ export async function resolvePrincipal(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<Principal | null> {
   const session = parseSessionCookie(req, env);
-  if (session) return session;
+  if (session) {
+    if (hasPostgres(env) && !(await userMayUseProduct(session.userId, env))) {
+      return null;
+    }
+    return session;
+  }
 
   const token = bearerToken(req);
   if (!token || !isApiKeyBearerSecret(token)) return null;
-  return resolveApiKeyBearer(token, env);
+  const apiUser = await resolveApiKeyBearer(token, env);
+  if (apiUser && hasPostgres(env) && !(await userMayUseProduct(apiUser.userId, env))) {
+    return null;
+  }
+  return apiUser;
 }

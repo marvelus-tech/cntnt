@@ -23,7 +23,22 @@ export async function deleteAccount(
   });
 
   if (!response.ok) {
-    throw new Error(data.error ?? "Could not delete account");
+    const retryable =
+      typeof (data as { retryable?: boolean }).retryable === "boolean"
+        ? (data as { retryable?: boolean }).retryable
+        : false;
+    const phase =
+      typeof (data as { phase?: string }).phase === "string"
+        ? (data as { phase?: string }).phase
+        : undefined;
+    const message = data.error ?? "Could not delete account";
+    const err = new Error(message) as Error & {
+      retryable?: boolean;
+      phase?: string;
+    };
+    err.retryable = retryable;
+    err.phase = phase;
+    throw err;
   }
 
   return {

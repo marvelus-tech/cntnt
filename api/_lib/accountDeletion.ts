@@ -1,5 +1,8 @@
 import type Stripe from "stripe";
-import { del } from "@vercel/blob";
+import {
+  beginAccountDeletion,
+  finalizeDeletedAccount,
+} from "./accountRegistry.js";
 import { dropboxUserKey, getDropboxToken } from "./dropboxOAuth.js";
 import { hasPostgres, sql } from "./postgres.js";
 import { parseSessionCookie, type SessionPayload } from "./authSession.js";
@@ -7,12 +10,19 @@ import {
   getMediaJob,
   hasBlobToken,
   updateMediaJob,
-  type MediaJob,
 } from "./mediaJobs.js";
-import { listStudioExports } from "./mediaJobHistory.js";
-import { listRuns, deleteRun } from "./runHistory.js";
 import { getCreatorSubscription } from "./billingSubscriptions.js";
-import { deleteBlobPrefix, deleteBlobRef, type BlobPurgeStats } from "./userBlobPurge.js";
+import {
+  collectAllOwnedJobIds,
+  mediaJobJsonPath,
+  mediaOutputPath,
+} from "./userMediaInventory.js";
+import {
+  deleteBlobPrefixStrict,
+  deleteBlobRefStrict,
+  type BlobPurgeStats,
+  BlobPurgeFailedError,
+} from "./userBlobPurge.js";
 import type { VercelRequest } from "@vercel/node";
 
 export const ACCOUNT_DELETE_CONFIRMATION = "DELETE MY ACCOUNT";
@@ -20,6 +30,18 @@ export const ACCOUNT_DELETE_CONFIRMATION = "DELETE MY ACCOUNT";
 export interface AccountDeletionBody {
   confirmPhrase?: string;
   confirmEmail?: string;
+}
+
+export class AccountDeletionFailedError extends Error {
+  constructor(
+    message: string,
+    readonly phase: string,
+    readonly retryable: boolean,
+    readonly details?: string[],
+  ) {
+    super(message);
+    this.name = "AccountDeletionFailedError";
+  }
 }
 
 export function parseAccountDeletionBody(body: unknown): AccountDeletionBody | null {
@@ -33,7 +55,6 @@ export function parseAccountDeletionBody(body: unknown): AccountDeletionBody | n
   };
 }
 
-/** Both phrase and email must match the signed-in account (Apple-style confirmation). */
 export function accountDeletionConfirmed(
   session: SessionPayload,
   body: AccountDeletionBody,
@@ -41,8 +62,7 @@ export function accountDeletionConfirmed(
   const emailOk =
     body.confirmEmail?.trim().toLowerCase() ===
     session.email.trim().toLowerCase();
-  const phraseOk =
-    body.confirmPhrase === ACCOUNT_DELETE_CONFIRMATION;
+  const phraseOk = body.confirmPhrase === ACCOUNT_DELETE_CONFIRMATION;
   return emailOk && phraseOk;
 }
 
@@ -60,59 +80,62 @@ export function stripeSubscriptionCanceler(
   };
 }
 
-async function collectJobIdsForUser(
-  userId: string,
-  env: NodeJS.ProcessEnv,
-): Promise<string[]> {
-  const ids = new Set<string>();
-  for (const row of await listStudioExports(userId, env)) {
-    ids.add(row.jobId);
-  }
-  if (hasPostgres(env)) {
-    const { rows } = await sql<{ job_id: string }>`
-      SELECT DISTINCT job_id FROM margin_job_reexports WHERE user_id = ${userId}
-    `;
-    for (const row of rows) ids.add(row.job_id);
-  }
-  return [...ids];
+function mergeStats(a: BlobPurgeStats, b: BlobPurgeStats): BlobPurgeStats {
+  return {
+    scanned: a.scanned + b.scanned,
+    deleted: a.deleted + b.deleted,
+    notFound: a.notFound + b.notFound,
+  };
 }
 
-async function finalizeInFlightJobs(
-  jobIds: string[],
+async function markJobsCancelledForDeletion(
+  jobIds: Iterable<string>,
   env: NodeJS.ProcessEnv,
 ): Promise<void> {
   for (const id of jobIds) {
     const job = await getMediaJob(id, env);
     if (!job) continue;
-    if (job.status === "queued" || job.status === "rendering") {
-      const cancelled: MediaJob = {
-        ...job,
+    await updateMediaJob(
+      id,
+      {
         status: "failed",
         error: "Cancelled because the account was deleted.",
-        updatedAt: new Date().toISOString(),
-      };
-      await updateMediaJob(cancelled, env);
-    }
-    if (job.outputMp4Url) {
-      await deleteBlobRef(job.outputMp4Url, env);
-    }
-    await deleteBlobRef(`media-outputs/${id}.mp4`, env);
-    if (hasBlobToken(env)) {
-      const token = env.BLOB_READ_WRITE_TOKEN!.trim();
-      try {
-        await del(`media-jobs/${id}.json`, { token });
-      } catch {
-        /* stub */
-      }
-    }
+      },
+      env,
+    );
   }
+}
+
+async function deleteOwnedJobArtifacts(
+  jobIds: ReadonlySet<string>,
+  env: NodeJS.ProcessEnv,
+  stats: BlobPurgeStats,
+): Promise<BlobPurgeStats> {
+  let total = stats;
+  for (const id of jobIds) {
+    const job = await getMediaJob(id, env);
+    if (job?.outputMp4Url) {
+      const outcome = await deleteBlobRefStrict(job.outputMp4Url, env);
+      if (outcome === "deleted") total = { ...total, deleted: total.deleted + 1 };
+      if (outcome === "not_found") total = { ...total, notFound: total.notFound + 1 };
+    }
+    const outputPath = mediaOutputPath(id);
+    const outputOutcome = await deleteBlobRefStrict(outputPath, env);
+    if (outputOutcome === "deleted") total = { ...total, deleted: total.deleted + 1 };
+    if (outputOutcome === "not_found") total = { ...total, notFound: total.notFound + 1 };
+
+    const jsonPath = mediaJobJsonPath(id);
+    const jsonOutcome = await deleteBlobRefStrict(jsonPath, env);
+    if (jsonOutcome === "deleted") total = { ...total, deleted: total.deleted + 1 };
+    if (jsonOutcome === "not_found") total = { ...total, notFound: total.notFound + 1 };
+  }
+  return total;
 }
 
 async function purgeUserBlobPrefixes(
   userId: string,
   env: NodeJS.ProcessEnv,
 ): Promise<BlobPurgeStats> {
-  const stats: BlobPurgeStats = { scanned: 0, deleted: 0, errors: 0 };
   const prefixes = [
     `studio-uploads/${userId}/`,
     `house-stt/${userId}/`,
@@ -120,10 +143,11 @@ async function purgeUserBlobPrefixes(
     `runs/${userId}/`,
     `media-jobs/${userId}/`,
   ];
+  let total: BlobPurgeStats = { scanned: 0, deleted: 0, notFound: 0 };
   for (const prefix of prefixes) {
-    await deleteBlobPrefix(prefix, env, stats);
+    total = mergeStats(total, await deleteBlobPrefixStrict(prefix, env));
   }
-  return stats;
+  return total;
 }
 
 async function deleteDropboxIntegration(
@@ -133,17 +157,7 @@ async function deleteDropboxIntegration(
   const key = dropboxUserKey(email);
   const had = await getDropboxToken(key, env);
   if (!had) return;
-  await deleteBlobRef(`dropbox-tokens/${key}.json`, env);
-}
-
-async function deleteRunsForUser(
-  userId: string,
-  env: NodeJS.ProcessEnv,
-): Promise<void> {
-  const runs = await listRuns(userId, env);
-  for (const row of runs) {
-    await deleteRun(userId, row.runId, env);
-  }
+  await deleteBlobRefStrict(`dropbox-tokens/${key}.json`, env);
 }
 
 async function scrubFeedbackRows(
@@ -163,6 +177,7 @@ export interface AccountDeletionResult {
   userId: string;
   blob: BlobPurgeStats;
   subscriptionCancelled: boolean;
+  jobsRemoved: number;
 }
 
 export interface AccountDeletionOptions {
@@ -171,7 +186,7 @@ export interface AccountDeletionOptions {
 
 /**
  * Permanently deletes the signed-in user's account and personal data.
- * Requires Postgres. Stripe canceler is optional (skipped when null).
+ * Leaves the user row in place (deletion_in_progress) until storage cleanup succeeds.
  */
 export async function deleteAccountForUser(
   userId: string,
@@ -183,31 +198,70 @@ export async function deleteAccountForUser(
     throw new Error("POSTGRES_URL required for account deletion");
   }
 
+  await beginAccountDeletion(userId, env);
+
   let subscriptionCancelled = false;
-  const sub = await getCreatorSubscription(userId, env);
-  const subActive =
-    sub &&
-    (sub.status === "active" ||
-      sub.status === "trialing" ||
-      sub.status === "past_due");
-  if (subActive && !options.stripe) {
-    throw new Error("STRIPE_SECRET_KEY required to cancel active subscriptions");
+  try {
+    const sub = await getCreatorSubscription(userId, env);
+    const subActive =
+      sub &&
+      (sub.status === "active" ||
+        sub.status === "trialing" ||
+        sub.status === "past_due");
+    if (subActive && !options.stripe) {
+      throw new AccountDeletionFailedError(
+        "Active subscription requires Stripe to cancel billing first",
+        "stripe",
+        true,
+      );
+    }
+    if (subActive && options.stripe) {
+      await options.stripe.cancelSubscription(sub.stripeSubscriptionId);
+      subscriptionCancelled = true;
+    }
+
+    const jobIds = await collectAllOwnedJobIds(userId, env);
+    await markJobsCancelledForDeletion(jobIds, env);
+
+    let blob: BlobPurgeStats = { scanned: 0, deleted: 0, notFound: 0 };
+    try {
+      blob = await purgeUserBlobPrefixes(userId, env);
+      blob = await deleteOwnedJobArtifacts(jobIds, env, blob);
+    } catch (error) {
+      if (error instanceof BlobPurgeFailedError) {
+        throw new AccountDeletionFailedError(
+          error.message,
+          "blob",
+          true,
+          error.failures.map((f) => f.ref),
+        );
+      }
+      throw error;
+    }
+
+    await deleteDropboxIntegration(email, env);
+    await scrubFeedbackRows(userId, email, env);
+
+    await finalizeDeletedAccount(userId, email, env);
+
+    return {
+      userId,
+      blob,
+      subscriptionCancelled,
+      jobsRemoved: jobIds.size,
+    };
+  } catch (error) {
+    if (
+      error instanceof AccountDeletionFailedError ||
+      (error instanceof Error && error.message === "USER_NOT_FOUND")
+    ) {
+      throw error;
+    }
+    if (error instanceof Error) {
+      throw new AccountDeletionFailedError(error.message, "unknown", true);
+    }
+    throw error;
   }
-  if (subActive && options.stripe) {
-    await options.stripe.cancelSubscription(sub!.stripeSubscriptionId);
-    subscriptionCancelled = true;
-  }
-
-  const jobIds = await collectJobIdsForUser(userId, env);
-  await finalizeInFlightJobs(jobIds, env);
-  const blob = await purgeUserBlobPrefixes(userId, env);
-  await deleteRunsForUser(userId, env);
-  await deleteDropboxIntegration(email, env);
-  await scrubFeedbackRows(userId, email, env);
-
-  await sql`DELETE FROM users WHERE id = ${userId}`;
-
-  return { userId, blob, subscriptionCancelled };
 }
 
 export async function resolveSessionForDeletion(

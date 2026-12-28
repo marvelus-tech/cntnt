@@ -2,6 +2,7 @@ import type { EditRecipe } from "@cntnt/edit-recipe";
 import { get, put } from "@vercel/blob";
 import { blobAccess } from "./blobAccess.js";
 import { hasBlobToken } from "./mediaJobs.js";
+import { userMayPersistMedia } from "./accountRegistry.js";
 
 export interface StudioExportListItem {
   jobId: string;
@@ -60,6 +61,8 @@ export async function appendStudioExport(
   item: StudioExportListItem,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<void> {
+  if (!(await userMayPersistMedia(userId, env))) return;
+
   const nextItem: StudioExportListItem = {
     jobId: item.jobId,
     createdAt: item.createdAt,

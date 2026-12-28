@@ -18,11 +18,18 @@ import { upsertUser } from "./users.js";
 import { parseJsonBody } from "./requestBody.js";
 import { safeReturnPath } from "./safeReturnPath.js";
 import {
+  AccountDeletionFailedError,
   accountDeletionConfirmed,
   deleteAccountForUser,
   parseAccountDeletionBody,
   stripeSubscriptionCanceler,
 } from "./accountDeletion.js";
+import {
+  AccountDeletedError,
+  isDeletionInProgress,
+  userMayUseProduct,
+  userRowExists,
+} from "./accountRegistry.js";
 import Stripe from "stripe";
 
 const AUTH_API_PREFIX = "/api/auth";
@@ -189,7 +196,17 @@ export async function handleAuthCallback(
   }
 
   const userId = userIdFromEmail(payload.email);
-  await upsertUser(userId, payload.email, process.env);
+  try {
+    await upsertUser(userId, payload.email, process.env);
+  } catch (err) {
+    if (err instanceof AccountDeletedError) {
+      res.status(403).json({
+        error: "This email was used on a deleted account and cannot be signed in again yet.",
+      });
+      return;
+    }
+    throw err;
+  }
 
   if (!setSessionCookie(res, payload.email, process.env)) {
     res.status(500).json({ error: "Could not create session" });
@@ -223,6 +240,32 @@ export async function handleSession(
     if (!session) {
       res.status(200).json({ authenticated: false });
       return;
+    }
+    if (hasPostgres(process.env)) {
+      const exists = await userRowExists(session.userId, process.env);
+      if (!exists) {
+        clearSessionCookie(res);
+        res.status(200).json({ authenticated: false });
+        return;
+      }
+      const deletionInProgress = await isDeletionInProgress(
+        session.userId,
+        process.env,
+      );
+      if (deletionInProgress) {
+        res.status(200).json({
+          authenticated: true,
+          email: session.email,
+          userId: session.userId,
+          deletionInProgress: true,
+        });
+        return;
+      }
+      if (!(await userMayUseProduct(session.userId, process.env))) {
+        clearSessionCookie(res);
+        res.status(200).json({ authenticated: false });
+        return;
+      }
     }
     res.status(200).json({
       authenticated: true,
@@ -306,7 +349,19 @@ export async function handleAccountDelete(
     });
   } catch (err) {
     console.error("account deletion failed", err);
-    res.status(500).json({ error: "Could not delete account. Try again or contact support." });
+    if (err instanceof AccountDeletionFailedError) {
+      res.status(503).json({
+        error: err.message,
+        retryable: err.retryable,
+        phase: err.phase,
+        details: err.details,
+      });
+      return;
+    }
+    res.status(500).json({
+      error: "Could not delete account. Try again or contact support.",
+      retryable: true,
+    });
   }
 }
 
