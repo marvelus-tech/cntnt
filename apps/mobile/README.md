@@ -94,7 +94,7 @@ Universal Links are already configured in `apps/web/public/.well-known/apple-app
 
 When the P12 secret is set, CI imports it into the temp keychain and uses **manual** export signing with that profile. When it is unset, only the three App Store Connect API secrets are required.
 
-**Runners:** `macos-26` with **Xcode 26.4**. Upload uses **iTMSTransporter** (`xcrun iTMSTransporter -m upload`), not deprecated `altool --upload-app`.
+**Runners:** `macos-15` with **Xcode 26.3**. Upload uses **iTMSTransporter** (`xcrun iTMSTransporter -m upload`), not deprecated `altool --upload-app`.
 
 ## Android release build
 
