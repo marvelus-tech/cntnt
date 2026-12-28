@@ -82,6 +82,8 @@ Universal Links are already configured in `apps/web/public/.well-known/apple-app
 
 **Run TestFlight upload:** Actions → **iOS TestFlight upload** → Run workflow → choose branch `main` (or `release/...`) → optional marketing version (default `1.0`). Build number is the workflow `run_number` (unique per upload). The workflow does not run on pull requests and never uses `pull_request_target`.
 
+**Runners:** `macos-26` (free standard GitHub-hosted ARM64) with **Xcode 26.4**. Upload uses **iTMSTransporter** (`xcrun iTMSTransporter -m upload`), not deprecated `altool --upload-app`. On a fresh runner with only the three API secrets, Xcode automatic signing (`-allowProvisioningUpdates` + JWT) should create or fetch the distribution certificate and App Store profile on first archive—no P12 or checked-in profiles required.
+
 ## Android release build
 
 1. ```bash

@@ -14,5 +14,7 @@
 	<true/>
 	<key>manageAppVersionAndBuildNumber</key>
 	<false/>
+	<key>generateAppStoreInformation</key>
+	<true/>
 </dict>
 </plist>

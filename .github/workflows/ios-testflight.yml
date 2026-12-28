@@ -20,7 +20,7 @@ jobs:
     if: |
       github.ref == 'refs/heads/main' ||
       startsWith(github.ref, 'refs/heads/release/')
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 90
     permissions:
       contents: read
@@ -42,7 +42,7 @@ jobs:
 
       - uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: latest-stable
+          xcode-version: "26.4"
 
       - name: Prepare Capacitor iOS
         uses: ./.github/actions/ios-capacitor-prepare
@@ -67,13 +67,16 @@ jobs:
             printf '%s\n' "$APP_STORE_CONNECT_PRIVATE_KEY" > "$KEY_PATH"
           fi
           echo "key_path=$KEY_PATH" >> "$GITHUB_OUTPUT"
-          ASC_KEYS_DIR="${RUNNER_TEMP}/asc_private_keys"
+          # Paths searched by Xcode and iTMSTransporter for JWT auth (ephemeral runner; removed in cleanup).
+          ASC_KEYS_DIR="${HOME}/.appstoreconnect/private_keys"
           mkdir -p "$ASC_KEYS_DIR"
-          cp "$KEY_PATH" "${ASC_KEYS_DIR}/AuthKey_${APP_STORE_CONNECT_KEY_ID}.p8"
-          chmod 600 "${ASC_KEYS_DIR}/AuthKey_${APP_STORE_CONNECT_KEY_ID}.p8"
+          install -m 600 "$KEY_PATH" "${ASC_KEYS_DIR}/AuthKey_${APP_STORE_CONNECT_KEY_ID}.p8"
           echo "ASC_KEYS_DIR=$ASC_KEYS_DIR" >> "$GITHUB_ENV"
           echo "APP_STORE_CONNECT_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
 
+      # On a fresh runner with no local keychain certs, automatic signing uses the API key
+      # (-allowProvisioningUpdates) to create/download the Apple Distribution certificate and
+      # App Store provisioning profile. Admin/Developer API keys can do this when the App ID exists.
       - name: Archive (automatic signing via App Store Connect API)
         env:
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
@@ -119,21 +122,21 @@ jobs:
           fi
           echo "IPA_PATH=$IPA_PATH" >> "$GITHUB_ENV"
 
-      - name: Upload to TestFlight
+      - name: Upload to TestFlight (iTMSTransporter)
         env:
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
         run: |
           set -euo pipefail
-          export APP_STORE_CONNECT_PRIVATE_KEYS_DIR="$ASC_KEYS_DIR"
-          xcrun altool --upload-app \
-            --type ios \
-            --file "$IPA_PATH" \
-            --apiKey "$APP_STORE_CONNECT_KEY_ID" \
-            --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID"
+          # altool --upload-app is deprecated; Transporter CLI is the supported macOS upload path.
+          xcrun iTMSTransporter -m upload \
+            -assetFile "$IPA_PATH" \
+            -apiKey "$APP_STORE_CONNECT_KEY_ID" \
+            -apiIssuer "$APP_STORE_CONNECT_ISSUER_ID" \
+            -v informational
 
       - name: Remove signing credentials
         if: always()
         run: |
           rm -f "${APP_STORE_CONNECT_KEY_PATH:-}" 2>/dev/null || true
-          rm -rf "${ASC_KEYS_DIR:-}" "${RUNNER_TEMP}/ipa-export" "${RUNNER_TEMP}/R33L.xcarchive" 2>/dev/null || true
+          rm -rf "${ASC_KEYS_DIR:-}" "${HOME}/.appstoreconnect" "${RUNNER_TEMP}/ipa-export" "${RUNNER_TEMP}/R33L.xcarchive" 2>/dev/null || true
