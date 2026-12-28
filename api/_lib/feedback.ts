@@ -1,4 +1,4 @@
-import { parseSessionCookie } from "./authSession.js";
+import { resolveSessionCookie } from "./authSession.js";
 import { hasPostgres, sql } from "./postgres.js";
 import type { VercelRequest } from "@vercel/node";
 
@@ -44,7 +44,7 @@ export async function storeFeedback(
   req: VercelRequest,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<{ id: string; stored: boolean }> {
-  const session = parseSessionCookie(req, env);
+  const session = await resolveSessionCookie(req, env);
   const userId = session?.userId ?? null;
   const email =
     input.email?.trim() ||

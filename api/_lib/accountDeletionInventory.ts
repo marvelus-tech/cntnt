@@ -112,7 +112,7 @@ export async function buildDeletionInventory(
     jobJsonPaths,
     outputPaths,
     outputUrls: [...outputUrls],
-    dropboxTokenPath: `dropbox-tokens/${dropboxUserKey(email)}.json`,
+    dropboxTokenPath: `dropbox-tokens/${dropboxUserKey(userId)}.json`,
     blockedJobs: resolved.blockedJobIds,
     legacyUnverifiedJobIds: resolved.legacyUnverifiedJobIds,
     builtAt: new Date().toISOString(),

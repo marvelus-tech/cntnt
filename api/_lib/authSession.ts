@@ -1,5 +1,12 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
+import { hasPostgres } from "./postgres.js";
+import { usersAccountEpochColumnReady } from "./postgresSchema.js";
+import {
+  getUserAuthById,
+  legacyUserIdFromEmail,
+  type UserAuthRecord,
+} from "./users.js";
 
 export const SESSION_COOKIE = "cntnt_session";
 const SESSION_DAYS = 30;
@@ -9,6 +16,8 @@ export interface SessionPayload {
   email: string;
   userId: string;
   exp: number;
+  /** Present on cookies issued after migration 010; required when DB has account_epoch. */
+  accountEpoch?: string;
 }
 
 export interface MagicLinkPayload {
@@ -68,11 +77,9 @@ function unpack<T>(
   }
 }
 
+/** @deprecated Use DB-backed user ids via findOrCreateUserByEmail. */
 export function userIdFromEmail(email: string): string {
-  return createHmac("sha256", "cntnt-user")
-    .update(email.trim().toLowerCase())
-    .digest("hex")
-    .slice(0, 16);
+  return legacyUserIdFromEmail(email);
 }
 
 export function createMagicLinkToken(
@@ -90,16 +97,25 @@ export function verifyMagicLinkToken(
   return unpack<MagicLinkPayload>(token, env);
 }
 
+export interface SessionAuth {
+  email: string;
+  userId: string;
+  accountEpoch?: string;
+}
+
 export function createSessionToken(
   email: string,
   env: NodeJS.ProcessEnv,
+  auth?: SessionAuth,
 ): string | null {
   const normalized = email.trim().toLowerCase();
   const exp = Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000;
-  return pack<SessionPayload>(
-    { email: normalized, userId: userIdFromEmail(normalized), exp },
-    env,
-  );
+  const userId = auth?.userId ?? legacyUserIdFromEmail(normalized);
+  const payload: SessionPayload = { email: normalized, userId, exp };
+  if (auth?.accountEpoch) {
+    payload.accountEpoch = auth.accountEpoch;
+  }
+  return pack(payload, env);
 }
 
 export function verifySessionToken(
@@ -124,17 +140,65 @@ export function parseSessionCookie(
   return verifySessionToken(value, env);
 }
 
+/**
+ * Pure check: cookie payload vs live user row. Exported for unit tests.
+ */
+export function sessionMatchesUserRow(
+  payload: SessionPayload,
+  row: UserAuthRecord | null,
+  epochColumnReady: boolean,
+): boolean {
+  if (!row) return false;
+  if (row.id !== payload.userId) return false;
+  if (row.email !== payload.email.trim().toLowerCase()) return false;
+  if (epochColumnReady && row.accountEpoch) {
+    if (payload.accountEpoch && payload.accountEpoch !== row.accountEpoch) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export async function validateSessionPayload(
+  payload: SessionPayload | null,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<SessionPayload | null> {
+  if (!payload) return null;
+  if (!hasPostgres(env)) {
+    const expectedId = legacyUserIdFromEmail(payload.email);
+    if (payload.userId !== expectedId && !payload.userId.startsWith("usr_")) {
+      return null;
+    }
+    return payload;
+  }
+
+  const row = await getUserAuthById(payload.userId, env);
+  const epochReady = await usersAccountEpochColumnReady(env);
+  if (!sessionMatchesUserRow(payload, row, epochReady)) {
+    return null;
+  }
+  return payload;
+}
+
+/** Parse and verify the session cookie against the database when Postgres is configured. */
+export async function resolveSessionCookie(
+  req: VercelRequest,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<SessionPayload | null> {
+  return validateSessionPayload(parseSessionCookie(req, env), env);
+}
+
 export function setSessionCookie(
   res: VercelResponse,
-  email: string,
+  auth: SessionAuth,
   env: NodeJS.ProcessEnv,
 ): boolean {
-  const token = createSessionToken(email, env);
+  const token = createSessionToken(auth.email, env, auth);
   if (!token) return false;
   const secure = env.NODE_ENV === "production" ? "; Secure" : "";
   res.setHeader(
     "Set-Cookie",
-  `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${secure}`,
+    `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${secure}`,
   );
   return true;
 }

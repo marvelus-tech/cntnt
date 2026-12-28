@@ -60,6 +60,12 @@ export async function usersDeletionInventoryColumnReady(
   return columnExists("users", "deletion_inventory", env);
 }
 
+export async function usersAccountEpochColumnReady(
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<boolean> {
+  return columnExists("users", "account_epoch", env);
+}
+
 export async function mediaJobOwnersTableReady(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<boolean> {

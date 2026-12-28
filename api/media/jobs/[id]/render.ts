@@ -29,7 +29,10 @@ import {
 } from "../../../_lib/userFacingErrors.js";
 import { uploadMp4FromBase64 } from "../../../_lib/uploadMp4Blob.js";
 import { assertExportArtifactReachable } from "../../../_lib/mediaJobDownload.js";
-import type { Principal } from "../../../_lib/resolvePrincipal.js";
+import {
+  type Principal,
+  principalAccountEpoch,
+} from "../../../_lib/resolvePrincipal.js";
 import { userMayPersistMedia } from "../../../_lib/accountRegistry.js";
 import { registerMediaJobOwner } from "../../../_lib/mediaJobOwners.js";
 import { deleteBlobRefStrict } from "../../../_lib/userBlobPurge.js";
@@ -83,12 +86,30 @@ export default async function handler(
     return;
   }
 
+  const principalEpoch = principalAccountEpoch(principal);
   if (!job.ownerUserId) {
-    await updateMediaJob(id, { ownerUserId: principal.userId }, process.env);
+    await updateMediaJob(
+      id,
+      {
+        ownerUserId: principal.userId,
+        ownerAccountEpoch: principalEpoch,
+      },
+      process.env,
+    );
     await registerMediaJobOwner(id, principal.userId, process.env);
     job.ownerUserId = principal.userId;
+    job.ownerAccountEpoch = principalEpoch;
   } else if (job.ownerUserId !== principal.userId) {
     res.status(403).json({ error: "This job belongs to another account." });
+    return;
+  } else if (
+    job.ownerAccountEpoch &&
+    principalEpoch &&
+    job.ownerAccountEpoch !== principalEpoch
+  ) {
+    res.status(403).json({
+      error: "This job belongs to a previous account on this device. Sign in again.",
+    });
     return;
   }
 

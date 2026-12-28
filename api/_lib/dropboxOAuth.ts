@@ -99,9 +99,10 @@ export async function getDropboxToken(
   return memoryTokens.get(userKey)?.accessToken ?? null;
 }
 
-export function dropboxUserKey(email: string): string {
+/** Blob key for Dropbox OAuth tokens; scoped to account id, not email. */
+export function dropboxUserKey(userId: string): string {
   return createHmac("sha256", "cntnt-dropbox")
-    .update(email.trim().toLowerCase())
+    .update(userId)
     .digest("hex")
     .slice(0, 20);
 }

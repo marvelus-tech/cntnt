@@ -1,6 +1,6 @@
 import type { VercelRequest } from "@vercel/node";
 import {
-  parseSessionCookie,
+  resolveSessionCookie,
   type SessionPayload,
 } from "./authSession.js";
 import {
@@ -25,6 +25,11 @@ export function principalUserId(p: Principal): string {
   return p.userId;
 }
 
+export function principalAccountEpoch(p: Principal): string | undefined {
+  if (isApiKeyPrincipal(p)) return p.accountEpoch;
+  return p.accountEpoch;
+}
+
 function bearerToken(req: VercelRequest): string | null {
   const header = req.headers.authorization;
   if (!header?.startsWith("Bearer ")) return null;
@@ -40,7 +45,7 @@ export async function resolvePrincipal(
   req: VercelRequest,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<Principal | null> {
-  const session = parseSessionCookie(req, env);
+  const session = await resolveSessionCookie(req, env);
   if (session) {
     if (hasPostgres(env) && !(await userMayUseProduct(session.userId, env))) {
       return null;

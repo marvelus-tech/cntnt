@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { parseSessionCookie } from "../_lib/authSession.js";
+import { resolveSessionCookie } from "../_lib/authSession.js";
 import { parseJsonBody } from "../_lib/requestBody.js";
 import { listStudioExports } from "../_lib/mediaJobHistory.js";
 import {
@@ -21,7 +21,7 @@ export default async function handler(
   res.setHeader("Content-Type", "application/json; charset=utf-8");
 
   try {
-    const session = parseSessionCookie(req, process.env);
+    const session = await resolveSessionCookie(req, process.env);
     if (!session) {
       res.status(401).json({ error: "Sign in required" });
       return;

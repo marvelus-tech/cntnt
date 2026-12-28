@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { parseSessionCookie } from "../../_lib/authSession.js";
+import { resolveSessionCookie } from "../../_lib/authSession.js";
 import {
   dropboxUserKey,
   getDropboxToken,
@@ -21,7 +21,7 @@ export default async function handler(
     return;
   }
 
-  const session = parseSessionCookie(req, process.env);
+  const session = await resolveSessionCookie(req, process.env);
   if (!session) {
     res.status(401).json({ error: "Sign in required" });
     return;
@@ -36,7 +36,7 @@ export default async function handler(
     return;
   }
 
-  const token = await getDropboxToken(dropboxUserKey(session.email), process.env);
+  const token = await getDropboxToken(dropboxUserKey(session.userId), process.env);
   if (!token) {
     res.status(401).json({ error: "Dropbox not connected" });
     return;

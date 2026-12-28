@@ -8,7 +8,7 @@ import {
   type AccountDeletionInventory,
 } from "./accountDeletionInventory.js";
 import { hasPostgres, sql } from "./postgres.js";
-import { parseSessionCookie, type SessionPayload } from "./authSession.js";
+import { resolveSessionCookie, type SessionPayload } from "./authSession.js";
 import { getMediaJob, updateMediaJob } from "./mediaJobs.js";
 import { getCreatorSubscription } from "./billingSubscriptions.js";
 import { accountDeletionSchemaReady } from "./postgresSchema.js";
@@ -267,5 +267,5 @@ export async function resolveSessionForDeletion(
   req: VercelRequest,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<SessionPayload | null> {
-  return parseSessionCookie(req, env);
+  return resolveSessionCookie(req, env);
 }

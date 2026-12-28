@@ -2,9 +2,8 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import {
   clearSessionCookie,
   createMagicLinkToken,
-  parseSessionCookie,
+  resolveSessionCookie,
   setSessionCookie,
-  userIdFromEmail,
   verifyMagicLinkToken,
 } from "./authSession.js";
 import {
@@ -14,7 +13,7 @@ import {
 } from "./apiKeys.js";
 import { sendMagicLinkViaResend } from "./magicLinkEmail.js";
 import { hasPostgres } from "./postgres.js";
-import { upsertUser } from "./users.js";
+import { findOrCreateUserByEmail, upsertUser } from "./users.js";
 import { parseJsonBody } from "./requestBody.js";
 import { safeReturnPath } from "./safeReturnPath.js";
 import {
@@ -27,7 +26,6 @@ import {
 import {
   isDeletionInProgress,
   userMayUseProduct,
-  userRowExists,
 } from "./accountRegistry.js";
 import { accountDeletionSchemaReady } from "./postgresSchema.js";
 import Stripe from "stripe";
@@ -195,10 +193,19 @@ export async function handleAuthCallback(
     return;
   }
 
-  const userId = userIdFromEmail(payload.email);
-  await upsertUser(userId, payload.email, process.env);
+  const user = await findOrCreateUserByEmail(payload.email, process.env);
 
-  if (!setSessionCookie(res, payload.email, process.env)) {
+  if (
+    !setSessionCookie(
+      res,
+      {
+        email: user.email,
+        userId: user.id,
+        accountEpoch: user.accountEpoch,
+      },
+      process.env,
+    )
+  ) {
     res.status(500).json({ error: "Could not create session" });
     return;
   }
@@ -226,18 +233,12 @@ export async function handleSession(
   res: VercelResponse,
 ): Promise<void> {
   if (req.method === "GET") {
-    const session = parseSessionCookie(req, process.env);
+    const session = await resolveSessionCookie(req, process.env);
     if (!session) {
       res.status(200).json({ authenticated: false });
       return;
     }
     if (hasPostgres(process.env)) {
-      const exists = await userRowExists(session.userId, process.env);
-      if (!exists) {
-        clearSessionCookie(res);
-        res.status(200).json({ authenticated: false });
-        return;
-      }
       const deletionInProgress = await isDeletionInProgress(
         session.userId,
         process.env,
@@ -293,7 +294,7 @@ export async function handleAccountDelete(
     return;
   }
 
-  const session = parseSessionCookie(req, process.env);
+  const session = await resolveSessionCookie(req, process.env);
   if (!session) {
     res.status(401).json({ error: "Sign in required" });
     return;
@@ -309,7 +310,7 @@ export async function handleAccountDelete(
   if (!(await accountDeletionSchemaReady(process.env))) {
     res.status(503).json({
       error:
-        "Account deletion is not available until migrations 007–009 have been applied (npm run db:migrate).",
+        "Account deletion is not available until migrations 007–010 have been applied (npm run db:migrate).",
       retryable: false,
       phase: "migration",
     });
@@ -384,7 +385,7 @@ export async function handleApiKeys(
   res: VercelResponse,
   segments: string[],
 ): Promise<void> {
-  const session = parseSessionCookie(req, process.env);
+  const session = await resolveSessionCookie(req, process.env);
   if (!session) {
     res.status(401).json({ error: "Sign in required" });
     return;

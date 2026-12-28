@@ -19,6 +19,8 @@ export interface MediaJob {
   id: string;
   /** Set on jobs created after owner tracking shipped; server also records media_job_owners. */
   ownerUserId?: string;
+  /** Account generation when the job was claimed; blocks late renders after re-sign-up. */
+  ownerAccountEpoch?: string;
   createdAt: string;
   updatedAt: string;
   status: MediaJobStatus;
@@ -71,13 +73,15 @@ async function writeJob(job: MediaJob, env: NodeJS.ProcessEnv): Promise<MediaJob
 export async function createMediaJob(
   recipe: EditRecipe,
   env: NodeJS.ProcessEnv = process.env,
-  ownerUserId?: string,
+  owner?: { userId: string; accountEpoch?: string },
 ): Promise<MediaJob> {
   const id = `mj_${crypto.randomUUID().slice(0, 12)}`;
   const now = new Date().toISOString();
+  const ownerUserId = owner?.userId;
   const job: MediaJob = {
     id,
     ownerUserId,
+    ownerAccountEpoch: owner?.accountEpoch,
     createdAt: now,
     updatedAt: now,
     status: "draft",
