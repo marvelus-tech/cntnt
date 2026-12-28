@@ -78,11 +78,23 @@ Universal Links are already configured in `apps/web/public/.well-known/apple-app
 | `APP_STORE_CONNECT_ISSUER_ID` | Issuer UUID from App Store Connect → Users and Access → Integrations |
 | `APP_STORE_CONNECT_PRIVATE_KEY` | Full contents of the `.p8` file (including `BEGIN` / `END` lines). Newlines must be preserved when pasting. |
 
-**Minimum API key role:** **Developer** (Certificates, Identifiers & Profiles plus upload). **App Manager** can upload builds but cannot create signing assets; use **Developer** or **Admin** so Xcode automatic signing on the runner can fetch or create the distribution certificate and App Store provisioning profile without extra P12/Match secrets.
+**Minimum API key role:** **Developer** (Certificates, Identifiers & Profiles plus upload). **App Manager** can upload builds but cannot create signing assets; use **Developer** or **Admin**.
 
 **Run TestFlight upload:** Actions → **iOS TestFlight upload** → Run workflow → choose branch `main` (or `release/...`) → optional marketing version (default `1.0`). Build number is the workflow `run_number` (unique per upload). The workflow does not run on pull requests and never uses `pull_request_target`.
 
-**Runners:** `macos-26` (free standard GitHub-hosted ARM64) with **Xcode 26.4**. Upload uses **iTMSTransporter** (`xcrun iTMSTransporter -m upload`), not deprecated `altool --upload-app`. On a fresh runner with only the three API secrets, Xcode automatic signing (`-allowProvisioningUpdates` + JWT) should create or fetch the distribution certificate and App Store profile on first archive—no P12 or checked-in profiles required.
+**Signing (default):** The project sets `CODE_SIGN_IDENTITY = iPhone Developer` at the Xcode **project** level, which breaks archive on a team with no registered devices. CI overrides archive to **`Apple Distribution`** + **automatic** signing with `-allowProvisioningUpdates` and your App Store Connect API key, then exports with automatic **App Store** `ExportOptions.plist` (export re-signs for TestFlight). A **temporary keychain** holds identities for that job only. CocoaPods skip signing **on GitHub Actions only** (`Podfile` checks `GITHUB_ACTIONS`); local device builds are unchanged. The workflow checks `applinks:r33l.si` in the archive and verifies the exported IPA before upload.
+
+**Optional secrets (repeatable uploads):** If automatic signing on ephemeral runners is unreliable, add all three secrets below. Use an **RSA 2048** Apple Distribution certificate exported as `.p12` (do not revoke existing portal certificates).
+
+| Secret | Value |
+| --- | --- |
+| `IOS_DISTRIBUTION_CERTIFICATE_P12_BASE64` | Base64 of the `.p12` file (`base64 -i Certificates.p12 \| pbcopy` on macOS) |
+| `IOS_DISTRIBUTION_CERTIFICATE_PASSWORD` | Password used when exporting the `.p12` |
+| `IOS_APP_STORE_PROVISIONING_PROFILE_BASE64` | Base64 of the **App Store** provisioning profile for `si.r33l.app` (with Associated Domains), e.g. `base64 -i profile.mobileprovision \| pbcopy` |
+
+When the P12 secret is set, CI imports it into the temp keychain and uses **manual** export signing with that profile. When it is unset, only the three App Store Connect API secrets are required.
+
+**Runners:** `macos-26` with **Xcode 26.4**. Upload uses **iTMSTransporter** (`xcrun iTMSTransporter -m upload`), not deprecated `altool --upload-app`.
 
 ## Android release build
 
