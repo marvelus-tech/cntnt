@@ -3,6 +3,7 @@ import {
   authPathSegments,
   handleApiKeys,
   handleAuthCallback,
+  handleAccountRoute,
   handleMagicLink,
   handleSession,
 } from "../_lib/authRoutes.js";
@@ -47,6 +48,9 @@ export default async function handler(
       return;
     case "keys":
       await handleApiKeys(req, res, segments);
+      return;
+    case "account":
+      await handleAccountRoute(req, res, segments);
       return;
     case "billing-balance":
     case "billing-checkout": {

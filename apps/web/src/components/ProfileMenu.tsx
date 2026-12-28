@@ -122,6 +122,14 @@ export function ProfileMenu({
           <Link
             className={styles.menuLink}
             role="menuitem"
+            to="/settings"
+            onClick={close}
+          >
+            Settings
+          </Link>
+          <Link
+            className={styles.menuLink}
+            role="menuitem"
             to="/settings/billing"
             onClick={close}
           >

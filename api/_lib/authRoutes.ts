@@ -17,6 +17,13 @@ import { hasPostgres } from "./postgres.js";
 import { upsertUser } from "./users.js";
 import { parseJsonBody } from "./requestBody.js";
 import { safeReturnPath } from "./safeReturnPath.js";
+import {
+  accountDeletionConfirmed,
+  deleteAccountForUser,
+  parseAccountDeletionBody,
+  stripeSubscriptionCanceler,
+} from "./accountDeletion.js";
+import Stripe from "stripe";
 
 const AUTH_API_PREFIX = "/api/auth";
 
@@ -233,6 +240,87 @@ export async function handleSession(
 
   res.setHeader("Allow", "GET, DELETE");
   res.status(405).json({ error: "Method not allowed" });
+}
+
+function stripeClientForAccountDelete(
+  env: NodeJS.ProcessEnv,
+): Stripe | null {
+  const key = env.STRIPE_SECRET_KEY?.trim();
+  if (!key) return null;
+  return new Stripe(key, { apiVersion: "2025-02-24.acacia" });
+}
+
+export async function handleAccountDelete(
+  req: VercelRequest,
+  res: VercelResponse,
+): Promise<void> {
+  if (req.method !== "POST") {
+    res.setHeader("Allow", "POST");
+    res.status(405).json({ error: "Method not allowed" });
+    return;
+  }
+
+  const session = parseSessionCookie(req, process.env);
+  if (!session) {
+    res.status(401).json({ error: "Sign in required" });
+    return;
+  }
+
+  if (!hasPostgres(process.env)) {
+    res.status(503).json({
+      error: "Account deletion requires database configuration",
+    });
+    return;
+  }
+
+  const body = parseAccountDeletionBody(await parseJsonBody(req));
+  if (!body) {
+    res.status(400).json({ error: "Invalid request body" });
+    return;
+  }
+
+  if (!accountDeletionConfirmed(session, body)) {
+    res.status(400).json({
+      error:
+        "Confirmation failed. Enter your account email and the exact phrase DELETE MY ACCOUNT.",
+    });
+    return;
+  }
+
+  const stripe = stripeClientForAccountDelete(process.env);
+  const stripeCanceler =
+    stripe ? stripeSubscriptionCanceler(stripe) : null;
+
+  try {
+    const outcome = await deleteAccountForUser(
+      session.userId,
+      session.email,
+      process.env,
+      { stripe: stripeCanceler },
+    );
+    clearSessionCookie(res);
+    res.status(200).json({
+      ok: true,
+      deleted: true,
+      subscriptionCancelled: outcome.subscriptionCancelled,
+    });
+  } catch (err) {
+    console.error("account deletion failed", err);
+    res.status(500).json({ error: "Could not delete account. Try again or contact support." });
+  }
+}
+
+export async function handleAccountRoute(
+  req: VercelRequest,
+  res: VercelResponse,
+  segments: string[],
+): Promise<void> {
+  const action = segments[1] ?? "";
+  if (action === "delete") {
+    await handleAccountDelete(req, res);
+    return;
+  }
+  res.status(404).json({ error: "Not found" });
 }
 
 export async function handleApiKeys(

@@ -255,7 +255,11 @@ export function BillingPage() {
         <h1 className={styles.title}>Billing</h1>
         <p className={styles.sub}>
           Reels power clean MP4 exports. Browser previews and caption tweaks stay
-          free.
+          free.{" "}
+          <Link to="/settings" className={styles.settingsLink}>
+            Account settings
+          </Link>{" "}
+          includes delete account.
         </p>
       </header>
 

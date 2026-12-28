@@ -7,166 +7,136 @@ const OPERATOR = "MARVELUS INTEL LLC";
 export const PRIVACY_META = {
   title: `${PRODUCT_DISPLAY_NAME} Privacy Policy`,
   description:
-    "How R33L by MARVELUS INTEL LLC collects, uses, stores, and shares information when you use the website, iOS app, Studio, billing, and related services.",
+    "How R33L collects, uses, and stores your information when you use our website, mobile apps, and Studio tools.",
   canonicalPath: "/privacy",
 };
 
 export const PRIVACY_SECTIONS: LegalSection[] = [
   {
-    id: "overview",
-    title: "Overview",
+    id: "who",
+    title: "Who we are",
     body: [
-      `This Privacy Policy describes how ${OPERATOR} ("we", "us") handles information when you use ${PRODUCT_DISPLAY_NAME} at r33l.si, the ${PRODUCT_DISPLAY_NAME} iOS app (which loads the same web experience), and our related APIs and services (together, the "Service").`,
-      "By using the Service, you agree to this policy. If you do not agree, do not use the Service.",
+      `${OPERATOR} ("we", "us") runs ${PRODUCT_DISPLAY_NAME} at r33l.si. The iOS and Android apps load the same experience from that website.`,
+      "This policy explains what we collect, why we use it, and the choices you have.",
     ],
   },
   {
-    id: "information-we-collect",
+    id: "collect",
     title: "Information we collect",
     body: [
-      "We collect information you provide and information generated when you use the Service:",
-      <ul key="collect-list">
+      "We collect information you give us and data created when you use the Service:",
+      <ul key="collect">
         <li>
-          <strong>Account and contact:</strong> Email address when you request a magic-link
-          sign-in. We derive a stable account identifier from your email for database records.
+          <strong>Email address</strong> when you sign in with a magic link.
         </li>
         <li>
-          <strong>Projects and content:</strong> Briefs, captions, reel plans, uploaded images,
-          video, audio, and text documents you add in Studio, plus exports you generate.
+          <strong>Media and briefs</strong> you upload in Studio (video, audio,
+          images, and text files) plus captions, reel plans, and exports you
+          generate.
         </li>
         <li>
-          <strong>Billing:</strong> Purchase and subscription status, credit and reel balances,
-          and Stripe checkout or invoice identifiers stored in our database. Card and bank details
-          are processed by Stripe; we do not store full payment card numbers.
+          <strong>Billing details</strong> such as packs purchased, reel
+          balance, and subscription status. Payments are handled by Stripe; we do
+          not store your full card number.
         </li>
         <li>
-          <strong>Usage and diagnostics:</strong> Token usage and model identifiers for AI
-          requests, job and export metadata, daily usage counters for rate limits, and server
-          logs needed to operate and secure the Service.
+          <strong>Usage data</strong> needed to run the product, including AI
+          usage, export history, and security logs.
         </li>
         <li>
-          <strong>Feedback:</strong> Messages you send through the in-site Feedback control,
-          optional rating and category, page path, and email when you provide it.
+          <strong>Feedback</strong> you send from the site, including optional
+          ratings and your message.
         </li>
         <li>
-          <strong>Optional integrations:</strong> If you connect Dropbox, we store an encrypted
-          OAuth refresh token so we can list and import files you choose.
+          <strong>Dropbox access</strong> only if you connect Dropbox, so we can
+          import files you select.
         </li>
         <li>
-          <strong>API keys:</strong> If you create API keys, we store a hash and display prefix,
-          not the full secret.
-        </li>
-        <li>
-          <strong>Website analytics:</strong> Ahrefs Analytics on public pages (see Analytics
-          below).
+          <strong>Website analytics</strong> on public pages through Ahrefs
+          Analytics (see Analytics below).
         </li>
       </ul>,
     ],
   },
   {
     id: "cookies",
-    title: "Cookies and similar technologies",
+    title: "Cookies",
     body: [
-      `When you sign in, we set a first-party cookie named cntnt_session that keeps you signed in for up to 30 days. Magic-link tokens used to verify your email are short-lived (about 20 minutes) and are not long-term cookies.`,
-      "You can clear cookies in your browser settings. Clearing the session cookie signs you out of the web experience.",
+      "We use a sign-in cookie so you stay logged in for up to 30 days. Magic-link sign-in emails expire in about 20 minutes. You can clear cookies in your browser to sign out.",
     ],
   },
   {
-    id: "how-we-use",
-    title: "How we use information",
+    id: "use",
+    title: "How we use your information",
     body: [
-      "We use the information above to:",
-      <ul key="use-list">
-        <li>Authenticate you and maintain your account.</li>
-        <li>Run Studio: ingest media, build previews, render exports, and show your saved work.</li>
-        <li>Bill for reel packs and subscriptions and prevent abuse of free tiers and rate limits.</li>
-        <li>Send sign-in emails through our email provider.</li>
-        <li>Respond to feedback and improve the Service.</li>
-        <li>Operate, secure, debug, and comply with law where applicable.</li>
-      </ul>,
-    ],
-  },
-  {
-    id: "ai-and-processing",
-    title: "AI, rendering, and automated processing",
-    body: [
-      "To build reels, the Service sends your brief and media-related data to third-party processors, including xAI (Grok models for language and vision tasks) and Modal-hosted render workers that run FFmpeg and related media tooling. Those providers process data on our behalf to deliver the features you request.",
-      "We do not use your uploads to train third-party foundation models through these integrations unless a provider’s own terms say otherwise for your account type. Check each provider’s documentation if you need contractual detail beyond this policy.",
-    ],
-  },
-  {
-    id: "storage-retention",
-    title: "Storage and retention",
-    body: [
-      "User accounts, billing ledgers, API key metadata, usage events, subscription records, and feedback are stored in Neon Postgres connected to our Vercel deployment.",
-      "Uploaded media, previews, intermediate audio, finished exports, and JSON project history are stored in Vercel Blob (and associated URLs), scoped to your account where applicable.",
-      "Automated blob cleanup (daily cron) deletes objects under these prefixes after configurable ages: studio and media uploads, house speech-to-text, and house audio files default to 30 days; media previews default to 7 days. Finished exports under media-outputs are not removed by that cleanup job.",
-      "Server configuration controls those day counts (MARGIN_BLOB_UPLOAD_RETENTION_DAYS and MARGIN_BLOB_PREVIEW_RETENTION_DAYS). Other records (for example billing history, feedback, or exports not covered by the cron job) may be kept longer while your account exists or as needed for legal, security, or accounting purposes.",
+      "We use your information to operate Studio, save your projects, process exports, bill for reels and subscriptions, send sign-in emails, respond to feedback, and keep the Service secure.",
+      "We use AI and cloud rendering partners to analyze your brief and media and to build previews and exports. They process data only to provide the features you request.",
     ],
   },
   {
     id: "sharing",
-    title: "How we share information",
+    title: "Service providers",
     body: [
-      "We share information with service providers that help us run the Service, including:",
-      <ul key="share-list">
-        <li>Vercel (hosting, Blob storage, serverless APIs)</li>
-        <li>Neon (Postgres database)</li>
-        <li>Stripe (payments and subscriptions)</li>
-        <li>Resend (magic-link email)</li>
-        <li>xAI (AI inference)</li>
-        <li>Modal (media render and probe workers)</li>
-        <li>Dropbox (only if you connect your account)</li>
-        <li>Ahrefs (website analytics script on public pages)</li>
-        <li>Google Fonts (typography loaded from Google’s CDN in the web app)</li>
+      "We work with trusted providers that host and process data for us, including:",
+      <ul key="vendors">
+        <li>Vercel (hosting and file storage)</li>
+        <li>Neon (account database)</li>
+        <li>Stripe (payments)</li>
+        <li>Resend (sign-in email)</li>
+        <li>xAI (AI features)</li>
+        <li>Modal (video rendering)</li>
+        <li>Dropbox (optional import)</li>
+        <li>Ahrefs (website analytics)</li>
+        <li>Google Fonts (typography on the website)</li>
       </ul>,
-      "We may also share information if required by law, to protect rights and safety, or in connection with a merger or sale of assets, subject to applicable law.",
-      "We do not sell your personal information as that term is commonly defined in U.S. state privacy laws.",
+      "We may disclose information when the law requires it or to protect users and the Service. We do not sell your personal information.",
+    ],
+  },
+  {
+    id: "retention",
+    title: "How long we keep information",
+    body: [
+      "While your account is active, we keep your projects, uploads, and exports so you can return to them.",
+      "Routine cleanup removes older working files automatically: uploads and intermediate audio files are typically deleted after about 30 days, and low-resolution previews after about 7 days. Finished MP4 exports are not removed by that routine cleanup.",
+      "When you delete your account in Settings, we remove your profile, saved projects, uploads, exports, integrations, and sign-in access. We cancel an active Creator Monthly subscription at the same time when Stripe is configured.",
+      "Some information may remain where we must keep records for security, fraud prevention, or law. Payment processors such as Stripe also retain records according to their own policies.",
     ],
   },
   {
     id: "analytics",
     title: "Analytics",
     body: [
-      "The marketing site loads Ahrefs Analytics (analytics.ahrefs.com) with a site-specific key embedded in our HTML. Ahrefs may collect usage and device data according to its own privacy policy. Signed-in Studio pages use the same site shell, so the script may run there too unless you block it with browser controls.",
-      "We do not load Google Analytics or Vercel Web Analytics in the codebase reviewed for this policy.",
+      "The marketing site uses Ahrefs Analytics. It may collect page views and technical information described in Ahrefs documentation. Studio pages use the same site shell, so you can block the script with browser privacy tools if you prefer.",
     ],
   },
   {
     id: "choices",
-    title: "Your choices and rights",
+    title: "Your choices",
     body: [
-      "You can sign out at any time, which clears the session cookie in your browser. You can delete individual saved projects from Your work when signed in.",
-      "The Service does not currently offer a self-service “delete my account” button in the app. Database design ties many tables to your user record with ON DELETE CASCADE, so deleting your user row would remove linked wallets, keys, and usage rows, but blob objects and Stripe customer records may require separate steps.",
-      "To request account deletion, data access, or correction, use the Feedback control on r33l.si and include the email address on your account. We will verify your request before acting on it.",
+      "You can sign out at any time, delete individual projects from Your work, and disconnect Dropbox by deleting your account or signing out (tokens are removed when your account is deleted).",
+      "To delete your entire account, open Settings and follow the Delete account steps. You must confirm your email and type DELETE MY ACCOUNT. This works on the website and in the mobile apps because they use the same Settings page.",
+      "For other privacy requests, use Feedback on r33l.si and include the email on your account.",
     ],
   },
   {
     id: "children",
     title: "Children",
     body: [
-      "The Service is not directed at children under 13, and we do not knowingly collect personal information from them. If you believe a child provided us information, contact us through Feedback and we will take appropriate steps.",
-    ],
-  },
-  {
-    id: "international",
-    title: "International users",
-    body: [
-      "We operate from the United States. If you use the Service from other regions, your information may be processed in the U.S. and other countries where our providers host infrastructure.",
+      "The Service is not meant for children under 13. We do not knowingly collect their information. Contact us through Feedback if you believe a child shared data with us.",
     ],
   },
   {
     id: "changes",
-    title: "Changes to this policy",
+    title: "Updates",
     body: [
-      "We may update this Privacy Policy from time to time. We will post the revised version on this page and update the effective date above. Material changes may also be noted in the product when practical.",
+      "We may update this policy. The effective date at the top changes when we do. Continued use after an update means you accept the revised policy.",
     ],
   },
   {
     id: "contact",
     title: "Contact",
     body: [
-      `${OPERATOR} operates ${PRODUCT_DISPLAY_NAME}. For privacy questions, data requests, or account deletion, use the Feedback control on r33l.si and include the email on your account.`,
+      `${OPERATOR} operates ${PRODUCT_DISPLAY_NAME}. Privacy questions: use Feedback on r33l.si.`,
     ],
   },
 ];

@@ -22,6 +22,13 @@ describe("authPathSegmentsFromUrl", () => {
     ]);
   });
 
+  it("parses account delete path", () => {
+    assert.deepEqual(authPathSegmentsFromUrl("/api/auth/account/delete"), [
+      "account",
+      "delete",
+    ]);
+  });
+
   it("returns empty for bare auth prefix", () => {
     assert.deepEqual(authPathSegmentsFromUrl("/api/auth"), []);
   });
