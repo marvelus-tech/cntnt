@@ -94,7 +94,7 @@ Universal Links are already configured in `apps/web/public/.well-known/apple-app
 
 When the P12 secret is set, CI imports it into the temp keychain and uses **manual** export signing with that profile. When it is unset, only the three App Store Connect API secrets are required.
 
-**Runners:** `macos-15` with **Xcode 26.3**. Upload uses **iTMSTransporter** (`xcrun iTMSTransporter -m upload`), not deprecated `altool --upload-app`.
+**Runners:** `macos-26` with **Xcode 26.4** (see workflow). Upload uses **`xcrun altool --upload-app`** with the App Store Connect API key (same `.p8` as archive/export). Apple deprecated `altool` only for **notarization** (`notarytool` replaces that); App Store / TestFlight uploads via `altool` remain supported. **`iTMSTransporter`** on GitHub-hosted runners now requires the Mac App Store **Transporter** app and is not used in CI.
 
 ## Android release build
 

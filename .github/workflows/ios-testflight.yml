@@ -243,17 +243,20 @@ jobs:
           chmod +x .github/scripts/ios_verify_signed_ipa.sh
           .github/scripts/ios_verify_signed_ipa.sh "$IPA_PATH" "$ASSOCIATED_DOMAIN_ENTITLEMENT"
 
-      - name: Upload to TestFlight (iTMSTransporter)
+      # GitHub-hosted macOS images no longer ship iTMSTransporter; xcrun points at a stub that
+      # requires the Mac App Store Transporter app. altool upload (not notarization) still works
+      # with the same API key file already installed under ~/.appstoreconnect/private_keys.
+      - name: Upload to TestFlight (altool)
         env:
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
         run: |
           set -euo pipefail
-          xcrun iTMSTransporter -m upload \
-            -assetFile "$IPA_PATH" \
-            -apiKey "$APP_STORE_CONNECT_KEY_ID" \
-            -apiIssuer "$APP_STORE_CONNECT_ISSUER_ID" \
-            -v informational
+          xcrun altool --upload-app \
+            --type ios \
+            --file "$IPA_PATH" \
+            --apiKey "$APP_STORE_CONNECT_KEY_ID" \
+            --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID"
 
       - name: Remove signing credentials
         if: always()
