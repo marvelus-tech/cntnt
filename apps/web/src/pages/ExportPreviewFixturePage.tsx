@@ -1,4 +1,9 @@
-import { parseEditRecipe, type EditRecipe } from "@cntnt/edit-recipe";
+import {
+  mergeVisualLook,
+  parseEditRecipe,
+  type EditRecipe,
+  type VisualLook,
+} from "@cntnt/edit-recipe";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { StudioReelPreview } from "../components/StudioReelPreview";
@@ -18,16 +23,21 @@ export function ExportPreviewFixturePage() {
       const json = (await res.json()) as unknown;
       const parsed = parseEditRecipe(json);
       if (cancelled) return;
-      setRecipe({
-        ...parsed,
-        durationSec: 7,
-        videoSource: { url: PREVIEW_CLIP },
-        visual: {
-          stylePack: "bold_clean",
-          colorGrade: "natural",
-          accentColor: "lime",
-        },
-      });
+      const look: VisualLook = {
+        stylePack: "bold_clean",
+        colorGrade: "natural",
+        accentColor: "lime",
+      };
+      setRecipe(
+        mergeVisualLook(
+          {
+            ...parsed,
+            durationSec: 7,
+            videoSource: { url: PREVIEW_CLIP, inPointSec: 0 },
+          },
+          look,
+        ),
+      );
     })();
     return () => {
       cancelled = true;

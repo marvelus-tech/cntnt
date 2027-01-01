@@ -1,18 +1,12 @@
-import { STYLE_PACK_META, type StylePackId } from "@cntnt/edit-recipe";
+import {
+  STYLE_PACK_META,
+  type EditRecipe,
+  type StylePackId,
+} from "@cntnt/edit-recipe";
 import { describe, expect, it } from "vitest";
 import { shouldShowLookSpecimenOverlay } from "./StudioReelPreview";
 
-const minimalRecipe = {
-  schemaVersion: "1.0.0" as const,
-  id: "test",
-  title: "Test",
-  exportPreset: "instagram_reel_1080x1920" as const,
-  fps: 30,
-  durationSec: 7,
-  width: 1080,
-  height: 1920,
-  houseProject: { id: "hp-1", clips: [], captions: [] },
-};
+const minimalRecipe = { id: "fixture" } as EditRecipe;
 
 describe("shouldShowLookSpecimenOverlay", () => {
   it("hides specimen when a preview video is playing (timed captions in Remotion)", () => {
