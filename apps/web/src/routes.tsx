@@ -3,7 +3,7 @@ import { AppShell } from "./components/AppShell";
 import { AuthCallbackPage } from "./pages/AuthCallbackPage";
 import { SignInPage } from "./pages/SignInPage";
 import { GeneratePage } from "./pages/GeneratePage";
-import { HomePage } from "./pages/HomePage";
+import { HomeEntryPage } from "./pages/HomeEntryPage";
 import { RunsPage } from "./pages/RunsPage";
 import { BillingPage } from "./pages/BillingPage";
 import { SettingsPage } from "./pages/SettingsPage";
@@ -15,7 +15,7 @@ export const router = createBrowserRouter([
     path: "/",
     element: <AppShell />,
     children: [
-      { index: true, element: <HomePage /> },
+      { index: true, element: <HomeEntryPage /> },
       { path: "generate", element: <GeneratePage /> },
       { path: "studio/video", element: <VideoStudioPage /> },
       { path: "runs", element: <RunsPage /> },

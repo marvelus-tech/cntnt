@@ -14,8 +14,35 @@ export function isCapacitorNative(): boolean {
   return Capacitor.isNativePlatform();
 }
 
+/**
+ * True inside the iOS/Android WebView (Capacitor bridge). In dev only, `?nativeApp=1`
+ * simulates the shell for local screenshots; production web ignores that query param.
+ */
+export function isNativeAppShell(): boolean {
+  if (Capacitor.isNativePlatform()) return true;
+  if (!import.meta.env.DEV || typeof window === "undefined") return false;
+  return new URLSearchParams(window.location.search).get("nativeApp") === "1";
+}
+
+/** Page fill behind the WebView and around overscroll (matches --bg). */
+export const NATIVE_SHELL_PAGE_BG = "#f2f0eb";
+
+/**
+ * Marks the document for native-only CSS (scroll containment, no rubber-band).
+ * Call synchronously before the first paint when running in the app shell.
+ */
+export function markNativeAppShell(): void {
+  if (!isNativeAppShell() || typeof document === "undefined") return;
+  const root = document.documentElement;
+  if (root.classList.contains("native-app")) return;
+  root.classList.add("native-app");
+  root.style.backgroundColor = NATIVE_SHELL_PAGE_BG;
+  document.body.style.backgroundColor = NATIVE_SHELL_PAGE_BG;
+}
+
 /** No-op on normal browsers; configures status bar, deep links, and safe defaults in the app shell. */
 export async function initNativeShell(): Promise<void> {
+  markNativeAppShell();
   if (!Capacitor.isNativePlatform()) return;
 
   const [{ App }, { StatusBar, Style }] = await Promise.all([
