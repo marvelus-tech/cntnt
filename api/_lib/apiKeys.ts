@@ -107,6 +107,7 @@ export interface ApiKeyUser {
   userId: string;
   email: string;
   keyId: string;
+  accountEpoch?: string;
 }
 
 export async function resolveApiKeyBearer(
@@ -120,8 +121,9 @@ export async function resolveApiKeyBearer(
     id: string;
     user_id: string;
     email: string;
+    account_epoch: string | null;
   }>`
-    SELECT k.id, k.user_id, u.email
+    SELECT k.id, k.user_id, u.email, u.account_epoch
     FROM api_keys k
     INNER JOIN users u ON u.id = k.user_id
     WHERE k.key_hash = ${keyHash} AND k.revoked_at IS NULL
@@ -134,5 +136,6 @@ export async function resolveApiKeyBearer(
     userId: row.user_id,
     email: row.email,
     keyId: row.id,
+    accountEpoch: row.account_epoch ?? undefined,
   };
 }

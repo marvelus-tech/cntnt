@@ -2,9 +2,8 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import {
   clearSessionCookie,
   createMagicLinkToken,
-  parseSessionCookie,
+  resolveSessionCookie,
   setSessionCookie,
-  userIdFromEmail,
   verifyMagicLinkToken,
 } from "./authSession.js";
 import {
@@ -14,9 +13,22 @@ import {
 } from "./apiKeys.js";
 import { sendMagicLinkViaResend } from "./magicLinkEmail.js";
 import { hasPostgres } from "./postgres.js";
-import { upsertUser } from "./users.js";
+import { findOrCreateUserByEmail, upsertUser } from "./users.js";
 import { parseJsonBody } from "./requestBody.js";
 import { safeReturnPath } from "./safeReturnPath.js";
+import {
+  AccountDeletionFailedError,
+  accountDeletionConfirmed,
+  deleteAccountForUser,
+  parseAccountDeletionBody,
+  stripeSubscriptionCanceler,
+} from "./accountDeletion.js";
+import {
+  isDeletionInProgress,
+  userMayUseProduct,
+} from "./accountRegistry.js";
+import { accountDeletionSchemaReady } from "./postgresSchema.js";
+import Stripe from "stripe";
 
 const AUTH_API_PREFIX = "/api/auth";
 
@@ -181,10 +193,19 @@ export async function handleAuthCallback(
     return;
   }
 
-  const userId = userIdFromEmail(payload.email);
-  await upsertUser(userId, payload.email, process.env);
+  const user = await findOrCreateUserByEmail(payload.email, process.env);
 
-  if (!setSessionCookie(res, payload.email, process.env)) {
+  if (
+    !setSessionCookie(
+      res,
+      {
+        email: user.email,
+        userId: user.id,
+        accountEpoch: user.accountEpoch,
+      },
+      process.env,
+    )
+  ) {
     res.status(500).json({ error: "Could not create session" });
     return;
   }
@@ -212,10 +233,30 @@ export async function handleSession(
   res: VercelResponse,
 ): Promise<void> {
   if (req.method === "GET") {
-    const session = parseSessionCookie(req, process.env);
+    const session = await resolveSessionCookie(req, process.env);
     if (!session) {
       res.status(200).json({ authenticated: false });
       return;
+    }
+    if (hasPostgres(process.env)) {
+      const deletionInProgress = await isDeletionInProgress(
+        session.userId,
+        process.env,
+      );
+      if (deletionInProgress) {
+        res.status(200).json({
+          authenticated: true,
+          email: session.email,
+          userId: session.userId,
+          deletionInProgress: true,
+        });
+        return;
+      }
+      if (!(await userMayUseProduct(session.userId, process.env))) {
+        clearSessionCookie(res);
+        res.status(200).json({ authenticated: false });
+        return;
+      }
     }
     res.status(200).json({
       authenticated: true,
@@ -235,12 +276,116 @@ export async function handleSession(
   res.status(405).json({ error: "Method not allowed" });
 }
 
+function stripeClientForAccountDelete(
+  env: NodeJS.ProcessEnv,
+): Stripe | null {
+  const key = env.STRIPE_SECRET_KEY?.trim();
+  if (!key) return null;
+  return new Stripe(key, { apiVersion: "2025-02-24.acacia" });
+}
+
+export async function handleAccountDelete(
+  req: VercelRequest,
+  res: VercelResponse,
+): Promise<void> {
+  if (req.method !== "POST") {
+    res.setHeader("Allow", "POST");
+    res.status(405).json({ error: "Method not allowed" });
+    return;
+  }
+
+  const session = await resolveSessionCookie(req, process.env);
+  if (!session) {
+    res.status(401).json({ error: "Sign in required" });
+    return;
+  }
+
+  if (!hasPostgres(process.env)) {
+    res.status(503).json({
+      error: "Account deletion requires database configuration",
+    });
+    return;
+  }
+
+  if (!(await accountDeletionSchemaReady(process.env))) {
+    res.status(503).json({
+      error:
+        "Account deletion is not available until migrations 007–010 have been applied (npm run db:migrate).",
+      retryable: false,
+      phase: "migration",
+    });
+    return;
+  }
+
+  const body = parseAccountDeletionBody(await parseJsonBody(req));
+  if (!body) {
+    res.status(400).json({ error: "Invalid request body" });
+    return;
+  }
+
+  if (!accountDeletionConfirmed(session, body)) {
+    res.status(400).json({
+      error:
+        "Confirmation failed. Enter your account email and the exact phrase DELETE MY ACCOUNT.",
+    });
+    return;
+  }
+
+  const stripe = stripeClientForAccountDelete(process.env);
+  const stripeCanceler =
+    stripe ? stripeSubscriptionCanceler(stripe) : null;
+
+  try {
+    const outcome = await deleteAccountForUser(
+      session.userId,
+      session.email,
+      process.env,
+      { stripe: stripeCanceler },
+    );
+    clearSessionCookie(res);
+    res.status(200).json({
+      ok: true,
+      deleted: true,
+      subscriptionCancelled: outcome.subscriptionCancelled,
+      legacyUnverifiedJobIds: outcome.legacyUnverifiedJobIds,
+    });
+  } catch (err) {
+    console.error("account deletion failed", err);
+    if (err instanceof AccountDeletionFailedError) {
+      res.status(503).json({
+        error: err.message,
+        retryable: err.retryable,
+        phase: err.phase,
+        details: err.details,
+      });
+      return;
+    }
+    res.status(500).json({
+      error: "Could not delete account. Try again or contact support.",
+      retryable: true,
+    });
+  }
+}
+
+export async function handleAccountRoute(
+  req: VercelRequest,
+  res: VercelResponse,
+  segments: string[],
+): Promise<void> {
+  const action = segments[1] ?? "";
+  if (action === "delete") {
+    await handleAccountDelete(req, res);
+    return;
+  }
+  res.status(404).json({ error: "Not found" });
+}
+
 export async function handleApiKeys(
   req: VercelRequest,
   res: VercelResponse,
   segments: string[],
 ): Promise<void> {
-  const session = parseSessionCookie(req, process.env);
+  const session = await resolveSessionCookie(req, process.env);
   if (!session) {
     res.status(401).json({ error: "Sign in required" });
     return;

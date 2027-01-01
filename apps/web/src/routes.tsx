@@ -8,6 +8,8 @@ import { RunsPage } from "./pages/RunsPage";
 import { BillingPage } from "./pages/BillingPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { VideoStudioPage } from "./pages/VideoStudioPage";
+import { PrivacyPage } from "./pages/PrivacyPage";
+import { TermsPage } from "./pages/TermsPage";
 
 /** Every route must be registered here (no file-based magic). Paths: routePaths.ts */
 export const router = createBrowserRouter([
@@ -26,6 +28,8 @@ export const router = createBrowserRouter([
       { path: "sign-in", element: <SignInPage /> },
       { path: "work", element: <Navigate to="/runs" replace /> },
       { path: "auth/callback", element: <AuthCallbackPage /> },
+      { path: "privacy", element: <PrivacyPage /> },
+      { path: "terms", element: <TermsPage /> },
       { path: "*", element: <Navigate to="/" replace /> },
     ],
   },

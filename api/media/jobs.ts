@@ -12,6 +12,7 @@ import {
   resolveMediaRenderPrincipal,
 } from "../_lib/mediaRenderBilling.js";
 import { createMediaJob, hasBlobToken } from "../_lib/mediaJobs.js";
+import { principalAccountEpoch } from "../_lib/resolvePrincipal.js";
 
 export default async function handler(
   req: VercelRequest,
@@ -49,7 +50,10 @@ export default async function handler(
         return;
       }
 
-      const job = await createMediaJob(recipe, process.env);
+      const job = await createMediaJob(recipe, process.env, {
+        userId: principal.userId,
+        accountEpoch: principalAccountEpoch(principal),
+      });
       if (!hasBlobToken(process.env)) {
         res.status(201).json({
           job,

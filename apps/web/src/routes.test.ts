@@ -14,6 +14,8 @@ describe("routes", () => {
       "/sign-in",
       "/work",
       "/auth/callback",
+      "/privacy",
+      "/terms",
       "/settings/billing",
       "/billing",
     ]);

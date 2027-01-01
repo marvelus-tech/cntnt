@@ -5,6 +5,8 @@ import type {
 } from "@cntnt/edit-recipe";
 import { get, put } from "@vercel/blob";
 import { blobAccess } from "./blobAccess.js";
+import { registerMediaJobOwner } from "./mediaJobOwners.js";
+import { isBlobNotFoundError } from "./blobErrors.js";
 
 export type MediaJobStatus =
   | "draft"
@@ -15,6 +17,10 @@ export type MediaJobStatus =
 
 export interface MediaJob {
   id: string;
+  /** Set on jobs created after owner tracking shipped; server also records media_job_owners. */
+  ownerUserId?: string;
+  /** Account generation when the job was claimed; blocks late renders after re-sign-up. */
+  ownerAccountEpoch?: string;
   createdAt: string;
   updatedAt: string;
   status: MediaJobStatus;
@@ -67,17 +73,25 @@ async function writeJob(job: MediaJob, env: NodeJS.ProcessEnv): Promise<MediaJob
 export async function createMediaJob(
   recipe: EditRecipe,
   env: NodeJS.ProcessEnv = process.env,
+  owner?: { userId: string; accountEpoch?: string },
 ): Promise<MediaJob> {
   const id = `mj_${crypto.randomUUID().slice(0, 12)}`;
   const now = new Date().toISOString();
+  const ownerUserId = owner?.userId;
   const job: MediaJob = {
     id,
+    ownerUserId,
+    ownerAccountEpoch: owner?.accountEpoch,
     createdAt: now,
     updatedAt: now,
     status: "draft",
     recipe,
   };
-  return writeJob(job, env);
+  const written = await writeJob(job, env);
+  if (ownerUserId) {
+    await registerMediaJobOwner(id, ownerUserId, env);
+  }
+  return written;
 }
 
 const JOB_BLOB_READ_RETRIES = 6;
@@ -85,6 +99,25 @@ const JOB_BLOB_READ_RETRY_MS = 180;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Returns null when the job blob is missing; throws on transport or parse failures. */
+export async function readMediaJobByIdStrict(
+  id: string,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<MediaJob | null> {
+  if (!hasBlobToken(env)) {
+    return memoryStore.get(id) ?? null;
+  }
+  try {
+    const result = await get(jobBlobPath(id), { access: blobAccess(env) });
+    if (!result?.stream) return null;
+    const text = await new Response(result.stream).text();
+    return JSON.parse(text) as MediaJob;
+  } catch (error) {
+    if (isBlobNotFoundError(error)) return null;
+    throw error;
+  }
 }
 
 export async function getMediaJob(

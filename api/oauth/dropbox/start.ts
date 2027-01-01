@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { parseSessionCookie } from "../../_lib/authSession.js";
+import { resolveSessionCookie } from "../../_lib/authSession.js";
 import {
   hasDropboxConfig,
   setOAuthStateCookie,
@@ -24,7 +24,7 @@ export default async function handler(
     return;
   }
 
-  const session = parseSessionCookie(req, process.env);
+  const session = await resolveSessionCookie(req, process.env);
   if (!session) {
     res.status(401).json({ error: "Sign in required to connect Dropbox" });
     return;

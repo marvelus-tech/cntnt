@@ -23,6 +23,17 @@
   line-height: 1.5;
 }
 
+.settingsLink {
+  color: var(--studio-red);
+  font-weight: 600;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.settingsLink:hover {
+  color: var(--studio-red-hover);
+}
+
 .banner {
   margin: 0 0 1.5rem;
   padding: 0.75rem 1rem;

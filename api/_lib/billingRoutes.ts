@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import Stripe from "stripe";
-import { parseSessionCookie } from "./authSession.js";
+import { resolveSessionCookie } from "./authSession.js";
 import {
   TOPUP_BOOST_CREDITS,
   TOPUP_MINI_CREDITS,
@@ -114,7 +114,7 @@ export async function handleBillingCheckout(
     return;
   }
 
-  const session = parseSessionCookie(req, process.env);
+  const session = await resolveSessionCookie(req, process.env);
   if (!session) {
     res.status(401).json({ error: "Sign in required" });
     return;
@@ -261,7 +261,7 @@ export async function handleBillingBalance(
     return;
   }
 
-  const session = parseSessionCookie(req, process.env);
+  const session = await resolveSessionCookie(req, process.env);
   if (!session) {
     res.status(401).json({ error: "Sign in required" });
     return;

@@ -1,6 +1,6 @@
 import type { VercelRequest } from "@vercel/node";
 import {
-  parseSessionCookie,
+  resolveSessionCookie,
   type SessionPayload,
 } from "./authSession.js";
 import {
@@ -8,6 +8,8 @@ import {
   resolveApiKeyBearer,
   type ApiKeyUser,
 } from "./apiKeys.js";
+import { hasPostgres } from "./postgres.js";
+import { userMayUseProduct } from "./accountRegistry.js";
 
 export type Principal = SessionPayload | ApiKeyUser;
 
@@ -21,6 +23,11 @@ export function principalEmail(p: Principal): string {
 
 export function principalUserId(p: Principal): string {
   return p.userId;
+}
+
+export function principalAccountEpoch(p: Principal): string | undefined {
+  if (isApiKeyPrincipal(p)) return p.accountEpoch;
+  return p.accountEpoch;
 }
 
 function bearerToken(req: VercelRequest): string | null {
@@ -38,10 +45,19 @@ export async function resolvePrincipal(
   req: VercelRequest,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<Principal | null> {
-  const session = parseSessionCookie(req, env);
-  if (session) return session;
+  const session = await resolveSessionCookie(req, env);
+  if (session) {
+    if (hasPostgres(env) && !(await userMayUseProduct(session.userId, env))) {
+      return null;
+    }
+    return session;
+  }
 
   const token = bearerToken(req);
   if (!token || !isApiKeyBearerSecret(token)) return null;
-  return resolveApiKeyBearer(token, env);
+  const apiUser = await resolveApiKeyBearer(token, env);
+  if (apiUser && hasPostgres(env) && !(await userMayUseProduct(apiUser.userId, env))) {
+    return null;
+  }
+  return apiUser;
 }
