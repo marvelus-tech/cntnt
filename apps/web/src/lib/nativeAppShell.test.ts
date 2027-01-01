@@ -40,4 +40,25 @@ describe("isNativeAppShell", () => {
     const { isNativeAppShell } = await import("./native");
     expect(isNativeAppShell()).toBe(true);
   });
+
+  it("markNativeAppShell adds native-app class and page background", async () => {
+    vi.stubEnv("DEV", true);
+    capacitorState.isNative = false;
+    const doc = {
+      documentElement: {
+        classList: { contains: () => false, add: vi.fn() },
+        style: { backgroundColor: "" },
+      },
+      body: { style: { backgroundColor: "" } },
+    };
+    vi.stubGlobal("document", doc);
+    vi.stubGlobal("window", {
+      location: { search: "?nativeApp=1" },
+    });
+    const { markNativeAppShell, NATIVE_SHELL_PAGE_BG } = await import("./native");
+    markNativeAppShell();
+    expect(doc.documentElement.classList.add).toHaveBeenCalledWith("native-app");
+    expect(doc.documentElement.style.backgroundColor).toBe(NATIVE_SHELL_PAGE_BG);
+    expect(doc.body.style.backgroundColor).toBe(NATIVE_SHELL_PAGE_BG);
+  });
 });

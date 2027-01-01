@@ -99,7 +99,10 @@ export function AppShell() {
 
   return (
     <FeedbackProvider>
-    <div className={styles.shell}>
+    <div
+      className={styles.shell}
+      data-native-scroll-root={isNativeAppShell() ? "true" : undefined}
+    >
       {isHomeHero ? (
         <header className={`${styles.header} ${styles.headerHome}`}>
           <div className={styles.navHomeStart} aria-hidden="true" />
