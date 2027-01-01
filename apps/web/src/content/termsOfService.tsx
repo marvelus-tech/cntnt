@@ -90,7 +90,12 @@ export const TERMS_SECTIONS: LegalSection[] = [
     id: "law",
     title: "Governing law",
     body: [
-      "Governing law and dispute venue for MARVELUS INTEL LLC will be posted here when finalized. Until then, contact us through Feedback with legal questions.",
+      `${OPERATOR} is a Wyoming limited liability company. These Terms are governed by the laws of the State of Wyoming, USA, without regard to conflict-of-law rules.`,
+      `You agree that any dispute arising from these Terms or your use of the Service will be brought only in the state or federal courts located in Wyoming, and you consent to personal jurisdiction there.`,
+      <>
+        Legal questions: email <LegalContactEmailLink /> or use Feedback on
+        r33l.si.
+      </>,
     ],
   },
   {
