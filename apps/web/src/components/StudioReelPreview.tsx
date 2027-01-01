@@ -37,6 +37,18 @@ interface StudioReelPreviewProps {
   className?: string;
 }
 
+/**
+ * Style-pack specimen labels (HOOK / BOLD clean, etc.) belong on Look picker tiles only.
+ * Timed captions come from Remotion once a preview video URL is available.
+ */
+export function shouldShowLookSpecimenOverlay(
+  recipe: EditRecipe | undefined,
+  showAurora: boolean,
+  previewVideoUrl: string | null | undefined,
+): boolean {
+  return Boolean(recipe && !showAurora && !previewVideoUrl);
+}
+
 export function StudioReelPreview({
   recipe,
   mediaFiles,
@@ -155,7 +167,9 @@ export function StudioReelPreview({
         </div>
       ) : null}
 
-      {recipe && !showAurora ? <LookPreviewOverlay recipe={recipe} /> : null}
+      {shouldShowLookSpecimenOverlay(recipe, showAurora, previewVideoUrl) ? (
+        <LookPreviewOverlay recipe={recipe} />
+      ) : null}
 
       {!recipe && !preparingReel ? (
         <p className={reelStyles.empty}>
