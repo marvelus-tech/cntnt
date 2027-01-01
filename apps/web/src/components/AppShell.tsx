@@ -1,6 +1,7 @@
 import { Folder } from "lucide-react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { useAppSession } from "../hooks/useAppSession";
+import { isNativeAppShell } from "../lib/native";
 import { useCreditBalance } from "../hooks/useCreditBalance";
 import { PRODUCT_DISPLAY_NAME } from "../lib/brand";
 import styles from "./AppShell.module.css";
@@ -83,8 +84,10 @@ function AccountNav({
 
 export function AppShell() {
   const location = useLocation();
-  const isHomeHero = location.pathname === "/";
   const { session, signOut } = useAppSession();
+  const isHomeHero = location.pathname === "/";
+  const isNativeWelcome =
+    isHomeHero && isNativeAppShell() && !session.authenticated && !session.loading;
   const { balance: creditBalance, balanceReels, billingAdmin } = useCreditBalance(
     session.authenticated,
     session.loading,
@@ -138,7 +141,7 @@ export function AppShell() {
       <main className={styles.main}>
         <Outlet />
       </main>
-      <SiteFooter />
+      {isNativeWelcome ? null : <SiteFooter />}
     </div>
     </FeedbackProvider>
   );

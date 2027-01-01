@@ -14,6 +14,16 @@ export function isCapacitorNative(): boolean {
   return Capacitor.isNativePlatform();
 }
 
+/**
+ * True inside the iOS/Android WebView (Capacitor bridge). In dev only, `?nativeApp=1`
+ * simulates the shell for local screenshots; production web ignores that query param.
+ */
+export function isNativeAppShell(): boolean {
+  if (Capacitor.isNativePlatform()) return true;
+  if (!import.meta.env.DEV || typeof window === "undefined") return false;
+  return new URLSearchParams(window.location.search).get("nativeApp") === "1";
+}
+
 /** No-op on normal browsers; configures status bar, deep links, and safe defaults in the app shell. */
 export async function initNativeShell(): Promise<void> {
   if (!Capacitor.isNativePlatform()) return;
